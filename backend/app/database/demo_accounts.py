@@ -211,7 +211,7 @@ async def seed_demo_accounts() -> bool:
 
 # v2: a demo student whose earlier test order was already paid in full got no
 # payment from v1. v2 starts a fresh order for them (see _restart_demo_order).
-DEMO_PAYMENT_MIGRATION = "demo_portal_payment_v2"
+DEMO_PAYMENT_MIGRATION = "demo_portal_payment_v3"
 DEMO_RESET_REASON = "Demo order closed so the demo student could start a fresh demo payment."
 DEMO_TRANSACTION_ID = "DEMO-UPI-000001"
 # 2 Shot where the course offers it, so after both approvals the demo student

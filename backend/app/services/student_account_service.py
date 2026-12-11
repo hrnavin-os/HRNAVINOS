@@ -29,6 +29,7 @@ from app.models.student import Student, StudentDocument, StudentLinks, StudentPr
 from app.models.tutor import Tutor
 from app.models.user import User
 from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
+from app.repositories.lead_repository import LeadRepository
 from app.repositories.program_repository import ProgramRepository
 from app.repositories.student_repository import StudentRepository
 from app.schemas.lead_schema import LeadCreate
@@ -57,6 +58,10 @@ PLAN_FOR_OPTION = {
     "emi": PaymentPlanOption.EMI_6_WEEKS,
 }
 OPTION_LABELS = {"full": "Full Payment", "two_shot": "2 Shot (Half & Half)", "emi": "EMI"}
+
+# The account a portal payment's QR code pays into, while no lead names one:
+# the institute's main collection account on Finance's QR Code column.
+DEFAULT_PORTAL_QR_CODE = "HR Learners hub"
 
 # How long a student has for their next installment when nobody has promised
 # a date for it: the plan's own rhythm, a week on EMI and a month on 2 Shot.
@@ -116,6 +121,18 @@ class StudentAccountService:
         self.config = FoundationFormConfigRepository()
         self.payments = StudentPaymentService()
         self.leads = LeadService()
+
+    async def portal_qr_code(self) -> str:
+        """The account the portal's QR code pays into: the one most real
+        payments went to, so a portal payment sits on Finance's Awaiting
+        Approval with a QR code like every other row."""
+        return await LeadRepository().most_used_qr_code() or DEFAULT_PORTAL_QR_CODE
+
+    async def _next_payment(self, lead: Lead | None, summary: StudentPaymentSummary | None) -> NextPayment | None:
+        due = self.next_payment(lead, summary) if lead else None
+        if due is not None:
+            due.qr_code = await self.portal_qr_code()
+        return due
 
     async def student_for(self, user: User) -> Student:
         student = await Student.find_one({"user_id": user.id, "is_deleted": False})
@@ -250,7 +267,7 @@ class StudentAccountService:
             my_courses=[await self._my_course(lead, summary, batch, courses)] if holds else [],
             can_buy=not holds,
             payments=summary,
-            next_payment=self.next_payment(lead, summary) if lead else None,
+            next_payment=await self._next_payment(lead, summary),
             profile=student.profile,
         )
 
@@ -363,7 +380,7 @@ class StudentAccountService:
         if lead is None:
             raise BadRequestError("Buy a course first.")
         summary = await self.payments.summary(student, lead)
-        due = self.next_payment(lead, summary)
+        due = await self._next_payment(lead, summary)
         if due is None:
             raise BadRequestError(summary.blocked_reason if summary else "There is nothing to pay right now.")
         # An installment leaves the rest owing, due a week (EMI) or a month
@@ -380,6 +397,7 @@ class StudentAccountService:
             amount=due.amount,
             mode=mode,
             transaction_id=transaction_id,
+            qr_code=due.qr_code,
             balance_due_at=balance_due_at,
             file=file,
             submitted_from="the student portal",

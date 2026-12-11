@@ -189,6 +189,7 @@ class StudentPaymentService:
         balance_due_at: date | None,
         file: UploadFile | None,
         submitted_from: str = "their portal link",
+        qr_code: str | None = None,
     ) -> Lead:
         """Records the payment the student says they have made, with its
         screenshot, as waiting on Finance - and tells Finance and the
@@ -221,6 +222,7 @@ class StudentPaymentService:
             kind=PaymentEntryKind.PAYMENT,
             received_amount=amount,
             mode=mode,
+            qr_code=qr_code,
             transaction_id=transaction_id,
             remarks=f"Submitted by the student from {submitted_from} ({PAYMENT_TYPE_LABELS[payment_type]}).",
             files=[file],

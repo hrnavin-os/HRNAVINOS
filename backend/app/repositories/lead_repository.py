@@ -132,6 +132,19 @@ class LeadRepository(BaseRepository[Lead]):
         )
         return matches[0] if matches else None
 
+    async def most_used_qr_code(self) -> str | None:
+        """The QR code / account most leads have paid into - the institute's
+        main collection account - or None while no lead names one."""
+        rows = await Lead.aggregate(
+            [
+                {"$match": {"is_deleted": False, "qr_code": {"$nin": [None, ""]}}},
+                {"$group": {"_id": "$qr_code", "count": {"$sum": 1}}},
+                {"$sort": {"count": -1, "_id": 1}},
+                {"$limit": 1},
+            ]
+        ).to_list()
+        return (rows[0]["_id"].strip() or None) if rows else None
+
     async def count_by_induction_match(self) -> dict[str, int]:
         """{"matched": n, "unmatched": n} across live Foundation Form leads.
 

@@ -33,7 +33,8 @@ function GatewayStep({ due, onPaid }) {
   }, [processing, onPaid])
 
   // Plain text, not a upi:// link: a real UPI app that scans it finds no payee.
-  const qrText = `HRNAVINOS DEMO PAYMENT - ${due.label} - Rs ${due.total} - nothing is charged`
+  const payee = due.qr_code || 'HRNAVINOS'
+  const qrText = `HRNAVINOS DEMO PAYMENT - ${payee} - ${due.label} - Rs ${due.total} - nothing is charged`
 
   return (
     <div className="space-y-4">
@@ -45,7 +46,10 @@ function GatewayStep({ due, onPaid }) {
         <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
           <QRCodeSVG value={qrText} size={176} level="M" title="Demo payment QR code" />
         </div>
-        <p className="mt-2 text-xs text-slate-500">HRNAVINOS · {due.label}</p>
+        {/* The account it pays into - the QR Code Finance sees on the payment. */}
+        <p className="mt-2 text-xs text-slate-500">
+          Pay to <span className="font-semibold text-slate-700">{payee}</span> · {due.label}
+        </p>
       </div>
       <div className="rounded-xl bg-slate-50 p-4">
         <div className="flex justify-between text-sm text-slate-600">
@@ -105,6 +109,7 @@ function SuccessStep({ due, receipt, page, onSubmitted }) {
             ['Course', page.payments?.course_name],
             ['Payment', due.label],
             ['Paid by', 'UPI'],
+            ['Paid to', due.qr_code],
             ['Transaction ID', receipt.transactionId],
             ['Date', formatDateTime(receipt.paidAt)],
           ]

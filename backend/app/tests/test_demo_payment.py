@@ -11,6 +11,7 @@ from app.models.lead import Lead
 from app.models.notification import Notification
 from app.models.student import Student
 from app.models.user import User
+from app.services.student_account_service import DEFAULT_PORTAL_QR_CODE
 from app.tests.test_student_teacher_portals import AGREE, COORDINATOR, FINANCE, MY, STUDENT, login
 
 
@@ -37,6 +38,10 @@ async def test_demo_payment_goes_to_finance_and_the_coordinator(demo, uploads):
     lead = await Lead.get(student.purchase_lead_id)
     assert lead.status == LeadStatus.FINANCIAL_APPROVAL
     assert lead.payment_plan == "two_shot"
+    # Paid into the institute's account, as Finance's QR Code column shows it.
+    assert lead.qr_code == DEFAULT_PORTAL_QR_CODE
+    [payment] = [entry for entry in lead.installments if entry.kind == "payment"]
+    assert payment.qr_code == DEFAULT_PORTAL_QR_CODE
 
     page = (await demo.get(f"{MY}/student", headers=await login(demo, STUDENT))).json()
     [entry] = page["payments"]["entries"]

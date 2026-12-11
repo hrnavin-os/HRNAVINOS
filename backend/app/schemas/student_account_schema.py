@@ -73,6 +73,9 @@ class NextPayment(BaseModel):
     amount: Decimal
     gst_amount: Decimal
     total: Decimal
+    # The account the QR code pays into, recorded on the payment as Finance's
+    # QR Code column shows it.
+    qr_code: str | None = None
 
 
 class MyCourse(BaseModel):
