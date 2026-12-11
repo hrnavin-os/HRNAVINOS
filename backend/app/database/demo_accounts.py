@@ -4,7 +4,10 @@ approval loop: a student, a teacher, a Finance user and an HR Coordinator.
 They are real records, not a sandbox: the student buys and pays through the
 same leads, Income Approvals and invoices as everybody else, so what they do
 shows up on the real boards. The demo teacher teaches the "Demo Batch" the
-demo student is placed in, with two classes scheduled.
+demo student is placed in, with two classes scheduled. Once the accounts are
+in place, the demo student buys a course and pays its first part, so a payment
+is waiting on Finance's Awaiting Approval and the HR Coordinators from the
+start (seed_demo_payment).
 
 Created once, at startup, recorded in the `migrations` collection. A demo
 account somebody deletes afterwards stays deleted, and an email already in use
@@ -13,20 +16,24 @@ themselves were handed to the institute separately. Change them, or deactivate
 the accounts from Users, once the demo is over.
 """
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
+from io import BytesIO
 
+from fastapi import UploadFile
 from pymongo.errors import DuplicateKeyError
 
 from app.database.base import utcnow
 from app.models.batch import Batch
 from app.models.class_session import ClassSession
-from app.models.enums import BatchStatus, StudentStatus, TutorStatus
+from app.models.enums import BatchStatus, InstallmentPaymentMode, StudentStatus, TutorStatus
 from app.models.permission import Permission
 from app.models.role import Role
 from app.models.student import Student
 from app.models.tutor import Tutor
 from app.models.user import User
 from app.permissions.role_definitions import DEFAULT_ROLE_PERMISSIONS
+from app.schemas.student_account_schema import PurchaseRequest
 from app.services.class_attendance_service import local_today
 
 logger = logging.getLogger(__name__)
@@ -198,3 +205,139 @@ async def seed_demo_accounts() -> bool:
         await migrations.delete_one({"_id": DEMO_ACCOUNTS_MIGRATION})
         raise RuntimeError("Some demo accounts couldn't be set up; see the errors above.")
     return True
+
+
+# ---------- The demo payment, waiting on Finance and the HR Coordinator ----------
+
+DEMO_PAYMENT_MIGRATION = "demo_portal_payment_v1"
+DEMO_TRANSACTION_ID = "DEMO-UPI-000001"
+# 2 Shot where the course offers it, so after both approvals the demo student
+# still has a second half to pay; Full otherwise.
+DEMO_PAYMENT_OPTIONS = ("two_shot", "full")
+
+
+def _font(size: int):
+    from PIL import ImageFont
+
+    try:
+        return ImageFont.load_default(size=size)
+    except (TypeError, OSError):  # Pillow before 10.1, or no FreeType
+        return ImageFont.load_default()
+
+
+def payment_screenshot(*, amount: Decimal, transaction_id: str, paid_on: date, course: str | None) -> bytes:
+    """A PNG like the confirmation the student portal's dummy payment screen
+    shows, standing in for the screenshot a student uploads. Marked as a demo
+    on its face, so nobody takes it for real money."""
+    from PIL import Image, ImageDraw
+
+    width, height = 540, 760
+    image = Image.new("RGB", (width, height), "#ffffff")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, width, 300), fill="#ecfdf5")
+    draw.ellipse((width // 2 - 56, 50, width // 2 + 56, 162), fill="#10b981")
+    draw.line(
+        [(width // 2 - 26, 108), (width // 2 - 6, 128), (width // 2 + 30, 88)], fill="#ffffff", width=12, joint="curve"
+    )
+
+    def centred(y: int, text: str, size: int, fill: str) -> None:
+        font = _font(size)
+        left, _, right, _ = draw.textbbox((0, 0), text, font=font)
+        draw.text(((width - (right - left)) / 2, y), text, font=font, fill=fill)
+
+    centred(186, "Payment Successful", 34, "#065f46")
+    centred(240, f"Rs. {amount:,.2f}", 30, "#111827")
+
+    rows = [
+        ("Paid to", "HRNAVINOS"),
+        ("Course", (course or "Course fee")[:30]),
+        ("Mode", "UPI"),
+        ("Transaction ID", transaction_id),
+        ("Date", paid_on.strftime("%d %b %Y")),
+        ("Status", "Success"),
+    ]
+    y = 340
+    for label, value in rows:
+        draw.text((48, y), label, font=_font(20), fill="#6b7280")
+        font = _font(20)
+        left, _, right, _ = draw.textbbox((0, 0), value, font=font)
+        draw.text((width - 48 - (right - left), y), value, font=font, fill="#111827")
+        draw.line([(48, y + 38), (width - 48, y + 38)], fill="#e5e7eb", width=1)
+        y += 56
+    centred(height - 60, "DEMO PAYMENT - no money was moved", 18, "#b45309")
+
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+async def _demo_payment() -> bool:
+    """The demo student buys a course and pays its first part from their
+    portal - through the portal's own purchase and payment calls, so the
+    payment lands on Finance's Awaiting Approval and the HR Coordinator's
+    Student Portal exactly as a real one does, and both are notified. Nothing
+    is done for a demo student who has already bought, or already has a
+    payment waiting."""
+    from starlette.datastructures import Headers
+
+    from app.services.student_account_service import StudentAccountService
+
+    user = await User.find_one({"email": DEMO_USERS[0][0], "is_deleted": False})
+    if user is None:
+        logger.info("No demo student account; no demo payment made.")
+        return False
+    service = StudentAccountService()
+    if await Student.find_one({"user_id": user.id, "is_deleted": False}) is None:
+        logger.info("The demo student has no student record; no demo payment made.")
+        return False
+
+    page = await service.view(user)
+    if page.can_buy:
+        offer = None
+        for option in DEMO_PAYMENT_OPTIONS:
+            offer = next((course for course in page.courses if getattr(course, option) is not None), None)
+            if offer is not None:
+                break
+        if offer is None:
+            logger.warning("No course is on offer; no demo payment made.")
+            return False
+        page = await service.purchase(
+            user, PurchaseRequest(course_code=offer.code, program_value=offer.programs[0].value, option=option)
+        )
+    due = page.next_payment
+    if due is None:
+        logger.info("The demo student has nothing to pay right now; no demo payment made.")
+        return False
+
+    course = page.my_courses[0].program_name if page.my_courses else None
+    screenshot = payment_screenshot(
+        amount=Decimal(due.total), transaction_id=DEMO_TRANSACTION_ID, paid_on=local_today(), course=course
+    )
+    await service.pay(
+        user,
+        mode=InstallmentPaymentMode.UPI,
+        transaction_id=DEMO_TRANSACTION_ID,
+        file=UploadFile(
+            file=BytesIO(screenshot),
+            filename="payment-successful.png",
+            headers=Headers({"content-type": "image/png"}),
+        ),
+    )
+    logger.info("The demo student's %s of %s is waiting on Finance and the HR Coordinator.", due.label, due.total)
+    return True
+
+
+async def seed_demo_payment() -> bool:
+    """Makes the demo student's payment once, after the demo accounts exist.
+    Claimed first like seed_demo_accounts; let go again if it fails, so the
+    next start tries again."""
+    migrations = User.get_motor_collection().database["migrations"]
+    try:
+        await migrations.insert_one({"_id": DEMO_PAYMENT_MIGRATION, "applied_at": utcnow()})
+    except DuplicateKeyError:
+        return False
+    try:
+        return await _demo_payment()
+    except Exception:
+        await migrations.delete_one({"_id": DEMO_PAYMENT_MIGRATION})
+        raise

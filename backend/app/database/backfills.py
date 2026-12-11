@@ -13,7 +13,7 @@ from pymongo import UpdateOne
 from pymongo.errors import DuplicateKeyError
 
 from app.database.base import BaseDocument, utcnow
-from app.database.demo_accounts import seed_demo_accounts
+from app.database.demo_accounts import seed_demo_accounts, seed_demo_payment
 from app.models.audit_log import AuditLog
 from app.models.enums import LeadStatus, PaymentEntryKind
 from app.models.induction_entry import InductionEntry
@@ -731,3 +731,10 @@ async def run_startup_backfills() -> None:
             logger.info("Created the demo Student, Teacher, Finance and HR Coordinator accounts.")
     except Exception:
         logger.exception("Couldn't create the demo accounts; the next start will try again.")
+    # Then the demo student's first payment, sent to Finance and the HR
+    # Coordinators for approval.
+    try:
+        if await seed_demo_payment():
+            logger.info("Sent the demo student's payment to Finance and the HR Coordinators.")
+    except Exception:
+        logger.exception("Couldn't make the demo payment; the next start will try again.")
