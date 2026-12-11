@@ -26,7 +26,7 @@ from pymongo.errors import DuplicateKeyError
 from app.database.base import utcnow
 from app.models.batch import Batch
 from app.models.class_session import ClassSession
-from app.models.enums import BatchStatus, InstallmentPaymentMode, StudentStatus, TutorStatus
+from app.models.enums import BatchStatus, InstallmentPaymentMode, LeadStatus, StudentStatus, TutorStatus
 from app.models.permission import Permission
 from app.models.role import Role
 from app.models.student import Student
@@ -209,7 +209,10 @@ async def seed_demo_accounts() -> bool:
 
 # ---------- The demo payment, waiting on Finance and the HR Coordinator ----------
 
-DEMO_PAYMENT_MIGRATION = "demo_portal_payment_v1"
+# v2: a demo student whose earlier test order was already paid in full got no
+# payment from v1. v2 starts a fresh order for them (see _restart_demo_order).
+DEMO_PAYMENT_MIGRATION = "demo_portal_payment_v2"
+DEMO_RESET_REASON = "Demo order closed so the demo student could start a fresh demo payment."
 DEMO_TRANSACTION_ID = "DEMO-UPI-000001"
 # 2 Shot where the course offers it, so after both approvals the demo student
 # still has a second half to pay; Full otherwise.
@@ -271,13 +274,42 @@ def payment_screenshot(*, amount: Decimal, transaction_id: str, paid_on: date, c
     return buffer.getvalue()
 
 
+async def _restart_demo_order(student: Student, service) -> None:
+    """Closes the demo student's finished order so they can buy again: its
+    lead is marked Lost, with the reason, and unlinked from the student. The
+    lead itself is kept, with its payments and Finance's approval, so it stays
+    on Approved Students as a record. Only ever done to the demo student."""
+    lead = await service.payments.lead_of(student)
+    if lead is not None:
+        lead.status = LeadStatus.LOST
+        lead.lost_reason = DEMO_RESET_REASON
+        lead.lost_at = utcnow()
+        lead.touch()
+        await lead.save()
+        await service.leads.audit.record(
+            user_id=None,
+            action="UPDATE",
+            entity_type="Lead",
+            entity_id=str(lead.id),
+            changes={"status": LeadStatus.LOST, "reason": "demo_reset"},
+        )
+    student.lead_id = None
+    student.purchase_lead_id = None
+    student.touch()
+    await student.save()
+    logger.info("Closed the demo student's finished order %s for a fresh demo payment.", lead.id if lead else None)
+
+
 async def _demo_payment() -> bool:
     """The demo student buys a course and pays its first part from their
     portal - through the portal's own purchase and payment calls, so the
     payment lands on Finance's Awaiting Approval and the HR Coordinator's
-    Student Portal exactly as a real one does, and both are notified. Nothing
-    is done for a demo student who has already bought, or already has a
-    payment waiting."""
+    Student Portal exactly as a real one does, and both are notified.
+
+    A demo student with a payment already waiting on Finance is left alone:
+    it is on Awaiting Approval already. One who owes the next part of their
+    fee pays it. One whose order has nothing left to pay - an earlier test
+    paid it in full - has that order closed and buys afresh."""
     from starlette.datastructures import Headers
 
     from app.services.student_account_service import StudentAccountService
@@ -287,11 +319,18 @@ async def _demo_payment() -> bool:
         logger.info("No demo student account; no demo payment made.")
         return False
     service = StudentAccountService()
-    if await Student.find_one({"user_id": user.id, "is_deleted": False}) is None:
+    student = await Student.find_one({"user_id": user.id, "is_deleted": False})
+    if student is None:
         logger.info("The demo student has no student record; no demo payment made.")
         return False
 
     page = await service.view(user)
+    if not page.can_buy and page.next_payment is None:
+        if page.payments is not None and Decimal(page.payments.awaiting_amount) > 0:
+            logger.info("The demo student's payment is already waiting on Finance; no demo payment made.")
+            return False
+        await _restart_demo_order(student, service)
+        page = await service.view(user)
     if page.can_buy:
         offer = None
         for option in DEMO_PAYMENT_OPTIONS:

@@ -77,7 +77,52 @@ async def test_demo_payment_goes_to_finance_and_the_coordinator(demo, uploads):
     assert page["next_payment"] is not None
 
 
-async def test_no_demo_payment_for_a_student_who_already_bought(demo, uploads):
+async def test_a_finished_demo_order_is_closed_for_a_fresh_payment(demo, uploads):
+    """An earlier test paid in full and Finance approved it: the demo payment
+    closes that order and starts a new one, which waits on Finance."""
+    student = await login(demo, STUDENT)
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    course = page["courses"][0]
+    bought = await demo.post(
+        f"{MY}/student/purchase",
+        headers=student,
+        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full"},
+    )
+    assert bought.status_code == 200, bought.text
+    paid = await demo.post(
+        f"{MY}/student/payments",
+        headers=student,
+        data={"mode": "upi", "transaction_id": "EARLIER-TEST"},
+        files={"file": ("payment.png", b"\x89PNG\r\n\x1a\n" + b"0" * 16, "image/png")},
+    )
+    assert paid.status_code == 200, paid.text
+    old_lead_id = (await Student.find_one({"email": STUDENT})).purchase_lead_id
+    finance = await login(demo, FINANCE)
+    assert (await demo.post(f"/api/v1/leads/{old_lead_id}/finance-approve", headers=finance)).status_code == 200
+
+    assert await seed_demo_payment() is True
+
+    old = await Lead.get(old_lead_id)
+    assert old.status == LeadStatus.LOST
+    assert old.lost_reason
+    assert old.finance_approved_at is not None
+    record = await Student.find_one({"email": STUDENT})
+    assert record.purchase_lead_id not in (None, old_lead_id)
+    assert record.lead_id is None
+    assert record.batch_id is not None
+
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    assert [(e["transaction_id"], e["status"]) for e in page["payments"]["entries"]] == [
+        (DEMO_TRANSACTION_ID, "awaiting")
+    ]
+    awaiting = await demo.get("/api/v1/leads", params={"awaiting_finance": "true", "page_size": 100}, headers=finance)
+    assert str(record.purchase_lead_id) in {item["id"] for item in awaiting.json()["items"]}
+    # The closed order is kept on Approved Students.
+    approved = await demo.get("/api/v1/leads", params={"finance_approved": "true", "page_size": 100}, headers=finance)
+    assert str(old_lead_id) in {item["id"] for item in approved.json()["items"]}
+
+
+async def test_no_demo_payment_while_one_waits_on_finance(demo, uploads):
     student = await login(demo, STUDENT)
     page = (await demo.get(f"{MY}/student", headers=student)).json()
     course = page["courses"][0]
