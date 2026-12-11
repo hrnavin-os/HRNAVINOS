@@ -26,13 +26,13 @@ const STUDENT_NAV = [
 function Brand({ collapsed }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-neutral-950">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-md shadow-brand-900/25">
         <GraduationCap className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
       </span>
       {!collapsed && (
         <div className="min-w-0 leading-tight">
           <p className="text-lg font-bold text-white">HRNAVINOS</p>
-          <p className="text-[11px] font-bold tracking-[0.18em] text-brand-500">STUDENT</p>
+          <p className="text-[11px] font-bold tracking-[0.18em] text-brand-200">STUDENT</p>
         </div>
       )}
     </div>
@@ -57,7 +57,7 @@ function SidebarBody({ collapsed, onNavigate, onLogout, onCollapse }) {
       </div>
 
       <nav className="flex-1 px-3" aria-label="Student portal">
-        {!collapsed && <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-white/50">GENERAL</p>}
+        {!collapsed && <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-brand-100/80">GENERAL</p>}
         <ul className="space-y-1">
           {STUDENT_NAV.map(({ to, label, icon: Icon }) => (
             <li key={to}>
@@ -67,7 +67,7 @@ function SidebarBody({ collapsed, onNavigate, onLogout, onCollapse }) {
                 title={collapsed ? label : undefined}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] transition ${
-                    isActive ? 'bg-white/10 font-bold text-white' : 'text-white/75 hover:bg-white/5 hover:text-white'
+                    isActive ? 'bg-white/15 font-bold text-white' : 'text-white/75 hover:bg-white/5 hover:text-white'
                   } ${collapsed ? 'justify-center' : ''}`
                 }
               >
@@ -83,7 +83,7 @@ function SidebarBody({ collapsed, onNavigate, onLogout, onCollapse }) {
         <button
           type="button"
           onClick={onLogout}
-          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium text-red-400 hover:bg-white/5 ${
+          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium text-red-300 hover:bg-white/5 ${
             collapsed ? 'justify-center' : ''
           }`}
         >
@@ -97,8 +97,8 @@ function SidebarBody({ collapsed, onNavigate, onLogout, onCollapse }) {
 
 /**
  * The Student portal's frame: a dark menu on the left, the page on a white
- * panel beside it, and who is signed in at the top. Its own amber accent
- * (student-portal-theme) so the staff ERP is untouched.
+ * panel beside it, and who is signed in at the top. In the ERP's own blue,
+ * matching the staff sidebar.
  */
 export function StudentPortalLayout() {
   const { user, logout } = useAuth()
@@ -121,7 +121,7 @@ export function StudentPortalLayout() {
   }
 
   return (
-    <div className="student-portal-theme flex min-h-screen bg-neutral-950">
+    <div className="flex min-h-screen bg-linear-to-b from-brand-900 to-[#172554]">
       {/* Desktop menu. */}
       <aside className={`sticky top-0 hidden h-screen shrink-0 lg:block ${collapsed ? 'w-24' : 'w-72'}`}>
         <SidebarBody collapsed={collapsed} onLogout={signOut} onCollapse={() => setCollapsed((value) => !value)} />
@@ -136,7 +136,7 @@ export function StudentPortalLayout() {
             aria-label="Close menu"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative h-full w-72 bg-neutral-950">
+          <aside className="relative h-full w-72 bg-linear-to-b from-brand-900 to-[#172554]">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
