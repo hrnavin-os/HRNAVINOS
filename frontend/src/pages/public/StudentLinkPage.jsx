@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CirclePlay, IdCard, Lock, ShieldCheck, Video } from 'lucide-react'
@@ -15,17 +15,18 @@ import {
 import { gstOn } from '@/utils/leadPayment'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { studentLinkService } from '@/services/studentPortalService'
+import { StudentLinkServiceContext } from '@/pages/public/studentLinkServiceContext'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { formatDate, formatDateTime, formatExactCurrency } from '@/utils/formatters'
 
 function TermsStep({ token, page }) {
   const queryClient = useQueryClient()
+  const service = useContext(StudentLinkServiceContext)
   const [signedName, setSignedName] = useState('')
   const [agreed, setAgreed] = useState(false)
   const [file, setFile] = useState(null)
   const accept = useMutation({
-    mutationFn: () => studentLinkService.acceptTerms(token, { signedName, agreed, file }),
+    mutationFn: () => service.acceptTerms(token, { signedName, agreed, file }),
     onSuccess: (updated) => queryClient.setQueryData(['student-link', token], updated),
   })
 
@@ -89,8 +90,9 @@ function TermsStep({ token, page }) {
 
 function ClassRow({ token, entry, onWatched }) {
   const [error, setError] = useState(null)
+  const service = useContext(StudentLinkServiceContext)
   const open = useMutation({
-    mutationFn: () => studentLinkService.openRecording(token, entry.id),
+    mutationFn: () => service.openRecording(token, entry.id),
   })
 
   async function watch() {
@@ -166,6 +168,7 @@ const SCREENSHOT_TYPES = 'image/jpeg,image/png,image/webp'
 
 function PaymentForm({ token, payments }) {
   const queryClient = useQueryClient()
+  const service = useContext(StudentLinkServiceContext)
   const [paymentType, setPaymentType] = useState('emi')
   const [amount, setAmount] = useState('')
   const [mode, setMode] = useState('upi')
@@ -196,7 +199,7 @@ function PaymentForm({ token, payments }) {
 
   const submit = useMutation({
     mutationFn: () =>
-      studentLinkService.submitPayment(token, { paymentType, amount, mode, transactionId, balanceDueAt, file }),
+      service.submitPayment(token, { paymentType, amount, mode, transactionId, balanceDueAt, file }),
     onSuccess: (updated) => {
       queryClient.setQueryData(['student-link', token], updated)
       setAmount('')
@@ -372,9 +375,15 @@ function StudentIdBadge({ code }) {
  */
 export function StudentLinkPage() {
   const { token } = useParams()
+  return <StudentLinkView token={token} />
+}
+
+/** The page itself, for a given token; `banner` is shown above the card's content. */
+export function StudentLinkView({ token, banner = null }) {
+  const service = useContext(StudentLinkServiceContext)
   const query = useQuery({
     queryKey: ['student-link', token],
-    queryFn: () => studentLinkService.get(token),
+    queryFn: () => service.get(token),
     retry: false,
   })
 
@@ -385,6 +394,7 @@ export function StudentLinkPage() {
       subtitle={page ? [page.course_name, page.batch_name].filter(Boolean).join(' · ') || 'HRNAVINOS' : 'HRNAVINOS'}
       wide
     >
+      {banner}
       {query.isLoading ? (
         <div className="py-6">
           <LoadingSpinner />
