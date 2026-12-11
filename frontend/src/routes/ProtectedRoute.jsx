@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 
-export function ProtectedRoute({ permission, blockScoped }) {
+export function ProtectedRoute({ permission, blockScoped, roles }) {
   const { isAuthenticated, isLoading, hasPermission, user } = useAuth()
   const location = useLocation()
 
@@ -19,6 +19,11 @@ export function ProtectedRoute({ permission, blockScoped }) {
   }
 
   if (permission && !hasPermission(permission)) {
+    return <Navigate to="/unauthorized" replace />
+  }
+
+  // The Student and Teacher portals are for those roles' own logins only.
+  if (roles && !roles.includes(user?.role)) {
     return <Navigate to="/unauthorized" replace />
   }
 

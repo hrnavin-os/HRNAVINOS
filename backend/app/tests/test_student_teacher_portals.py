@@ -1,0 +1,213 @@
+"""The logged-in Student and Teacher portals, and the demo accounts.
+
+A student signs in, sees the courses, buys one Full or EMI, pays on the dummy
+payment screen and uploads its screenshot. Finance approves it on Income
+Approvals, an HR Coordinator approves it on the Student Portal, and the
+student downloads the invoice. Runs against the throwaway test database."""
+import pytest
+
+from app.core.security import hash_password
+from app.database.demo_accounts import DEMO_BATCH, seed_demo_accounts
+from app.models.batch import Batch
+from app.models.enums import LeadStatus, NotificationCategory
+from app.models.lead import Lead
+from app.models.notification import Notification
+from app.models.student import Student
+from app.models.tutor import Tutor
+from app.models.user import User
+from app.tests.test_part_payment import PNG
+
+MY = "/api/v1/my"
+PASSWORD = "Passw0rd!23"
+SCREENSHOT = {"file": ("payment.png", PNG, "image/png")}
+
+STUDENT = "demo.student@hrnavinos.com"
+TEACHER = "demo.teacher@hrnavinos.com"
+FINANCE = "demo.finance@hrnavinos.com"
+COORDINATOR = "demo.coordinator@hrnavinos.com"
+
+
+@pytest.fixture
+def uploads(monkeypatch, tmp_path):
+    from app.config.settings import settings
+
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+
+
+async def login(client, email: str) -> dict:
+    """Signs in as a demo account, with a password the test sets - the real
+    ones are only known as hashes."""
+    user = await User.find_one({"email": email})
+    user.password_hash = hash_password(PASSWORD)
+    await user.save()
+    response = await client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+async def demo(seeded):
+    assert await seed_demo_accounts() is True
+    return seeded
+
+
+async def test_demo_accounts_are_created_once(demo):
+    assert await seed_demo_accounts() is False
+    for email in (STUDENT, TEACHER, FINANCE, COORDINATOR):
+        assert await User.find({"email": email}).count() == 1
+
+    student_user = await User.find_one({"email": STUDENT})
+    student = await Student.find_one({"user_id": student_user.id})
+    batch = await Batch.get(student.batch_id)
+    assert batch.lead_batch == DEMO_BATCH
+    tutor = await Tutor.find_one({"user_id": (await User.find_one({"email": TEACHER})).id})
+    assert batch.tutor_id == tutor.id
+
+
+async def test_the_portals_are_for_their_own_roles(demo):
+    student = await login(demo, STUDENT)
+    teacher = await login(demo, TEACHER)
+    finance = await login(demo, FINANCE)
+
+    assert (await demo.get(f"{MY}/student", headers=student)).status_code == 200
+    assert (await demo.get(f"{MY}/teacher", headers=teacher)).status_code == 200
+    assert (await demo.get(f"{MY}/student", headers=teacher)).status_code == 403
+    assert (await demo.get(f"{MY}/teacher", headers=student)).status_code == 403
+    assert (await demo.get(f"{MY}/student", headers=finance)).status_code == 403
+    assert (await demo.get(f"{MY}/student")).status_code == 401
+
+
+async def test_teacher_sees_their_batch_students_and_classes(demo):
+    page = (await demo.get(f"{MY}/teacher", headers=await login(demo, TEACHER))).json()
+    assert page["has_profile"] is True
+    [batch] = page["batches"]
+    assert batch["name"] == DEMO_BATCH
+    assert [s["name"] for s in batch["students"]] == ["Demo Student"]
+    assert [c["sequence"] for c in batch["classes"]] == [1, 2]
+
+
+async def test_student_sees_the_courses(demo):
+    page = (await demo.get(f"{MY}/student", headers=await login(demo, STUDENT))).json()
+    assert page["name"] == "Demo Student"
+    assert page["can_buy"] is True
+    assert page["payments"] is None
+    # The seeded pricing has three categories, each with Full and EMI.
+    assert len(page["courses"]) == 3
+    for course in page["courses"]:
+        assert course["programs"]
+        assert course["full"]["payment_plan"] == "single_shot"
+        assert course["emi"]["payment_plan"] == "emi_6_weeks"
+        assert len(course["emi"]["installments"]) == 6
+
+
+async def test_full_payment_to_invoice(demo, uploads, auth_headers):
+    student = await login(demo, STUDENT)
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    course = next(c for c in page["courses"] if c["code"] == "generalist_internship")
+
+    bought = await demo.post(
+        f"{MY}/student/purchase",
+        headers=student,
+        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full"},
+    )
+    assert bought.status_code == 200, bought.text
+    page = bought.json()
+    assert page["can_buy"] is False
+    assert page["payments"]["payment_plan"] == "single_shot"
+    assert page["next_payment"]["payment_type"] == "full"
+    assert float(page["next_payment"]["amount"]) == float(course["full"]["total"])
+
+    # A second purchase is refused while this one is held.
+    again = await demo.post(
+        f"{MY}/student/purchase",
+        headers=student,
+        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "emi"},
+    )
+    assert again.status_code == 400
+
+    paid = await demo.post(
+        f"{MY}/student/payments",
+        headers=student,
+        data={"mode": "upi", "transaction_id": "DEMO-TXN-1"},
+        files=SCREENSHOT,
+    )
+    assert paid.status_code == 200, paid.text
+    page = paid.json()
+    [entry] = page["payments"]["entries"]
+    assert entry["status"] == "awaiting"
+    assert entry["submitted_by_student"] is True
+    assert entry["proof_urls"]
+    assert page["next_payment"] is None
+
+    student_record = await Student.find_one({"email": STUDENT})
+    lead = await Lead.get(student_record.purchase_lead_id)
+    assert lead.status == LeadStatus.FINANCIAL_APPROVAL
+    # Finance and the coordinators are told.
+    told = {
+        (await User.get(n.user_id)).email
+        for n in await Notification.find({"category": NotificationCategory.PAYMENT_SUBMITTED}).to_list()
+    }
+    assert {FINANCE, COORDINATOR} <= told
+
+    invoice_url = f"{MY}/student/payments/{entry['index']}/invoice.pdf"
+    assert (await demo.get(invoice_url, headers=student)).status_code == 403
+
+    # Finance approves on Income Approvals.
+    finance = await login(demo, FINANCE)
+    approved = await demo.post(f"/api/v1/leads/{lead.id}/finance-approve", headers=finance)
+    assert approved.status_code == 200, approved.text
+    student_record = await Student.get(student_record.id)
+    assert student_record.lead_id == lead.id
+    # Still in the batch they were placed in.
+    assert (await Batch.get(student_record.batch_id)).lead_batch == DEMO_BATCH
+    assert (await demo.get(invoice_url, headers=student)).status_code == 403
+
+    # The HR Coordinator approves on the Student Portal.
+    coordinator = await login(demo, COORDINATOR)
+    coordinated = await demo.post(
+        f"/api/v1/student-portal/students/{student_record.id}/payments/{entry['index']}/coordinator-approve",
+        headers=coordinator,
+    )
+    assert coordinated.status_code == 200, coordinated.text
+
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    [entry] = page["payments"]["entries"]
+    assert entry["status"] == "approved"
+    assert entry["invoice_available"] is True
+    invoice = await demo.get(invoice_url, headers=student)
+    assert invoice.status_code == 200, invoice.text
+    assert invoice.content.startswith(b"%PDF")
+
+
+async def test_emi_pays_one_installment_at_a_time(demo, uploads):
+    student = await login(demo, STUDENT)
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    course = next(c for c in page["courses"] if c["code"] == "only_recruitment")
+    page = (
+        await demo.post(
+            f"{MY}/student/purchase",
+            headers=student,
+            json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "emi"},
+        )
+    ).json()
+    first = course["emi"]["installments"][0]
+    assert page["next_payment"]["payment_type"] == "emi"
+    assert float(page["next_payment"]["amount"]) == float(first)
+
+    page = (
+        await demo.post(f"{MY}/student/payments", headers=student, data={"mode": "card"}, files=SCREENSHOT)
+    ).json()
+    assert float(page["payments"]["entries"][0]["amount"]) == float(first)
+    assert page["payments"]["balance_due_at"] is not None
+    # Not again until Finance has checked it.
+    again = await demo.post(f"{MY}/student/payments", headers=student, data={"mode": "card"}, files=SCREENSHOT)
+    assert again.status_code == 400
+
+
+async def test_purchase_rejects_a_course_that_does_not_exist(demo):
+    response = await demo.post(
+        f"{MY}/student/purchase",
+        headers=await login(demo, STUDENT),
+        json={"course_code": "nope", "program_value": "nope", "option": "full"},
+    )
+    assert response.status_code == 400

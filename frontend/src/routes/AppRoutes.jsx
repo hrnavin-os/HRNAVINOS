@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
+import { PortalLayout } from '@/layouts/PortalLayout'
 import { ProtectedRoute } from '@/routes/ProtectedRoute'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { HomeRoute } from '@/routes/HomeRoute'
@@ -11,6 +12,8 @@ import { FoundationFormPage } from '@/pages/public/FoundationFormPage'
 import { InductionFormPage } from '@/pages/public/InductionFormPage'
 import { StudentLinkPage } from '@/pages/public/StudentLinkPage'
 import { StudentPortalPage } from '@/pages/studentPortal/StudentPortalPage'
+import { StudentHomePage } from '@/pages/portal/StudentHomePage'
+import { TeacherHomePage } from '@/pages/portal/TeacherHomePage'
 import { MarketingBoardPage } from '@/pages/marketing/MarketingBoardPage'
 import { AdmissionsPage } from '@/pages/admissions/AdmissionsPage'
 import { StudentsPage } from '@/pages/students/StudentsPage'
@@ -54,6 +57,19 @@ export function AppRoutes() {
           short (/s/) because it is typed into WhatsApp messages and read off
           phones. */}
       <Route path="/s/:token" element={<StudentLinkPage />} />
+
+      {/* The Student and Teacher portals: a login of those roles lands here
+          from "/" (see HomeRoute), in a frame of its own with no staff menu. */}
+      <Route element={<ProtectedRoute roles={['Student']} />}>
+        <Route element={<PortalLayout />}>
+          <Route path="/my/student" element={<StudentHomePage />} />
+        </Route>
+      </Route>
+      <Route element={<ProtectedRoute roles={['Tutor']} />}>
+        <Route element={<PortalLayout />}>
+          <Route path="/my/teacher" element={<TeacherHomePage />} />
+        </Route>
+      </Route>
 
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>

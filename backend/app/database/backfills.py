@@ -13,6 +13,7 @@ from pymongo import UpdateOne
 from pymongo.errors import DuplicateKeyError
 
 from app.database.base import BaseDocument, utcnow
+from app.database.demo_accounts import seed_demo_accounts
 from app.models.audit_log import AuditLog
 from app.models.enums import LeadStatus, PaymentEntryKind
 from app.models.induction_entry import InductionEntry
@@ -723,3 +724,10 @@ async def run_startup_backfills() -> None:
     await grant_finance_tab_to_admin()
     await grant_lead_delete_to_admin()
     await backfill_role_permissions()
+    # Last, once the roles are in place. Demo logins are a convenience, so a
+    # failure here is logged and never stops the app from starting.
+    try:
+        if await seed_demo_accounts():
+            logger.info("Created the demo Student, Teacher, Finance and HR Coordinator accounts.")
+    except Exception:
+        logger.exception("Couldn't create the demo accounts; the next start will try again.")

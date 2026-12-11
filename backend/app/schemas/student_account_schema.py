@@ -1,0 +1,121 @@
+"""Request/response DTOs for the logged-in Student and Teacher portals.
+
+The student's own page when they sign in (rather than open their private
+link): the courses they can buy, Full or EMI, and their payments. The
+teacher's page: the batches they teach, with the students and classes in each.
+"""
+import uuid
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel
+
+from app.models.enums import PaymentPlanOption, StudentStatus
+from app.schemas.student_portal_schema import StudentPaymentSummary, StudentPaymentType
+
+# "full" buys the course on its single-shot plan, "emi" on its weekly EMI plan.
+PurchaseOption = Literal["full", "emi"]
+
+
+# ---------- Student ----------
+
+
+class CourseProgram(BaseModel):
+    value: str
+    name: str
+
+
+class CoursePlanOffer(BaseModel):
+    payment_plan: PaymentPlanOption
+    label: str
+    summary: str
+    after_placement: str
+    total: Decimal
+    installments: list[Decimal]
+
+
+class CourseOffer(BaseModel):
+    """One course on the student's page: a pricing category, with the
+    programs taught under it and its Full and EMI prices."""
+
+    code: str
+    title: str
+    training_fee: str
+    after_placement_fee: str
+    programs: list[CourseProgram]
+    full: CoursePlanOffer | None = None
+    emi: CoursePlanOffer | None = None
+
+
+class NextPayment(BaseModel):
+    """What the student pays next on the dummy payment screen."""
+
+    payment_type: StudentPaymentType
+    amount: Decimal
+    gst_amount: Decimal
+    total: Decimal
+
+
+class StudentAccountResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    email: str | None
+    phone: str | None
+    student_code: str | None
+    batch_name: str | None
+    status: StudentStatus
+    courses: list[CourseOffer]
+    # Whether the student can buy a course now: not while they hold one.
+    can_buy: bool
+    payments: StudentPaymentSummary | None
+    next_payment: NextPayment | None
+
+
+class PurchaseRequest(BaseModel):
+    course_code: str
+    program_value: str
+    option: PurchaseOption
+
+
+# ---------- Teacher ----------
+
+
+class TeacherStudent(BaseModel):
+    id: uuid.UUID
+    name: str
+    student_code: str | None
+    email: str | None
+    phone: str | None
+    status: StudentStatus
+
+
+class TeacherClass(BaseModel):
+    id: uuid.UUID
+    sequence: int
+    title: str
+    held_on: date
+    start_time: str | None
+    end_time: str | None
+    meet_url: str | None
+    has_recording: bool
+
+
+class TeacherBatch(BaseModel):
+    id: uuid.UUID
+    name: str
+    schedule: str | None
+    start_date: date | None
+    end_date: date | None
+    status: str
+    students: list[TeacherStudent]
+    classes: list[TeacherClass]
+
+
+class TeacherPortalResponse(BaseModel):
+    name: str
+    email: str | None
+    specialization: str | None
+    # False for a Tutor login with no teaching profile behind it yet.
+    has_profile: bool
+    batches: list[TeacherBatch]

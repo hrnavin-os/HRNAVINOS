@@ -89,9 +89,13 @@ class StudentPaymentService:
 
     @staticmethod
     async def lead_of(student: Student) -> Lead | None:
-        if student.lead_id is None:
+        """The lead holding this student's fee: the one they were enrolled
+        from, or failing that the one they opened by buying a course from
+        their login, before Finance's approval enrols them from it."""
+        lead_id = student.lead_id or student.purchase_lead_id
+        if lead_id is None:
             return None
-        lead = await Lead.get(student.lead_id)
+        lead = await Lead.get(lead_id)
         return lead if lead and not lead.is_deleted else None
 
     async def _plan(self, lead: Lead) -> tuple[str | None, str | None, list[Decimal]]:
@@ -184,6 +188,7 @@ class StudentPaymentService:
         transaction_id: str | None,
         balance_due_at: date | None,
         file: UploadFile | None,
+        submitted_from: str = "their portal link",
     ) -> Lead:
         """Records the payment the student says they have made, with its
         screenshot, as waiting on Finance - and tells Finance and the
@@ -217,7 +222,7 @@ class StudentPaymentService:
             received_amount=amount,
             mode=mode,
             transaction_id=transaction_id,
-            remarks=f"Submitted by the student from their portal link ({PAYMENT_TYPE_LABELS[payment_type]}).",
+            remarks=f"Submitted by the student from {submitted_from} ({PAYMENT_TYPE_LABELS[payment_type]}).",
             files=[file],
             balance_due_at=balance_due_at,
             submitted_by_student=True,

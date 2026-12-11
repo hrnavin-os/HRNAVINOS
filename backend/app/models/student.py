@@ -62,6 +62,13 @@ class Student(BaseDocument):
     # its own drop if the lead comes back, without undoing one a member of
     # staff made by hand.
     lead_left_at: datetime | None = None
+    # The lead opened when the student bought a course from their own login
+    # (StudentAccountService.purchase). Kept apart from `lead_id` because the
+    # enrolment sync drops any student whose `lead_id` is outside Batch
+    # Confirmation, and a purchase sits in Financial Approval until Finance
+    # approves it. The sync links `lead_id` itself then, matching the lead's
+    # email to this student's.
+    purchase_lead_id: uuid.UUID | None = None
 
     # The secret in the student's private link (/s/<token>). Students never
     # log in: the link is how they sign the terms and reach their classes, so

@@ -1,0 +1,228 @@
+"""The Student portal behind a login: courses to buy, and paying for them.
+
+There is no second payment module here. Buying a course opens a real lead
+priced from the program's plan, exactly as the Create Lead form does
+(LeadService.create). Each payment is then recorded on it by
+StudentPaymentService.submit, the same call the student's private link uses.
+From there everything is the existing flow:
+
+    Finance approves it on Income Approvals   (LeadService.approve_payment)
+    an HR Coordinator approves it             (StudentPaymentService.coordinator_approve)
+    the student downloads the invoice         (StudentPaymentService.invoice_pdf)
+
+Finance's first approval moves the lead to Batch Confirmation, and the
+enrolment sync links it to this student by email.
+"""
+from datetime import timedelta
+from decimal import Decimal
+
+from fastapi import UploadFile
+
+from app.exceptions.base import BadRequestError, NotFoundError
+from app.models.batch import Batch
+from app.models.enums import InstallmentPaymentMode, LeadSource, LeadStatus, PaymentPlanOption
+from app.models.foundation_form_config import FoundationFormCategory, FoundationFormPlan
+from app.models.lead import Lead
+from app.models.student import Student
+from app.models.user import User
+from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
+from app.repositories.program_repository import ProgramRepository
+from app.repositories.student_repository import StudentRepository
+from app.schemas.lead_schema import LeadCreate
+from app.schemas.student_account_schema import (
+    CourseOffer,
+    CoursePlanOffer,
+    CourseProgram,
+    NextPayment,
+    PurchaseRequest,
+    StudentAccountResponse,
+)
+from app.schemas.student_portal_schema import StudentPaymentSummary
+from app.services.class_attendance_service import local_today
+from app.services.lead_service import LeadService
+from app.services.payment_ledger import GST_RATE, gst_on
+from app.services.student_payment_service import StudentPaymentService
+
+PLAN_FOR_OPTION = {"full": PaymentPlanOption.SINGLE_SHOT, "emi": PaymentPlanOption.EMI_6_WEEKS}
+OPTION_LABELS = {"full": "Full Payment", "emi": "EMI"}
+
+# How long an EMI student has for their next installment when nobody has
+# promised a date for it: one week, the plan's own rhythm.
+NEXT_INSTALLMENT_AFTER = timedelta(days=7)
+
+
+def _plan_offer(category: FoundationFormCategory, plan_value: PaymentPlanOption) -> CoursePlanOffer | None:
+    plan: FoundationFormPlan | None = next((p for p in category.plans if p.value == plan_value), None)
+    if plan is None or not plan.amounts:
+        return None
+    amounts = [Decimal(amount) for amount in plan.amounts]
+    return CoursePlanOffer(
+        payment_plan=plan_value,
+        label=plan.label,
+        summary=plan.summary,
+        after_placement=plan.after_placement,
+        total=sum(amounts, Decimal(0)),
+        installments=amounts,
+    )
+
+
+class StudentAccountService:
+    def __init__(self) -> None:
+        self.students = StudentRepository()
+        self.programs = ProgramRepository()
+        self.config = FoundationFormConfigRepository()
+        self.payments = StudentPaymentService()
+        self.leads = LeadService()
+
+    async def student_for(self, user: User) -> Student:
+        student = await Student.find_one({"user_id": user.id, "is_deleted": False})
+        if student is None:
+            raise NotFoundError("No student record is linked to this login. Please contact the institute.")
+        return student
+
+    # ---------- Courses ----------
+
+    async def courses(self) -> list[CourseOffer]:
+        """Every pricing category that has an active program, as a course."""
+        config = await self.config.get_or_create()
+        by_category: dict[str, list[CourseProgram]] = {}
+        for program in await self.programs.list_active():
+            by_category.setdefault(program.category, []).append(CourseProgram(value=program.value, name=program.name))
+        return [
+            CourseOffer(
+                code=category.code,
+                title=category.label,
+                training_fee=category.training_fee,
+                after_placement_fee=category.after_placement_fee,
+                programs=by_category[category.code],
+                full=_plan_offer(category, PaymentPlanOption.SINGLE_SHOT),
+                emi=_plan_offer(category, PaymentPlanOption.EMI_6_WEEKS),
+            )
+            for category in config.categories
+            if by_category.get(category.code)
+        ]
+
+    # ---------- The page ----------
+
+    @staticmethod
+    def _holds_course(lead: Lead | None) -> bool:
+        """A lead marked Lost no longer holds the student's place, so they can
+        buy again."""
+        return lead is not None and lead.status != LeadStatus.LOST
+
+    @staticmethod
+    def next_payment(lead: Lead, summary: StudentPaymentSummary | None) -> NextPayment | None:
+        """The whole balance on the Full plan; on EMI the plan's next weekly
+        installment, or whatever is left if that is less."""
+        if summary is None or not summary.can_submit:
+            return None
+        pending = Decimal(summary.pending_amount)
+        if lead.payment_plan == PaymentPlanOption.SINGLE_SHOT:
+            payment_type, amount = "full", pending
+        else:
+            paid_so_far = len(summary.entries)
+            planned = summary.plan_installments
+            amount = Decimal(planned[paid_so_far]) if paid_so_far < len(planned) else pending
+            payment_type, amount = "emi", min(amount, pending)
+        gst = gst_on(amount, GST_RATE)
+        return NextPayment(payment_type=payment_type, amount=amount, gst_amount=gst, total=amount + gst)
+
+    async def view(self, user: User) -> StudentAccountResponse:
+        student = await self.student_for(user)
+        lead = await self.payments.lead_of(student)
+        summary = await self.payments.summary(student, lead) if lead else None
+        batch = await Batch.get(student.batch_id) if student.batch_id else None
+        return StudentAccountResponse(
+            id=student.id,
+            name=student.full_name,
+            email=student.email,
+            phone=student.phone,
+            student_code=student.student_code,
+            batch_name=batch.name if batch and not batch.is_deleted else None,
+            status=student.status,
+            courses=await self.courses(),
+            can_buy=not self._holds_course(lead),
+            payments=summary,
+            next_payment=self.next_payment(lead, summary) if lead else None,
+        )
+
+    # ---------- Buying and paying ----------
+
+    async def purchase(self, user: User, data: PurchaseRequest) -> StudentAccountResponse:
+        """Opens the student's lead for the course on the plan they chose. No
+        money moves here: the first payment follows on the payment screen."""
+        student = await self.student_for(user)
+        if self._holds_course(await self.payments.lead_of(student)):
+            raise BadRequestError("You have already bought a course. Finish paying for it from My Payments.")
+        if not student.phone:
+            raise BadRequestError("Your mobile number isn't on record. Please contact the institute.")
+
+        config = await self.config.get_or_create()
+        category = next((c for c in config.categories if c.code == data.course_code), None)
+        program = await self.programs.get_by_value(data.program_value)
+        if category is None or program is None or not program.is_active or program.category != category.code:
+            raise BadRequestError("That course isn't offered any more. Please refresh the page.")
+        plan = PLAN_FOR_OPTION[data.option]
+        if _plan_offer(category, plan) is None:
+            raise BadRequestError(f"{OPTION_LABELS[data.option]} isn't offered for this course.")
+
+        # A student already placed in a batch keeps it: the enrolment sync
+        # files a lead under the batch its batch number names.
+        batch = await Batch.get(student.batch_id) if student.batch_id else None
+        lead = await self.leads.create(
+            LeadCreate(
+                name=student.full_name,
+                email=student.email,
+                phone=student.phone,
+                source=LeadSource.WEBSITE,
+                program_interest=program.value,
+                payment_plan=plan,
+                batch_number=batch.lead_batch if batch and not batch.is_deleted else None,
+                remarks=f"Bought {program.name} ({OPTION_LABELS[data.option]}) from the student portal.",
+            ),
+            actor_id=user.id,
+        )
+        await self.students.update(student, {"purchase_lead_id": lead.id})
+        return await self.view(user)
+
+    async def pay(
+        self,
+        user: User,
+        *,
+        mode: InstallmentPaymentMode,
+        transaction_id: str | None,
+        file: UploadFile | None,
+    ) -> StudentAccountResponse:
+        """The student's payment from the payment screen, with the screenshot
+        of its confirmation, sent to Finance and the HR Coordinators. The
+        amount is the one the screen showed, worked out again here."""
+        student = await self.student_for(user)
+        lead = await self.payments.lead_of(student)
+        if lead is None:
+            raise BadRequestError("Buy a course first.")
+        summary = await self.payments.summary(student, lead)
+        due = self.next_payment(lead, summary)
+        if due is None:
+            raise BadRequestError(summary.blocked_reason if summary else "There is nothing to pay right now.")
+        # An EMI installment leaves the rest owing, due a week on unless a
+        # date for it is already promised.
+        balance_due_at = None
+        if due.amount < Decimal(summary.pending_amount) and (
+            summary.balance_due_at is None or summary.balance_due_at < local_today()
+        ):
+            balance_due_at = local_today() + NEXT_INSTALLMENT_AFTER
+
+        await self.payments.submit(
+            student,
+            payment_type=due.payment_type,
+            amount=due.amount,
+            mode=mode,
+            transaction_id=transaction_id,
+            balance_due_at=balance_due_at,
+            file=file,
+            submitted_from="the student portal",
+        )
+        return await self.view(user)
+
+    async def invoice(self, user: User, index: int) -> tuple[str, bytes]:
+        return await self.payments.invoice_pdf(await self.student_for(user), index)
