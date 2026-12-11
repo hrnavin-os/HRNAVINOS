@@ -189,6 +189,8 @@ class StudentAccountService:
             student_code=student.student_code,
             batch_name=batch.name if batch else None,
             status=student.status,
+            admission_date=student.admission_date,
+            terms_signed_at=student.terms.accepted_at if student.terms else None,
             courses=courses,
             my_courses=[await self._my_course(lead, summary, batch, courses)] if holds else [],
             can_buy=not holds,

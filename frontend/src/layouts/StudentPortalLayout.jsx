@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Award,
   BookOpen,
-  ChevronLeft,
   Compass,
   GraduationCap,
   LogOut,
   Menu,
-  MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Receipt,
-  Users,
+  UserRound,
   X,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
@@ -18,76 +18,91 @@ import { useAuth } from '@/hooks/useAuth'
 const STUDENT_NAV = [
   { to: '/my/student/discover', label: 'Discover', icon: Compass },
   { to: '/my/student/courses', label: 'My Courses', icon: BookOpen },
-  { to: '/my/student/community', label: 'Community', icon: Users },
-  { to: '/my/student/certificate', label: 'Certificate', icon: Award },
   { to: '/my/student/orders', label: 'Orders', icon: Receipt },
+  { to: '/my/student/certificate', label: 'Certificate', icon: Award },
+  { to: '/my/student/profile', label: 'My Profile', icon: UserRound },
 ]
 
-function Brand({ collapsed }) {
+const SIDEBAR_BG = 'bg-linear-to-b from-brand-900 to-[#172554]'
+
+function initialsOf(user) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-md shadow-brand-900/25">
-        <GraduationCap className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
-      </span>
-      {!collapsed && (
-        <div className="min-w-0 leading-tight">
-          <p className="text-lg font-bold text-white">HRNAVINOS</p>
-          <p className="text-[11px] font-bold tracking-[0.18em] text-brand-200">STUDENT</p>
-        </div>
-      )}
-    </div>
+    [user?.first_name, user?.last_name]
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase() || 'S'
   )
 }
 
-function SidebarBody({ collapsed, onNavigate, onLogout, onCollapse }) {
+function Sidebar({ collapsed, onToggle, onNavigate, onLogout, onClose }) {
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 px-5 py-6">
-        <Brand collapsed={collapsed} />
-        {onCollapse && (
+      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/10 px-4">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-md shadow-brand-900/25">
+          <GraduationCap className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+        </span>
+        {!collapsed && (
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-[15px] font-bold tracking-tight text-white">HRNAVINOS</p>
+            <p className="truncate text-[11px] font-medium text-brand-100/80">Student Portal</p>
+          </div>
+        )}
+        {onToggle && (
           <button
             type="button"
-            onClick={onCollapse}
-            className="hidden rounded-md border border-white/15 p-1.5 text-white/60 hover:text-white lg:block"
+            onClick={onToggle}
+            className="ml-auto hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white md:flex"
             aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
           >
-            <ChevronLeft className={`h-4 w-4 transition ${collapsed ? 'rotate-180' : ''}`} strokeWidth={2} />
+            {collapsed ? (
+              <PanelLeftOpen className="h-4.5 w-4.5" strokeWidth={1.75} />
+            ) : (
+              <PanelLeftClose className="h-4.5 w-4.5" strokeWidth={1.75} />
+            )}
+          </button>
+        )}
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
+            aria-label="Close menu"
+          >
+            <X className="h-5 w-5" strokeWidth={2} />
           </button>
         )}
       </div>
 
-      <nav className="flex-1 px-3" aria-label="Student portal">
-        {!collapsed && <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-brand-100/80">GENERAL</p>}
-        <ul className="space-y-1">
-          {STUDENT_NAV.map(({ to, label, icon: Icon }) => (
-            <li key={to}>
-              <NavLink
-                to={to}
-                onClick={onNavigate}
-                title={collapsed ? label : undefined}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-3 text-[15px] transition ${
-                    isActive ? 'bg-white/15 font-bold text-white' : 'text-white/75 hover:bg-white/5 hover:text-white'
-                  } ${collapsed ? 'justify-center' : ''}`
-                }
-              >
-                <Icon className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                {!collapsed && label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+      <nav className={`flex-1 space-y-0.5 overflow-y-auto py-4 ${collapsed ? 'px-2' : 'px-3'}`} aria-label="Student portal">
+        {STUDENT_NAV.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            onClick={onNavigate}
+            title={collapsed ? label : undefined}
+            className={({ isActive }) =>
+              `flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${
+                collapsed ? 'justify-center' : 'px-3'
+              } ${isActive ? 'bg-white/15 text-white' : 'text-brand-100/80 hover:bg-white/10 hover:text-white'}`
+            }
+          >
+            <Icon className="h-4.5 w-4.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+            {!collapsed && <span className="truncate">{label}</span>}
+          </NavLink>
+        ))}
       </nav>
 
-      <div className="border-t border-white/10 px-3 py-5">
+      <div className={`border-t border-white/10 py-3 ${collapsed ? 'px-2' : 'px-3'}`}>
         <button
           type="button"
           onClick={onLogout}
-          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-[15px] font-medium text-red-300 hover:bg-white/5 ${
-            collapsed ? 'justify-center' : ''
+          title={collapsed ? 'Logout' : undefined}
+          className={`flex h-10 w-full items-center gap-3 rounded-lg text-sm font-medium text-brand-100/80 hover:bg-white/10 hover:text-white ${
+            collapsed ? 'justify-center' : 'px-3'
           }`}
         >
-          <LogOut className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          <LogOut className="h-4.5 w-4.5" strokeWidth={2} aria-hidden="true" />
           {!collapsed && 'Logout'}
         </button>
       </div>
@@ -96,9 +111,9 @@ function SidebarBody({ collapsed, onNavigate, onLogout, onCollapse }) {
 }
 
 /**
- * The Student portal's frame: a dark menu on the left, the page on a white
- * panel beside it, and who is signed in at the top. In the ERP's own blue,
- * matching the staff sidebar.
+ * The Student portal's frame, built like the staff ERP's: the blue menu on the
+ * left, a white bar with the page's name and who is signed in across the top,
+ * and the page on the light ground below. Clicking your name opens My Profile.
  */
 export function StudentPortalLayout() {
   const { user, logout } = useAuth()
@@ -108,12 +123,7 @@ export function StudentPortalLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const current = STUDENT_NAV.find((item) => location.pathname.startsWith(item.to))
-  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ')
-  const initials = [user?.first_name, user?.last_name]
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Student'
 
   async function signOut() {
     await logout()
@@ -121,74 +131,65 @@ export function StudentPortalLayout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-linear-to-b from-brand-900 to-[#172554]">
-      {/* Desktop menu. */}
-      <aside className={`sticky top-0 hidden h-screen shrink-0 lg:block ${collapsed ? 'w-24' : 'w-72'}`}>
-        <SidebarBody collapsed={collapsed} onLogout={signOut} onCollapse={() => setCollapsed((value) => !value)} />
+    <div className="flex h-screen bg-slate-50">
+      <aside
+        className={`hidden shrink-0 transition-[width] duration-200 md:block ${SIDEBAR_BG} ${collapsed ? 'w-18' : 'w-60'}`}
+      >
+        <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} onLogout={signOut} />
       </aside>
 
-      {/* Phone menu, as a drawer. */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-40 md:hidden">
           <button
             type="button"
-            className="absolute inset-0 bg-black/60"
+            className="absolute inset-0 bg-slate-900/40"
             aria-label="Close menu"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative h-full w-72 bg-linear-to-b from-brand-900 to-[#172554]">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(false)}
-              className="absolute right-3 top-3 rounded-md p-1.5 text-white/70 hover:text-white"
-              aria-label="Close menu"
-            >
-              <X className="h-5 w-5" strokeWidth={2} />
-            </button>
-            <SidebarBody collapsed={false} onNavigate={() => setDrawerOpen(false)} onLogout={signOut} />
+          <aside className={`relative h-full w-64 shadow-xl ${SIDEBAR_BG}`}>
+            <Sidebar
+              collapsed={false}
+              onNavigate={() => setDrawerOpen(false)}
+              onLogout={signOut}
+              onClose={() => setDrawerOpen(false)}
+            />
           </aside>
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col p-2 sm:p-4 lg:py-6 lg:pl-0 lg:pr-4">
-        <div className="flex items-center justify-between px-2 pb-3 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="rounded-md p-2 text-white/80 hover:text-white"
-            aria-label="Open menu"
-          >
-            <Menu className="h-6 w-6" strokeWidth={2} />
-          </button>
-          <Brand collapsed={false} />
-          <span className="w-10" />
-        </div>
-
-        <div className="relative flex-1 rounded-3xl bg-white p-4 sm:p-8">
-          <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">{current?.label ?? 'Student Portal'}</h1>
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-800">
-                {initials || 'S'}
-              </span>
-              <div className="leading-tight">
-                <p className="text-sm font-bold text-slate-900">{name || 'Student'}</p>
-                <p className="text-xs text-slate-500">Student</p>
-              </div>
-            </div>
-          </header>
-          <Outlet />
-
-          {location.pathname !== '/my/student/community' && (
-            <NavLink
-              to="/my/student/community"
-              className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 rounded-full bg-brand-500 px-5 py-3 text-sm font-bold text-white shadow-lg hover:bg-brand-600"
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="-ml-1.5 rounded-md p-1.5 text-slate-600 hover:bg-slate-100 md:hidden"
+              aria-label="Open menu"
             >
-              <MessagesSquare className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-              Community
-            </NavLink>
-          )}
-        </div>
+              <Menu className="h-5 w-5" strokeWidth={2} />
+            </button>
+            <h1 className="truncate text-sm font-semibold text-slate-900">{current?.label ?? 'Student Portal'}</h1>
+          </div>
+          <Link
+            to="/my/student/profile"
+            className="flex items-center gap-3 rounded-lg px-2 py-1 hover:bg-slate-50"
+            title="My Profile"
+          >
+            <div className="hidden text-right sm:block">
+              <p className="text-sm font-medium leading-tight text-slate-900">{name}</p>
+              <p className="text-xs leading-tight text-slate-500">Student</p>
+            </div>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">
+              {initialsOf(user)}
+            </span>
+          </Link>
+        </header>
+
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="mx-auto max-w-7xl">
+            <Outlet />
+          </div>
+        </main>
       </div>
     </div>
   )

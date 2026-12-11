@@ -22,7 +22,7 @@ const FINANCE_STATUS = {
 
 function Figure({ label, value, tone = 'text-slate-900' }) {
   return (
-    <div className="rounded-xl border border-slate-200 px-4 py-3">
+    <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
       <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{label}</p>
       <p className={`mt-1 text-lg font-bold tabular-nums ${tone}`}>{value}</p>
     </div>
@@ -77,7 +77,7 @@ export function OrdersPage() {
   const entries = [...payments.entries].reverse()
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 p-4 sm:p-5">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs text-slate-500">Course</p>
@@ -85,7 +85,7 @@ export function OrdersPage() {
             {payments.plan_label && <p className="text-sm text-slate-500">{payments.plan_label}</p>}
           </div>
           {page.next_payment && (
-            <Button className="h-11" onClick={() => setPaying(true)}>
+            <Button onClick={() => setPaying(true)}>
               Pay {formatExactCurrency(page.next_payment.total)}
             </Button>
           )}
@@ -111,7 +111,7 @@ export function OrdersPage() {
           have approved it.
         </p>
         {entries.length ? (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             <table className="min-w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
                 <tr>
@@ -171,7 +171,7 @@ export function OrdersPage() {
             </table>
           </div>
         ) : (
-          <p className="rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">
+          <p className="rounded-xl border border-slate-200 bg-white shadow-sm p-6 text-center text-sm text-slate-500">
             No payments yet.
           </p>
         )}

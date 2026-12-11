@@ -5,7 +5,7 @@ link): the courses they can buy, Full or EMI, and their payments. The
 teacher's page: the batches they teach, with the students and classes in each.
 """
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -83,6 +83,9 @@ class StudentAccountResponse(BaseModel):
     student_code: str | None
     batch_name: str | None
     status: StudentStatus
+    admission_date: date
+    # When they agreed to the Terms & Conditions, if they have.
+    terms_signed_at: datetime | None
     courses: list[CourseOffer]
     my_courses: list[MyCourse]
     # Whether the student can buy a course now: not while they hold one.

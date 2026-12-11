@@ -15,7 +15,7 @@ import { StudentPortalPage } from '@/pages/studentPortal/StudentPortalPage'
 import { StudentPortalLayout } from '@/layouts/StudentPortalLayout'
 import { DiscoverPage } from '@/pages/portal/student/DiscoverPage'
 import { MyCoursesPage } from '@/pages/portal/student/MyCoursesPage'
-import { CommunityPage } from '@/pages/portal/student/CommunityPage'
+import { ProfilePage } from '@/pages/portal/student/ProfilePage'
 import { CertificatePage } from '@/pages/portal/student/CertificatePage'
 import { OrdersPage } from '@/pages/portal/student/OrdersPage'
 import { TeacherHomePage } from '@/pages/portal/TeacherHomePage'
@@ -70,9 +70,9 @@ export function AppRoutes() {
           <Route index element={<Navigate to="courses" replace />} />
           <Route path="discover" element={<DiscoverPage />} />
           <Route path="courses" element={<MyCoursesPage />} />
-          <Route path="community" element={<CommunityPage />} />
           <Route path="certificate" element={<CertificatePage />} />
           <Route path="orders" element={<OrdersPage />} />
+          <Route path="profile" element={<ProfilePage />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={['Tutor']} />}>

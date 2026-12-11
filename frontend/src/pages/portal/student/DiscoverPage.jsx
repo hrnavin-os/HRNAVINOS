@@ -45,7 +45,7 @@ export function DiscoverPage() {
           {courses.map((course, index) => {
             const isMine = owned.has(course.code)
             return (
-              <article key={course.code} className="flex flex-col overflow-hidden rounded-2xl border border-slate-200">
+              <article key={course.code} className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <CourseBanner title={course.title} subtitle={course.programs.map((p) => p.name).join(' · ')} index={index} />
                 <div className="flex flex-1 flex-col p-4">
                   <p className="text-xs text-slate-500">A Course by HRNAVINOS</p>
@@ -79,7 +79,12 @@ export function DiscoverPage() {
                         </Button>
                       </>
                     ) : (
-                      <Button className="h-11 flex-1" disabled={!page.can_buy} onClick={() => setBuying(course)}>
+                      <Button
+                        className="h-10 flex-1"
+                        variant={page.can_buy ? 'primary' : 'secondary'}
+                        disabled={!page.can_buy}
+                        onClick={() => setBuying(course)}
+                      >
                         Buy Now
                       </Button>
                     )}

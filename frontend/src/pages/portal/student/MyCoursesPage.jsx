@@ -11,7 +11,7 @@ import { getApiErrorMessage } from '@/services/apiClient'
 import { formatExactCurrency } from '@/utils/formatters'
 
 const OUTLINE_LINK =
-  'inline-flex h-11 flex-1 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50'
+  'inline-flex h-10 flex-1 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50'
 
 /** The courses this student has bought. */
 export function MyCoursesPage() {
@@ -49,7 +49,7 @@ export function MyCoursesPage() {
         {courses.map((course) => (
           <article
             key={course.course_code ?? course.title}
-            className="flex flex-col overflow-hidden rounded-2xl border border-slate-200"
+            className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
           >
             <CourseBanner title={course.title} subtitle={course.batch_name} index={index(course.course_code)} />
             <div className="flex flex-1 flex-col p-4">
@@ -74,16 +74,12 @@ export function MyCoursesPage() {
                 Fee paid and verified: {Number(Number(course.paid_percent).toFixed(2))}%
               </p>
               <div className="mt-auto flex gap-3 pt-5">
-                <Link to="/my/student/community" className={OUTLINE_LINK}>
-                  View Community
+                <Link to="/my/student/orders" className={OUTLINE_LINK}>
+                  View Orders
                 </Link>
-                {page.next_payment ? (
-                  <Button className="h-11 flex-1" onClick={() => setPaying(true)}>
+                {page.next_payment && (
+                  <Button className="h-10 flex-1" onClick={() => setPaying(true)}>
                     Pay {formatExactCurrency(page.next_payment.total)}
-                  </Button>
-                ) : (
-                  <Button className="h-11 flex-1" onClick={() => navigate('/my/student/orders')}>
-                    View Orders
                   </Button>
                 )}
               </div>

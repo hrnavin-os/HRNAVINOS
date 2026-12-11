@@ -89,6 +89,9 @@ async def test_teacher_sees_their_batch_students_and_classes(demo):
 async def test_student_sees_the_courses(demo):
     page = (await demo.get(f"{MY}/student", headers=await login(demo, STUDENT))).json()
     assert page["name"] == "Demo Student"
+    assert page["email"] == STUDENT
+    assert page["admission_date"]
+    assert page["terms_signed_at"] is None
     assert page["can_buy"] is True
     assert page["payments"] is None
     assert page["my_courses"] == []

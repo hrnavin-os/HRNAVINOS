@@ -14,7 +14,7 @@ export function CourseBanner({ title, subtitle, index = 0 }) {
   const Icon = look.icon
   return (
     <div
-      className={`relative flex h-44 items-center overflow-hidden bg-linear-to-br ${look.from} ${look.via} ${look.to} px-5`}
+      className={`relative flex h-36 items-center overflow-hidden bg-linear-to-br ${look.from} ${look.via} ${look.to} px-5`}
     >
       {/* A faint grid, for texture. */}
       <div
@@ -28,7 +28,7 @@ export function CourseBanner({ title, subtitle, index = 0 }) {
       />
       <div className="relative min-w-0 flex-1 pr-16">
         {subtitle && <p className={`text-xs font-bold uppercase tracking-widest ${look.accent}`}>{subtitle}</p>}
-        <p className="mt-1 line-clamp-3 text-2xl font-extrabold uppercase leading-tight text-white">{title}</p>
+        <p className="mt-1 line-clamp-3 text-xl font-extrabold uppercase leading-tight text-white">{title}</p>
       </div>
       <span className="absolute right-5 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-xl border border-white/30 bg-white/10">
         <Icon className={`h-8 w-8 ${look.accent}`} strokeWidth={1.75} aria-hidden="true" />
@@ -65,7 +65,7 @@ export function SearchBox({ value, onChange, placeholder = 'Search by course nam
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+        className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
       />
     </label>
   )

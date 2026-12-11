@@ -23,7 +23,7 @@ export function CertificatePage() {
   return (
     <div className="grid gap-5 md:grid-cols-2">
       {courses.map((course) => (
-        <section key={course.course_code ?? course.title} className="rounded-2xl border border-slate-200 p-5">
+        <section key={course.course_code ?? course.title} className="rounded-xl border border-slate-200 bg-white shadow-sm p-5">
           <div className="flex items-start gap-4">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
               <Award className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
