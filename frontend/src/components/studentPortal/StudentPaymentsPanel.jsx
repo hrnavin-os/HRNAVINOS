@@ -1,4 +1,6 @@
+import { Download, UserCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { MEDIA_BASE_URL } from '@/constants/config'
 import {
   INSTALLMENT_MODE_LABELS,
@@ -25,10 +27,22 @@ function Figure({ label, value, tone = 'text-slate-900' }) {
 /**
  * A student's fee as their payment ledger holds it: the plan and its EMI
  * breakdown, paid / being verified / pending, and every payment with Finance's
- * verdict on it. Read-only; shared by the student's own link and the staff
- * Student Portal, so both see the same figures.
+ * and the coordinator's verdict on it. Shared by the student's own link and
+ * the staff Student Portal, so both see the same figures.
+ *
+ * Actions are optional and passed in by whichever page shows it:
+ * `onCoordinatorApprove(entry)` for a coordinator, `onDownloadInvoice(entry)`
+ * for anyone who may download the invoice, which is offered once Finance and
+ * a coordinator have both approved the payment. `busyIndex` is the entry an
+ * action is running on.
  */
-export function StudentPaymentsPanel({ payments, showProofs = false }) {
+export function StudentPaymentsPanel({
+  payments,
+  showProofs = false,
+  onCoordinatorApprove,
+  onDownloadInvoice,
+  busyIndex = null,
+}) {
   if (!payments) return null
   const plan = payments.plan_label || PAYMENT_PLAN_LABELS[payments.payment_plan] || null
   const installments = payments.plan_installments ?? []
@@ -114,6 +128,46 @@ export function StudentPaymentsPanel({ payments, showProofs = false }) {
                   </div>
                   {entry.status === 'rejected' && entry.rejected_reason && (
                     <p className="mt-1 text-xs text-red-700">Reason: {entry.rejected_reason}</p>
+                  )}
+                  {entry.status !== 'rejected' && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                      {entry.coordinator_approved_at ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-700">
+                          <UserCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                          Coordinator approved
+                          {entry.coordinator_approved_by_name && ` by ${entry.coordinator_approved_by_name}`}
+                        </span>
+                      ) : (
+                        <span className="text-amber-700">Awaiting coordinator approval</span>
+                      )}
+                      {!entry.coordinator_approved_at && onCoordinatorApprove && (
+                        <Button
+                          variant="approve"
+                          className="h-7 px-2.5 text-xs"
+                          disabled={busyIndex === entry.index}
+                          onClick={() => onCoordinatorApprove(entry)}
+                        >
+                          <UserCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                          Approve
+                        </Button>
+                      )}
+                      {entry.invoice_available && onDownloadInvoice && (
+                        <Button
+                          variant="secondary"
+                          className="ml-auto h-7 px-2.5 text-xs"
+                          disabled={busyIndex === entry.index}
+                          onClick={() => onDownloadInvoice(entry)}
+                        >
+                          <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                          Download invoice
+                        </Button>
+                      )}
+                      {!entry.invoice_available && onDownloadInvoice && (
+                        <span className="ml-auto text-slate-400">
+                          Invoice available after Finance &amp; coordinator approval
+                        </span>
+                      )}
+                    </div>
                   )}
                   {showProofs && entry.proof_urls?.length > 0 && (
                     <p className="mt-1 flex flex-wrap gap-2 text-xs">

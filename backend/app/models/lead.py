@@ -129,6 +129,14 @@ class PaymentInstallment(BaseModel):
     # "emi" (one installment of it). None on everything staff record.
     submitted_by_student: bool = False
     payment_type: str | None = Field(default=None, max_length=20)
+    # An HR Coordinator's sign-off on this payment, alongside Finance's. The
+    # student can download the invoice for it only once both have approved.
+    coordinator_approved_at: datetime | None = None
+    coordinator_approved_by: uuid.UUID | None = None
+    coordinator_approved_by_name: str | None = Field(default=None, max_length=150)
+    # Given the first time the invoice is produced and kept from then on, so
+    # every copy of the invoice carries the same number.
+    invoice_number: str | None = Field(default=None, max_length=50)
 
     def all_proofs(self) -> list[str]:
         """Every proof on file, including the lone `proof_url` of an
@@ -156,6 +164,25 @@ class PaymentInstallment(BaseModel):
         self.finance_rejected_by = by
         self.finance_rejected_by_name = by_name
         self.finance_rejected_reason = reason
+
+    def coordinator_approve(self, *, at: datetime, by: uuid.UUID | None, by_name: str | None) -> None:
+        self.coordinator_approved_at = at
+        self.coordinator_approved_by = by
+        self.coordinator_approved_by_name = by_name
+
+    def clear_coordinator_check(self) -> None:
+        """Back to unapproved by the coordinators, so they are asked again."""
+        self.coordinator_approved_at = None
+        self.coordinator_approved_by = None
+        self.coordinator_approved_by_name = None
+
+    def invoice_ready(self) -> bool:
+        """Both Finance and a coordinator have approved it."""
+        return (
+            self.finance_approved_at is not None
+            and self.finance_rejected_at is None
+            and self.coordinator_approved_at is not None
+        )
 
     def clear_finance_check(self) -> None:
         """Back to undecided, so Finance is asked about it again."""

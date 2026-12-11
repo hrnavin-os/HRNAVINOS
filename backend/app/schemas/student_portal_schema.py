@@ -24,6 +24,9 @@ StudentPaymentType = Literal["full", "emi"]
 
 
 class StudentPaymentEntry(BaseModel):
+    # Its position in the lead's payment ledger: how the coordinator's
+    # approval and the invoice download name it.
+    index: int
     label: str
     # Towards the fee; GST is on top of it, beside it.
     amount: Decimal
@@ -38,6 +41,12 @@ class StudentPaymentEntry(BaseModel):
     submitted_by_student: bool = False
     payment_type: StudentPaymentType | None = None
     proof_urls: list[str] = []
+    # The HR Coordinator's approval, beside Finance's.
+    coordinator_approved_at: datetime | None = None
+    coordinator_approved_by_name: str | None = None
+    # Approved by both Finance and a coordinator: the invoice can be downloaded.
+    invoice_available: bool = False
+    invoice_number: str | None = None
 
 
 class StudentPaymentSummary(BaseModel):

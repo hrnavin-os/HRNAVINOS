@@ -1650,6 +1650,8 @@ class LeadService:
             entry.upi_id,
         ):
             entry.clear_finance_check()
+            # What the coordinator signed off has changed too.
+            entry.clear_coordinator_check()
 
         lead.installments = rebalance(ledger, fee)
         balance = balance_of(lead.installments)

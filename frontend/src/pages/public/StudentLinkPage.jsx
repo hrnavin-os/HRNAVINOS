@@ -18,6 +18,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { StudentLinkServiceContext } from '@/pages/public/studentLinkServiceContext'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { formatDate, formatDateTime, formatExactCurrency } from '@/utils/formatters'
+import { saveBlob } from '@/utils/saveBlob'
 
 function TermsStep({ token, page }) {
   const queryClient = useQueryClient()
@@ -315,11 +316,21 @@ function PaymentForm({ token, payments }) {
 }
 
 function PaymentsStep({ token, payments }) {
+  const service = useContext(StudentLinkServiceContext)
+  const invoice = useMutation({
+    mutationFn: (entry) => service.invoicePdf(token, entry.index),
+    onSuccess: saveBlob,
+  })
   if (!payments) return null
   return (
     <section className="space-y-3 border-t border-slate-100 pt-5">
       <h2 className="text-base font-semibold text-slate-900">Payments</h2>
-      <StudentPaymentsPanel payments={payments} />
+      <StudentPaymentsPanel
+        payments={payments}
+        onDownloadInvoice={service.invoicePdf ? (entry) => invoice.mutate(entry) : undefined}
+        busyIndex={invoice.isPending ? invoice.variables?.index : null}
+      />
+      <ErrorMessage message={invoice.error && getApiErrorMessage(invoice.error)} />
       {payments.can_submit ? (
         <PaymentForm token={token} payments={payments} />
       ) : (

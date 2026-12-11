@@ -908,6 +908,24 @@ class StudentPortalService:
             file=file,
         )
 
+    async def public_invoice(self, token: str, index: int) -> tuple[str, bytes]:
+        """The student's invoice for one payment, once Finance and a
+        coordinator have both approved it."""
+        student = await self.by_token(token)
+        if student.terms is None:
+            raise ForbiddenError("Please agree to the Terms & Conditions first.")
+        return await StudentPaymentService().invoice_pdf(student, index)
+
+    async def staff_invoice(self, student_id: uuid.UUID, index: int) -> tuple[str, bytes]:
+        return await StudentPaymentService().invoice_pdf(await self._student(student_id), index)
+
+    async def coordinator_approve_payment(
+        self, student_id: uuid.UUID, index: int, *, actor_id: uuid.UUID, actor_name: str | None
+    ) -> None:
+        await StudentPaymentService().coordinator_approve(
+            await self._student(student_id), index, actor_id=actor_id, actor_name=actor_name
+        )
+
     async def accept_terms(
         self, token: str, *, signed_name: str, agreed: bool, file: UploadFile | None, ip: str | None
     ) -> Student:

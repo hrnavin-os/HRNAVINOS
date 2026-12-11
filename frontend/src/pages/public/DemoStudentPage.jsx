@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Check, FlaskConical, Landmark, RotateCcw, UserCog, X } from 'lucide-react'
+import { Bell, Check, FlaskConical, Landmark, RotateCcw, UserCheck, UserCog, X } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { INSTALLMENT_MODE_LABELS, STUDENT_PAYMENT_TYPE_LABELS } from '@/constants/installmentPaymentModes'
@@ -8,6 +8,7 @@ import { gstOn } from '@/utils/leadPayment'
 import { formatDate, formatDateTime, formatExactCurrency } from '@/utils/formatters'
 import { StudentLinkView } from '@/pages/public/StudentLinkPage'
 import { StudentLinkServiceContext } from '@/pages/public/studentLinkServiceContext'
+import { buildDemoInvoicePdf } from '@/pages/public/demoInvoicePdf'
 
 /**
  * /demo-student: the student's own portal (what /s/<token> shows), filled with
@@ -107,6 +108,11 @@ function toResponse(state) {
   const pending = Math.max(0, p.fee - approved - awaiting)
   const payments = {
     ...p,
+    entries: p.entries.map((e, index) => ({
+      ...e,
+      index,
+      invoice_available: e.status === 'approved' && Boolean(e.coordinator_approved_at),
+    })),
     approved_amount: approved,
     awaiting_amount: awaiting,
     pending_amount: pending,
@@ -231,6 +237,53 @@ function createDemoService() {
       const entry = decide(entryId, { status: 'approved' })
       notify('coordinator', `Finance verified ${entry.label} (${formatExactCurrency(entry.amount)}) for ${state.name}.`)
     },
+    // What the HR Coordinator does in the Student Portal.
+    async coordinatorApprove(entryId) {
+      await pause(250)
+      const entry = state.payments.entries.find((e) => e.id === entryId)
+      if (!entry || entry.status === 'rejected') throw fail('A rejected payment cannot be approved.')
+      if (entry.coordinator_approved_at) throw fail('Already approved by the coordinator.')
+      state = {
+        ...state,
+        payments: {
+          ...state.payments,
+          entries: state.payments.entries.map((e) =>
+            e.id === entryId
+              ? { ...e, coordinator_approved_at: new Date().toISOString(), coordinator_approved_by_name: 'HR Coordinator' }
+              : e,
+          ),
+        },
+      }
+      notify('finance', `HR Coordinator approved ${entry.label} (${formatExactCurrency(entry.amount)}) for ${state.name}.`)
+    },
+    // The student's Download invoice: only once Finance and the coordinator
+    // have both approved. Built in the browser, like everything in the demo.
+    async invoicePdf(_token, index) {
+      await pause(250)
+      const entry = state.payments.entries[index]
+      if (!entry || entry.status !== 'approved' || !entry.coordinator_approved_at) {
+        throw fail('The invoice is available once Finance and the coordinator have approved this payment.')
+      }
+      if (!entry.invoice_number) {
+        entry.invoice_number = `INV-DEMO-${String(index + 1).padStart(4, '0')}`
+      }
+      const blob = buildDemoInvoicePdf({
+        invoiceNumber: entry.invoice_number,
+        studentName: state.name,
+        studentCode: state.student_code,
+        course: state.course_name,
+        label: entry.label,
+        paidAt: entry.paid_at,
+        mode: INSTALLMENT_MODE_LABELS[entry.mode],
+        transactionId: entry.transaction_id,
+        amount: Number(entry.amount),
+        gstRate: GST_RATE,
+        gstAmount: Number(entry.gst_amount),
+        financeBy: entry.decided_by,
+        coordinatorBy: entry.coordinator_approved_by_name,
+      })
+      return { blob, filename: `invoice-${entry.invoice_number}.pdf` }
+    },
     async rejectPayment(entryId, reason) {
       await pause(250)
       if (!reason.trim()) throw fail('Please give a reason for rejecting.')
@@ -290,6 +343,12 @@ function PaymentLine({ entry, children }) {
       </div>
       {entry.status === 'rejected' && entry.rejected_reason && (
         <p className="text-xs text-red-700">Reason: {entry.rejected_reason}</p>
+      )}
+      {entry.status !== 'rejected' && (
+        <p className={`text-xs ${entry.coordinator_approved_at ? 'text-emerald-700' : 'text-amber-700'}`}>
+          {entry.coordinator_approved_at ? 'Coordinator approved' : 'Awaiting coordinator approval'}
+          {entry.status === 'approved' && entry.coordinator_approved_at && ' · invoice available to the student'}
+        </p>
       )}
       {children}
     </li>
@@ -422,14 +481,41 @@ function Fact({ label, value, tone = 'text-slate-900' }) {
   )
 }
 
-function CoordinatorPanel({ page }) {
+function CoordinatorApprove({ entry, onDone }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  async function approve() {
+    setBusy(true)
+    setError(null)
+    try {
+      await service.coordinatorApprove(entry.id)
+      await onDone()
+    } catch (exc) {
+      setError(exc.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="approve" disabled={busy} onClick={approve}>
+        <UserCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        Approve
+      </Button>
+      {error && <p className="w-full text-xs text-red-700">{error}</p>}
+    </div>
+  )
+}
+
+function CoordinatorPanel({ page, onDone }) {
   const { demo } = page
   const p = demo.payments
   return (
     <div className="space-y-3">
       <p className="text-xs text-slate-600">
-        As the <span className="font-semibold">HR Coordinator</span> in the Student Portal: follow the student. You
-        are told when they pay and when Finance decides, but verifying is Finance&rsquo;s job, not yours.
+        As the <span className="font-semibold">HR Coordinator</span> in the Student Portal: approve each payment.
+        Once both Finance and you have approved it, the student can download its invoice from their Payments
+        section below.
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Fact
@@ -446,7 +532,11 @@ function CoordinatorPanel({ page }) {
         <p className="mb-1 text-xs font-medium text-slate-600">Payments</p>
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
           {p.entries.map((entry) => (
-            <PaymentLine key={entry.id} entry={entry} />
+            <PaymentLine key={entry.id} entry={entry}>
+              {entry.status !== 'rejected' && !entry.coordinator_approved_at && (
+                <CoordinatorApprove entry={entry} onDone={onDone} />
+              )}
+            </PaymentLine>
           ))}
         </ul>
       </div>
@@ -476,6 +566,9 @@ function DemoControls() {
   }
 
   const awaitingCount = page?.demo.payments.entries.filter((e) => e.status === 'awaiting').length ?? 0
+  const coordinatorCount =
+    page?.demo.payments.entries.filter((e) => e.status !== 'rejected' && !e.coordinator_approved_at).length ?? 0
+  const counts = { finance: awaitingCount, coordinator: coordinatorCount }
 
   return (
     <div className="mb-6 overflow-hidden rounded-xl border border-amber-200 bg-amber-50/60">
@@ -512,9 +605,9 @@ function DemoControls() {
             >
               <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               {label}
-              {key === 'finance' && awaitingCount > 0 && (
+              {counts[key] > 0 && (
                 <span className="rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-white">
-                  {awaitingCount}
+                  {counts[key]}
                 </span>
               )}
             </button>
@@ -526,7 +619,7 @@ function DemoControls() {
         {!page ? null : role === 'finance' ? (
           <FinancePanel demo={page.demo} onDone={refresh} />
         ) : role === 'coordinator' ? (
-          <CoordinatorPanel page={page} />
+          <CoordinatorPanel page={page} onDone={refresh} />
         ) : (
           <p className="text-xs text-slate-500">Pick a role to open its panel. The student&rsquo;s page is below.</p>
         )}

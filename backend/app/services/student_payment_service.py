@@ -14,8 +14,10 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import UploadFile
+from pymongo import ReturnDocument
 
-from app.exceptions.base import BadRequestError
+from app.database.base import utcnow
+from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError
 from app.models.enums import (
     InstallmentPaymentMode,
     NotificationCategory,
@@ -29,9 +31,11 @@ from app.permissions.permission_codes import Permissions
 from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.program_repository import ProgramRepository
+from app.repositories.settings_repository import SettingsRepository
 from app.schemas.student_portal_schema import StudentPaymentEntry, StudentPaymentSummary
 from app.services.class_attendance_service import local_today
 from app.services.foundation_form_pricing import get_plan_details
+from app.services.payment_invoice_pdf import InvoiceDetails, build_invoice_pdf
 from app.services.lead_service import LeadService
 from app.services.payment_ledger import (
     GST_RATE,
@@ -39,18 +43,29 @@ from app.services.payment_ledger import (
     balance_of,
     fee_of,
     gst_on,
+    is_ledger,
     to_ledger,
 )
 
 logger = logging.getLogger(__name__)
 
 PAYMENT_TYPE_LABELS = {"full": "Full Payment", "emi": "EMI Payment"}
+MODE_LABELS = {
+    InstallmentPaymentMode.CARD: "Card",
+    InstallmentPaymentMode.UPI: "UPI",
+    InstallmentPaymentMode.NETBANKING: "Net Banking",
+}
 
 # Where opening the notification takes each reader: Finance to Income
 # Approvals, where they verify it; a coordinator to the Student Portal, where
 # they follow it.
 FINANCE_LINK = "/payments"
 COORDINATOR_LINK = "/student-portal"
+
+# Payment invoice numbers come from one counter, advanced with an atomic $inc,
+# so two downloads at the same moment never share a number.
+INVOICE_COUNTER_COLLECTION = "payment_invoice_counters"
+INVOICE_COUNTER_ID = "payment_invoices"
 
 
 def _status(entry: PaymentInstallment) -> str:
@@ -101,7 +116,12 @@ class StudentPaymentService:
         if lead is None:
             return None
         ledger = to_ledger(lead.installments)
-        received = [entry for entry in ledger if entry.kind in RECEIVED_KINDS and entry.collected() > 0]
+        indexed = [
+            (index, entry)
+            for index, entry in enumerate(ledger)
+            if entry.kind in RECEIVED_KINDS and entry.collected() > 0
+        ]
+        received = [entry for _, entry in indexed]
         balance = balance_of(ledger)
         course, plan_label, plan_installments = await self._plan(lead)
 
@@ -130,6 +150,7 @@ class StudentPaymentService:
             gst_rate=GST_RATE,
             entries=[
                 StudentPaymentEntry(
+                    index=index,
                     label=entry.label,
                     amount=entry.collected(),
                     gst_amount=entry.gst_amount,
@@ -142,8 +163,12 @@ class StudentPaymentService:
                     submitted_by_student=entry.submitted_by_student,
                     payment_type=entry.payment_type if entry.payment_type in PAYMENT_TYPE_LABELS else None,
                     proof_urls=entry.all_proofs(),
+                    coordinator_approved_at=entry.coordinator_approved_at,
+                    coordinator_approved_by_name=entry.coordinator_approved_by_name,
+                    invoice_available=entry.invoice_ready(),
+                    invoice_number=entry.invoice_number,
                 )
-                for entry in received
+                for index, entry in indexed
             ],
             can_submit=blocked is None,
             blocked_reason=blocked,
@@ -253,3 +278,105 @@ class StudentPaymentService:
                 )
             )
 
+
+    # ---------- Coordinator approval and the invoice ----------
+
+    def _received_entry(self, ledger: list[PaymentInstallment], index: int) -> PaymentInstallment:
+        if index < 0 or index >= len(ledger):
+            raise NotFoundError("Payment not found.")
+        entry = ledger[index]
+        if entry.kind not in RECEIVED_KINDS or entry.collected() <= 0:
+            raise NotFoundError("Payment not found.")
+        return entry
+
+    async def _lead_or_404(self, student: Student) -> Lead:
+        lead = await self.lead_of(student)
+        if lead is None:
+            raise NotFoundError("This student has no payments on record.")
+        return lead
+
+    async def coordinator_approve(
+        self, student: Student, index: int, *, actor_id, actor_name: str | None
+    ) -> None:
+        """An HR Coordinator's approval of one payment. Together with Finance's,
+        it is what lets the student download the invoice for it."""
+        lead = await self._lead_or_404(student)
+        ledger = to_ledger(lead.installments)
+        entry = self._received_entry(ledger, index)
+        if entry.finance_rejected_at is not None:
+            raise BadRequestError("Finance rejected this payment; it can't be approved until it is corrected.")
+        if entry.coordinator_approved_at is not None:
+            raise BadRequestError("This payment is already approved by a coordinator.")
+        entry.coordinator_approve(at=utcnow(), by=actor_id, by_name=actor_name)
+        lead.installments = ledger
+        lead.updated_by = actor_id
+        lead.touch(actor_id)
+        await lead.save()
+        await self.leads.audit.record(
+            user_id=actor_id,
+            action="COORDINATOR_APPROVE_PAYMENT",
+            entity_type="Lead",
+            entity_id=str(lead.id),
+            changes={"label": entry.label, "amount": str(entry.collected())},
+        )
+
+    async def _next_invoice_number(self, prefix: str) -> str:
+        counters = Lead.get_motor_collection().database[INVOICE_COUNTER_COLLECTION]
+        row = await counters.find_one_and_update(
+            {"_id": INVOICE_COUNTER_ID},
+            {"$inc": {"seq": 1}},
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+        return f"{prefix or 'INV'}-P{int(row['seq']):06d}"
+
+    async def invoice_pdf(self, student: Student, index: int) -> tuple[str, bytes]:
+        """(filename, PDF) of the invoice for one payment - only once both
+        Finance and a coordinator have approved it."""
+        lead = await self._lead_or_404(student)
+        ledger = to_ledger(lead.installments)
+        entry = self._received_entry(ledger, index)
+        if not entry.invoice_ready():
+            raise ForbiddenError("The invoice is available once Finance and the coordinator have approved this payment.")
+
+        app_settings = await SettingsRepository().get_or_create()
+        if not entry.invoice_number:
+            entry.invoice_number = await self._next_invoice_number(app_settings.invoice_prefix)
+            if is_ledger(lead.installments):
+                # Written to this one entry only, so nothing else on the lead
+                # that changed meanwhile is overwritten.
+                await Lead.get_motor_collection().update_one(
+                    {"_id": lead.id},
+                    {"$set": {f"installments.{index}.invoice_number": entry.invoice_number}},
+                )
+            else:
+                lead.installments = ledger
+                await lead.save()
+
+        course, plan_label, _ = await self._plan(lead)
+        amount = entry.collected()
+        gst = entry.gst_amount if entry.gst_amount is not None else Decimal(0)
+        details = InvoiceDetails(
+            institute_name=app_settings.institute_name,
+            institute_address=app_settings.institute_address,
+            institute_email=app_settings.institute_email,
+            institute_phone=app_settings.institute_phone,
+            invoice_number=entry.invoice_number,
+            issued_on=(entry.finance_approved_at or utcnow()).date(),
+            student_name=student.full_name,
+            student_code=student.student_code,
+            student_email=student.email,
+            student_phone=student.phone,
+            course=course,
+            plan=plan_label,
+            description=entry.label,
+            paid_on=entry.paid_at,
+            mode=MODE_LABELS.get(entry.mode, str(entry.mode)) if entry.mode else None,
+            transaction_id=entry.transaction_id,
+            amount=Decimal(amount),
+            gst_rate=Decimal(entry.gst_rate) if entry.gst_rate is not None else None,
+            gst_amount=Decimal(gst),
+            finance_approved_by=entry.finance_approved_by_name,
+            coordinator_approved_by=entry.coordinator_approved_by_name,
+        )
+        return f"invoice-{entry.invoice_number}.pdf", build_invoice_pdf(details)

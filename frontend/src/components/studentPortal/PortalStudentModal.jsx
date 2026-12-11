@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
   Copy,
@@ -26,6 +26,9 @@ import { getApiErrorMessage } from '@/services/apiClient'
 import { usePortalRefresh } from '@/hooks/usePortalRefresh'
 import { MEDIA_BASE_URL } from '@/constants/config'
 import { formatDate, formatDateTime, titleCase } from '@/utils/formatters'
+import { saveBlob } from '@/utils/saveBlob'
+import { useAuth } from '@/hooks/useAuth'
+import { PERMISSIONS } from '@/constants/permissions'
 
 // wa.me wants digits only with a country code; a stored Indian number is the
 // bare ten digits.
@@ -300,6 +303,39 @@ function ClassLine({ entry, studentId, canMark, onChanged }) {
   )
 }
 
+/** The student's payments, with the coordinator's Approve on each and the
+ * invoice download once Finance and a coordinator have both approved it. */
+function PaymentsWithActions({ student, onChanged }) {
+  const queryClient = useQueryClient()
+  const { hasPermission } = useAuth()
+  const canApprove = hasPermission(PERMISSIONS.BATCH_CONFIRMATION_ALLOCATE)
+  const approve = useMutation({
+    mutationFn: (entry) => studentPortalService.coordinatorApprovePayment(student.id, entry.index),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['portal-student', student.id], updated)
+      onChanged?.()
+    },
+  })
+  const invoice = useMutation({
+    mutationFn: (entry) => studentPortalService.invoicePdf(student.id, entry.index),
+    onSuccess: saveBlob,
+  })
+  const busy = approve.isPending ? approve.variables?.index : invoice.isPending ? invoice.variables?.index : null
+  const error = approve.error || invoice.error
+  return (
+    <div className="space-y-2">
+      <StudentPaymentsPanel
+        payments={student.payments}
+        showProofs
+        onCoordinatorApprove={canApprove ? (entry) => approve.mutate(entry) : undefined}
+        onDownloadInvoice={(entry) => invoice.mutate(entry)}
+        busyIndex={busy}
+      />
+      <ErrorMessage message={error && getApiErrorMessage(error)} />
+    </div>
+  )
+}
+
 /** One student: their terms signature, their private link, and every class. */
 export function PortalStudentModal({ studentId, canMark, canManage, onClose }) {
   const refresh = usePortalRefresh()
@@ -349,7 +385,7 @@ export function PortalStudentModal({ studentId, canMark, canManage, onClose }) {
 
           {student.payments && (
             <Section title="Payments" icon={Wallet}>
-              <StudentPaymentsPanel payments={student.payments} showProofs />
+              <PaymentsWithActions student={student} onChanged={refresh} />
             </Section>
           )}
 

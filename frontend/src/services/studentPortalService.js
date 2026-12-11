@@ -91,6 +91,24 @@ export const studentPortalService = {
     const { data } = await apiClient.delete(`/student-portal/students/${studentId}/terms`)
     return data
   },
+  // The coordinator's approval of one payment (`index` is its ledger
+  // position). Returns the student, updated.
+  coordinatorApprovePayment: async (studentId, index) => {
+    const { data } = await apiClient.post(`/student-portal/students/${studentId}/payments/${index}/coordinator-approve`)
+    return data
+  },
+  invoicePdf: async (studentId, index) => {
+    const response = await apiClient.get(`/student-portal/students/${studentId}/payments/${index}/invoice.pdf`, {
+      responseType: 'blob',
+    })
+    return blobDownload(response, 'invoice.pdf')
+  },
+}
+
+function blobDownload(response, fallback) {
+  const disposition = response.headers['content-disposition'] ?? ''
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallback
+  return { blob: response.data, filename }
 }
 
 // The student's private link. Plain axios rather than apiClient: nobody is
@@ -128,5 +146,10 @@ export const studentLinkService = {
     form.append('file', file)
     const { data } = await publicClient.post(`/${token}/payments`, form)
     return data
+  },
+  // Available once Finance and a coordinator have both approved the payment.
+  invoicePdf: async (token, index) => {
+    const response = await publicClient.get(`/${token}/payments/${index}/invoice.pdf`, { responseType: 'blob' })
+    return blobDownload(response, 'invoice.pdf')
   },
 }

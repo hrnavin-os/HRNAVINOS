@@ -33,6 +33,8 @@ router = APIRouter(prefix="/student-portal", tags=["Student Portal"])
 VIEW = RequirePermissions(Permissions.STUDENT_PORTAL_VIEW)
 MARK = RequirePermissions(Permissions.STUDENT_PORTAL_MARK)
 MANAGE = RequirePermissions(Permissions.STUDENT_PORTAL_MANAGE)
+# The HR Coordinators: whoever can act on a batch (see LeadService._hr_coordinators).
+COORDINATE = RequirePermissions(Permissions.BATCH_CONFIRMATION_ALLOCATE)
 
 
 async def _session_response(session_id: uuid.UUID) -> ClassSessionResponse:
@@ -177,3 +179,27 @@ async def clear_terms_signature(student_id: uuid.UUID, actor: User = Depends(MAN
     service = StudentPortalService()
     await service.clear_terms(student_id, actor_id=actor.id)
     return await service.student_detail(student_id)
+
+
+# ---------- Payments ----------
+
+
+@router.post("/students/{student_id}/payments/{index}/coordinator-approve", response_model=PortalStudentDetail)
+async def coordinator_approve_payment(
+    student_id: uuid.UUID, index: int, actor: User = Depends(COORDINATE)
+) -> PortalStudentDetail:
+    """The coordinator's approval of one payment. With Finance's, it lets the
+    student download the invoice for it."""
+    service = StudentPortalService()
+    await service.coordinator_approve_payment(student_id, index, actor_id=actor.id, actor_name=actor.full_name)
+    return await service.student_detail(student_id)
+
+
+@router.get("/students/{student_id}/payments/{index}/invoice.pdf", response_class=Response)
+async def download_payment_invoice(student_id: uuid.UUID, index: int, actor: User = Depends(VIEW)) -> Response:
+    filename, content = await StudentPortalService().staff_invoice(student_id, index)
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

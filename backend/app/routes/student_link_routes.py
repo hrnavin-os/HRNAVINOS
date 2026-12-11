@@ -10,6 +10,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import Response
 
 from app.config.settings import settings
 from app.middleware.rate_limiter import limiter
@@ -79,3 +80,16 @@ async def submit_payment(
         file=file,
     )
     return await service.public_view(token)
+
+
+@router.get("/{token}/payments/{index}/invoice.pdf", response_class=Response)
+@limiter.limit(settings.RATE_LIMIT_PUBLIC_FORM)
+async def download_invoice(request: Request, token: str, index: int) -> Response:
+    """The invoice for one payment - available once both Finance and an HR
+    Coordinator have approved it."""
+    filename, content = await StudentPortalService().public_invoice(token, index)
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
