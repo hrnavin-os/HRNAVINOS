@@ -249,6 +249,7 @@ export function DiscoverPage() {
       {buying && (
         <BuyModal
           course={buying.course}
+          page={page}
           initialOption={buying.option}
           onClose={() => setBuying(null)}
           onBought={(updated) => {

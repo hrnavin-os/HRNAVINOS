@@ -9,7 +9,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.enums import PaymentPlanOption, StudentStatus
 from app.models.student import (
@@ -106,6 +106,9 @@ class StudentAccountResponse(BaseModel):
     admission_date: date
     # When they agreed to the Terms & Conditions, if they have.
     terms_signed_at: datetime | None
+    # The Terms & Conditions in force, shown before a student's first purchase.
+    terms_title: str = ""
+    terms_body: str = ""
     courses: list[CourseOffer]
     my_courses: list[MyCourse]
     # Whether the student can buy a course now: not while they hold one.
@@ -133,6 +136,11 @@ class PurchaseRequest(BaseModel):
     course_code: str
     program_value: str
     option: PurchaseOption
+    # A student who hasn't agreed to the Terms & Conditions yet does so here,
+    # as the first step of buying: the box ticked and their full name typed
+    # as the signature. Ignored once they have agreed.
+    agree_terms: bool = False
+    signed_name: str | None = Field(default=None, max_length=150)
 
 
 # ---------- Teacher ----------

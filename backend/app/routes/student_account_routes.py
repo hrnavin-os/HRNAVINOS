@@ -5,7 +5,7 @@ whole of what a Student or Tutor login is for, they answer only for the
 caller's own record, and adding codes would put new boxes in every other
 role's editor (Super Admin included) for pages no staff member opens.
 """
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import Response
 
 from app.core.dependencies import RequireRoles
@@ -35,10 +35,15 @@ async def student_page(user: User = Depends(student_only)) -> StudentAccountResp
 
 
 @router.post("/student/purchase", response_model=StudentAccountResponse)
-async def buy_course(payload: PurchaseRequest, user: User = Depends(student_only)) -> StudentAccountResponse:
-    """Buy a course, Full or EMI. Opens the student's fee; the payment itself
-    comes next."""
-    return await StudentAccountService().purchase(user, payload)
+async def buy_course(
+    payload: PurchaseRequest, request: Request, user: User = Depends(student_only)
+) -> StudentAccountResponse:
+    """Buy a course, Full or EMI, agreeing to the Terms & Conditions first if
+    the student hasn't yet. Opens the student's fee; the payment itself comes
+    next."""
+    return await StudentAccountService().purchase(
+        user, payload, ip=request.client.host if request.client else None
+    )
 
 
 @router.post("/student/payments", response_model=StudentAccountResponse)

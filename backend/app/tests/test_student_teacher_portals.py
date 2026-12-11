@@ -20,6 +20,8 @@ from app.tests.test_part_payment import PNG
 MY = "/api/v1/my"
 PASSWORD = "Passw0rd!23"
 SCREENSHOT = {"file": ("payment.png", PNG, "image/png")}
+# The Terms & Conditions, agreed to as the first step of buying.
+AGREE = {"agree_terms": True, "signed_name": "Demo Student"}
 
 STUDENT = "demo.student@hrnavinos.com"
 TEACHER = "demo.teacher@hrnavinos.com"
@@ -120,7 +122,7 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     bought = await demo.post(
         f"{MY}/student/purchase",
         headers=student,
-        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full"},
+        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full", **AGREE},
     )
     assert bought.status_code == 200, bought.text
     page = bought.json()
@@ -140,7 +142,7 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     again = await demo.post(
         f"{MY}/student/purchase",
         headers=student,
-        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "emi"},
+        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "emi", **AGREE},
     )
     assert again.status_code == 400
 
@@ -211,7 +213,7 @@ async def test_emi_pays_one_installment_at_a_time(demo, uploads):
         await demo.post(
             f"{MY}/student/purchase",
             headers=student,
-            json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "emi"},
+            json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "emi", **AGREE},
         )
     ).json()
     first = course["emi"]["installments"][0]
@@ -228,11 +230,37 @@ async def test_emi_pays_one_installment_at_a_time(demo, uploads):
     assert again.status_code == 400
 
 
+async def test_terms_come_before_the_first_purchase(demo):
+    student = await login(demo, STUDENT)
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    assert page["terms_signed_at"] is None
+    assert page["terms_title"]
+    course = page["courses"][0]
+    order = {"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full"}
+
+    refused = await demo.post(f"{MY}/student/purchase", headers=student, json=order)
+    assert refused.status_code == 400
+    assert "Terms" in refused.json()["message"]
+    assert (await demo.get(f"{MY}/student", headers=student)).json()["can_buy"] is True
+
+    unsigned = await demo.post(
+        f"{MY}/student/purchase", headers=student, json={**order, "agree_terms": True, "signed_name": " "}
+    )
+    assert unsigned.status_code == 400
+
+    bought = await demo.post(f"{MY}/student/purchase", headers=student, json={**order, **AGREE})
+    assert bought.status_code == 200, bought.text
+    assert bought.json()["terms_signed_at"] is not None
+    record = await Student.find_one({"email": STUDENT})
+    assert record.terms.source == "portal"
+    assert record.terms.signed_name == "Demo Student"
+
+
 async def test_purchase_rejects_a_course_that_does_not_exist(demo):
     response = await demo.post(
         f"{MY}/student/purchase",
         headers=await login(demo, STUDENT),
-        json={"course_code": "nope", "program_value": "nope", "option": "full"},
+        json={"course_code": "nope", "program_value": "nope", "option": "full", **AGREE},
     )
     assert response.status_code == 400
 
@@ -280,7 +308,7 @@ async def test_two_shot_pays_half_and_half(demo, uploads):
         await demo.post(
             f"{MY}/student/purchase",
             headers=student,
-            json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "two_shot"},
+            json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "two_shot", **AGREE},
         )
     ).json()
     half = course["two_shot"]["installments"][0]

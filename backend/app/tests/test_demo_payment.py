@@ -11,7 +11,7 @@ from app.models.lead import Lead
 from app.models.notification import Notification
 from app.models.student import Student
 from app.models.user import User
-from app.tests.test_student_teacher_portals import COORDINATOR, FINANCE, MY, STUDENT, login
+from app.tests.test_student_teacher_portals import AGREE, COORDINATOR, FINANCE, MY, STUDENT, login
 
 
 @pytest.fixture
@@ -86,7 +86,7 @@ async def test_a_finished_demo_order_is_closed_for_a_fresh_payment(demo, uploads
     bought = await demo.post(
         f"{MY}/student/purchase",
         headers=student,
-        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full"},
+        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full", **AGREE},
     )
     assert bought.status_code == 200, bought.text
     paid = await demo.post(
@@ -129,7 +129,7 @@ async def test_no_demo_payment_while_one_waits_on_finance(demo, uploads):
     bought = await demo.post(
         f"{MY}/student/purchase",
         headers=student,
-        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full"},
+        json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "full", **AGREE},
     )
     assert bought.status_code == 200, bought.text
     paid = await demo.post(

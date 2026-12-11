@@ -937,6 +937,18 @@ class StudentPortalService:
             raise BadRequestError("Tick the box to agree to the Terms & Conditions.")
         return await self._terms(student, signed_name=signed_name, file=file, source="link", ip=ip)
 
+    async def accept_terms_in_portal(
+        self, student: Student, *, signed_name: str, actor_id: uuid.UUID, ip: str | None
+    ) -> Student:
+        """The student's agreement from the logged-in Student portal, given as
+        the first step of buying a course. Recorded exactly as one from their
+        private link, so the ERP shows it in the same place."""
+        if student.terms is not None:
+            return student
+        return await self._terms(
+            student, signed_name=signed_name, file=None, source="portal", actor_id=actor_id, ip=ip
+        )
+
     async def open_recording(self, token: str, session_id: uuid.UUID) -> str:
         """The recording's link, recorded as opened. Handed out here rather than
         printed on the page, so every open from the link is counted and the

@@ -13,12 +13,16 @@ export const myPortalService = {
     const { data } = await apiClient.get('/my/student')
     return data
   },
-  // `option` is 'full' or 'emi'. Opens the fee; the payment comes next.
-  purchase: async ({ courseCode, programValue, option }) => {
+  // `option` is 'full', 'two_shot' or 'emi'. Opens the fee; the payment comes
+  // next. A student who hasn't agreed to the Terms & Conditions yet agrees
+  // here, signing with their full name.
+  purchase: async ({ courseCode, programValue, option, agreeTerms = false, signedName }) => {
     const { data } = await apiClient.post('/my/student/purchase', {
       course_code: courseCode,
       program_value: programValue,
       option,
+      agree_terms: agreeTerms,
+      signed_name: signedName || null,
     })
     return data
   },

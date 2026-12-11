@@ -32,10 +32,11 @@ class StudentTerms(BaseModel):
     # A signed copy, when there is one: a scan or photo of the paper form, or
     # the PDF the student signed. Path returned by StorageService.
     signed_copy_url: str | None = Field(default=None, max_length=500)
-    # "link" when the student signed on their own private link; "staff" when a
-    # member of staff recorded a signature taken some other way (on paper, on
-    # WhatsApp) on the student's behalf.
-    source: Literal["link", "staff"]
+    # "link" when the student signed on their own private link; "portal" when
+    # they agreed in the logged-in Student portal, as the first step of buying
+    # a course; "staff" when a member of staff recorded a signature taken some
+    # other way (on paper, on WhatsApp) on the student's behalf.
+    source: Literal["link", "portal", "staff"]
     recorded_by: uuid.UUID | None = None
     recorded_by_name: str | None = Field(default=None, max_length=150)
     ip: str | None = Field(default=None, max_length=64)

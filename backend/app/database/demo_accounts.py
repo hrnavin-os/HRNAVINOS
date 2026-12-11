@@ -341,7 +341,14 @@ async def _demo_payment() -> bool:
             logger.warning("No course is on offer; no demo payment made.")
             return False
         page = await service.purchase(
-            user, PurchaseRequest(course_code=offer.code, program_value=offer.programs[0].value, option=option)
+            user,
+            PurchaseRequest(
+                course_code=offer.code,
+                program_value=offer.programs[0].value,
+                option=option,
+                agree_terms=True,
+                signed_name=student.full_name,
+            ),
         )
     due = page.next_payment
     if due is None:

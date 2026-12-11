@@ -96,7 +96,9 @@ function TermsSection({ student, canManage, onChanged }) {
           <p>
             {terms.source === 'link'
               ? 'Signed by the student on their link'
-              : `Recorded by ${terms.recorded_by_name ?? 'staff'} from a signature taken outside the portal`}
+              : terms.source === 'portal'
+                ? 'Agreed by the student in the Student portal, before buying a course'
+                : `Recorded by ${terms.recorded_by_name ?? 'staff'} from a signature taken outside the portal`}
             {terms.ip && ` · from ${terms.ip}`}
           </p>
           <p>

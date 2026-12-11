@@ -47,7 +47,9 @@ from app.schemas.student_portal_schema import StudentPaymentSummary
 from app.services.class_attendance_service import local_today
 from app.services.lead_service import LeadService
 from app.services.payment_ledger import GST_RATE, gst_on
+from app.services.attendance_board_service import AttendanceBoardService
 from app.services.student_payment_service import StudentPaymentService
+from app.services.student_portal_service import StudentPortalService
 
 PLAN_FOR_OPTION = {
     "full": PaymentPlanOption.SINGLE_SHOT,
@@ -231,6 +233,7 @@ class StudentAccountService:
             batch = None
         courses = await self.courses()
         holds = self._holds_course(lead)
+        terms = await AttendanceBoardService().get_document()
         return StudentAccountResponse(
             id=student.id,
             name=student.full_name,
@@ -241,6 +244,8 @@ class StudentAccountService:
             status=student.status,
             admission_date=student.admission_date,
             terms_signed_at=student.terms.accepted_at if student.terms else None,
+            terms_title=terms.title,
+            terms_body=terms.body,
             courses=courses,
             my_courses=[await self._my_course(lead, summary, batch, courses)] if holds else [],
             can_buy=not holds,
@@ -296,9 +301,12 @@ class StudentAccountService:
 
     # ---------- Buying and paying ----------
 
-    async def purchase(self, user: User, data: PurchaseRequest) -> StudentAccountResponse:
+    async def purchase(self, user: User, data: PurchaseRequest, *, ip: str | None = None) -> StudentAccountResponse:
         """Opens the student's lead for the course on the plan they chose. No
-        money moves here: the first payment follows on the payment screen."""
+        money moves here: the first payment follows on the payment screen.
+
+        The Terms & Conditions come first: a student who hasn't agreed to them
+        agrees here, before the course is opened."""
         student = await self.student_for(user)
         if self._holds_course(await self.payments.lead_of(student)):
             raise BadRequestError("You have already bought a course. Finish paying for it from My Payments.")
@@ -313,6 +321,12 @@ class StudentAccountService:
         plan = PLAN_FOR_OPTION[data.option]
         if _plan_offer(category, plan) is None:
             raise BadRequestError(f"{OPTION_LABELS[data.option]} isn't offered for this course.")
+        if student.terms is None:
+            if not data.agree_terms:
+                raise BadRequestError("Please read and agree to the Terms & Conditions to buy a course.")
+            student = await StudentPortalService().accept_terms_in_portal(
+                student, signed_name=data.signed_name or "", actor_id=user.id, ip=ip
+            )
 
         # A student already placed in a batch keeps it: the enrolment sync
         # files a lead under the batch its batch number names.
