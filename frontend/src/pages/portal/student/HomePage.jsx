@@ -10,9 +10,8 @@ function greeting(hour) {
 }
 
 /**
- * One section as a big colour card. The round bite out of the right edge is a
- * disc painted in the page's own background colour (--student-ground), with
- * the arrow sitting in it, so the card reads as notched without a clip-path.
+ * One section as a big colour card: icon on top, then the title, a short line
+ * and a white arrow button in the bottom-left corner.
  */
 function SectionCard({ to, label, icon: Icon, blurb, card }) {
   return (
@@ -29,20 +28,19 @@ function SectionCard({ to, label, icon: Icon, blurb, card }) {
         </span>
       </div>
 
-      <div className="pr-3 sm:pr-6">
+      <div>
         <p className="font-display text-[19px] font-extrabold leading-tight min-[420px]:text-[22px] sm:text-[28px]">{label}</p>
         <p className={`mt-1.5 text-xs font-medium sm:text-[13px] leading-snug ${card.muted}`}>{blurb}</p>
+        <span
+          aria-hidden="true"
+          className="mt-4 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm sm:h-10 sm:w-10"
+        >
+          <ArrowUpRight
+            className={`h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${card.arrow}`}
+            strokeWidth={2.75}
+          />
+        </span>
       </div>
-
-      <span
-        aria-hidden="true"
-        className="absolute -right-3.5 top-1/2 flex h-10 w-10 sm:-right-4 sm:h-11 sm:w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--student-ground)]"
-      >
-        <ArrowUpRight
-          className={`h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${card.arrow}`}
-          strokeWidth={2.75}
-        />
-      </span>
     </Link>
   )
 }

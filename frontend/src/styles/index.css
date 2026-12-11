@@ -207,8 +207,8 @@ table {
    untouched.
    ----------------------------------------------------------------------- */
 .student-theme {
-  /* The page ground. A variable because the Home cards' notches are discs
-     painted in it, and the header's frosted bar is tinted with it. */
+  /* The page ground. A variable because the header's frosted bar is
+     tinted with it. */
   --student-ground: #f8fafc;
 
   --text-sm: 0.875rem;
