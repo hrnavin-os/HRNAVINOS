@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from pymongo import IndexModel
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.database.base import BaseDocument
 from app.models.enums import StudentStatus
@@ -39,6 +39,91 @@ class StudentTerms(BaseModel):
     recorded_by: uuid.UUID | None = None
     recorded_by_name: str | None = Field(default=None, max_length=150)
     ip: str | None = Field(default=None, max_length=64)
+
+
+# ---------- The student's own profile ----------
+# Filled in by the student from My Profile in the Student portal. Every field
+# is optional: a student who has filled in nothing yet still has a profile,
+# and the placement team works with whatever is there.
+
+
+class StudentPersonalInfo(BaseModel):
+    gender: str | None = Field(default=None, max_length=20)
+    date_of_birth: date | None = None
+    father_or_guardian_name: str | None = Field(default=None, max_length=150)
+    alternate_phone: str | None = Field(default=None, max_length=20)
+    whatsapp_number: str | None = Field(default=None, max_length=20)
+    marital_status: str | None = Field(default=None, max_length=20)
+    languages_known: str | None = Field(default=None, max_length=200)
+
+    @field_validator("date_of_birth", mode="before")
+    @classmethod
+    def _empty_date(cls, value):
+        # A cleared date field on the form arrives as "".
+        return value or None
+
+
+class StudentLocation(BaseModel):
+    address: str | None = Field(default=None, max_length=300)
+    city: str | None = Field(default=None, max_length=100)
+    district: str | None = Field(default=None, max_length=100)
+    state: str | None = Field(default=None, max_length=100)
+    pincode: str | None = Field(default=None, max_length=10)
+    country: str | None = Field(default=None, max_length=100)
+
+
+class StudentEducation(BaseModel):
+    highest_qualification: str | None = Field(default=None, max_length=100)
+    degree: str | None = Field(default=None, max_length=150)
+    specialization: str | None = Field(default=None, max_length=150)
+    institution: str | None = Field(default=None, max_length=200)
+    university: str | None = Field(default=None, max_length=200)
+    year_of_passing: str | None = Field(default=None, max_length=10)
+    score: str | None = Field(default=None, max_length=20)  # 78% or 8.2 CGPA
+
+
+class StudentProfessional(BaseModel):
+    # "Fresher" or "Experienced" - free text, as on the staff forms.
+    experience_level: str | None = Field(default=None, max_length=20)
+    total_experience: str | None = Field(default=None, max_length=50)
+    current_company: str | None = Field(default=None, max_length=150)
+    current_designation: str | None = Field(default=None, max_length=150)
+    current_ctc: str | None = Field(default=None, max_length=50)
+    expected_ctc: str | None = Field(default=None, max_length=50)
+    notice_period: str | None = Field(default=None, max_length=50)
+    skills: str | None = Field(default=None, max_length=1000)
+    preferred_job_location: str | None = Field(default=None, max_length=200)
+
+
+class StudentDocument(BaseModel):
+    """One uploaded file: the resume, a certificate, an ID copy."""
+
+    label: str = Field(max_length=100)
+    url: str = Field(max_length=500)
+    file_name: str | None = Field(default=None, max_length=255)
+    uploaded_at: datetime | None = None
+
+
+class StudentLinks(BaseModel):
+    linkedin_url: str | None = Field(default=None, max_length=300)
+    github_url: str | None = Field(default=None, max_length=300)
+    portfolio_url: str | None = Field(default=None, max_length=300)
+    naukri_url: str | None = Field(default=None, max_length=300)
+    other_url: str | None = Field(default=None, max_length=300)
+
+
+class StudentProfile(BaseModel):
+    personal: StudentPersonalInfo = Field(default_factory=StudentPersonalInfo)
+    current_location: StudentLocation = Field(default_factory=StudentLocation)
+    # Same as current: the flag is kept, not only the copy, so the form can
+    # show the tick again when reopened.
+    native_same_as_current: bool = False
+    native_location: StudentLocation = Field(default_factory=StudentLocation)
+    education: StudentEducation = Field(default_factory=StudentEducation)
+    professional: StudentProfessional = Field(default_factory=StudentProfessional)
+    links: StudentLinks = Field(default_factory=StudentLinks)
+    documents: list[StudentDocument] = Field(default_factory=list)
+    updated_at: datetime | None = None
 
 
 class Student(BaseDocument):
@@ -85,6 +170,11 @@ class Student(BaseDocument):
     # a student who later changes batch or group keeps the ID they were given.
     # None until their batch and group are both known. See StudentCodeService.
     student_code: str | None = Field(default=None, max_length=32)
+
+    # What the student tells us about themselves from My Profile: personal
+    # details, where they live and come from, their education and work, and
+    # their resume and profile links. See StudentAccountService.save_profile.
+    profile: StudentProfile = Field(default_factory=StudentProfile)
 
     class Settings:
         name = "students"

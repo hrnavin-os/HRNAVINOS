@@ -11,7 +11,12 @@ from fastapi.responses import Response
 from app.core.dependencies import RequireRoles
 from app.models.enums import InstallmentPaymentMode
 from app.models.user import User
-from app.schemas.student_account_schema import PurchaseRequest, StudentAccountResponse, TeacherPortalResponse
+from app.schemas.student_account_schema import (
+    PurchaseRequest,
+    StudentAccountResponse,
+    StudentProfileUpdate,
+    TeacherPortalResponse,
+)
 from app.services.student_account_service import StudentAccountService
 from app.services.teacher_portal_service import TeacherPortalService
 
@@ -58,6 +63,28 @@ async def download_invoice(index: int, user: User = Depends(student_only)) -> Re
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.put("/student/profile", response_model=StudentAccountResponse)
+async def save_profile(payload: StudentProfileUpdate, user: User = Depends(student_only)) -> StudentAccountResponse:
+    """My Profile: personal details, current and native location, education,
+    work and profile links."""
+    return await StudentAccountService().save_profile(user, payload)
+
+
+@router.post("/student/profile/documents", response_model=StudentAccountResponse)
+async def upload_document(
+    label: str = Form(max_length=100),
+    file: UploadFile = File(),
+    user: User = Depends(student_only),
+) -> StudentAccountResponse:
+    """A resume, certificate or ID copy: a PDF or an image."""
+    return await StudentAccountService().add_document(user, label=label, file=file)
+
+
+@router.delete("/student/profile/documents/{index}", response_model=StudentAccountResponse)
+async def remove_document(index: int, user: User = Depends(student_only)) -> StudentAccountResponse:
+    return await StudentAccountService().remove_document(user, index)
 
 
 @router.get("/teacher", response_model=TeacherPortalResponse)

@@ -39,6 +39,25 @@ export const myPortalService = {
     return blobDownload(response, 'invoice.pdf')
   },
 
+  // My Profile: every section the student types in. Documents go separately.
+  saveProfile: async (profile) => {
+    const { data } = await apiClient.put('/my/student/profile', profile)
+    return data
+  },
+  uploadDocument: async ({ label, file }) => {
+    const form = new FormData()
+    form.append('label', label)
+    form.append('file', file)
+    const { data } = await apiClient.post('/my/student/profile/documents', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data
+  },
+  removeDocument: async (index) => {
+    const { data } = await apiClient.delete(`/my/student/profile/documents/${index}`)
+    return data
+  },
+
   teacher: async () => {
     const { data } = await apiClient.get('/my/teacher')
     return data

@@ -289,3 +289,58 @@ async def test_two_shot_pays_half_and_half(demo, uploads):
     assert float(page["payments"]["entries"][0]["amount"]) == float(half)
     assert float(page["payments"]["pending_amount"]) == float(course["two_shot"]["total"]) - float(half)
     assert page["my_courses"][0]["approval_status"] == "awaiting_approval"
+
+
+async def test_student_fills_in_their_profile(demo, uploads):
+    student = await login(demo, STUDENT)
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    assert page["profile"]["documents"] == []
+
+    response = await demo.put(
+        f"{MY}/student/profile",
+        headers=student,
+        json={
+            "personal": {"gender": "Female", "date_of_birth": "2001-04-05", "whatsapp_number": " 9876543210 "},
+            "current_location": {"city": "Chennai", "state": "Tamil Nadu", "pincode": "600001"},
+            "native_same_as_current": True,
+            "native_location": {"city": "Somewhere else"},
+            "education": {"highest_qualification": "UG", "degree": "B.Com", "year_of_passing": "2022"},
+            "professional": {"experience_level": "Fresher", "skills": ""},
+            "links": {"linkedin_url": "linkedin.com/in/demo", "github_url": "javascript:alert(1)"},
+        },
+    )
+    assert response.status_code == 200, response.text
+    profile = response.json()["profile"]
+    assert profile["personal"]["date_of_birth"] == "2001-04-05"
+    assert profile["personal"]["whatsapp_number"] == "9876543210"
+    assert profile["native_location"]["city"] == "Chennai"
+    assert profile["professional"]["skills"] is None
+    assert profile["links"]["linkedin_url"] == "https://linkedin.com/in/demo"
+    assert profile["links"]["github_url"].startswith("https://")
+    assert profile["updated_at"]
+
+    upload = await demo.post(
+        f"{MY}/student/profile/documents",
+        headers=student,
+        data={"label": "Resume"},
+        files={"file": ("resume.png", PNG, "image/png")},
+    )
+    assert upload.status_code == 200, upload.text
+    [document] = upload.json()["profile"]["documents"]
+    assert document["label"] == "Resume"
+    assert document["file_name"] == "resume.png"
+
+    # Saving the form again keeps the uploaded documents.
+    again = await demo.put(f"{MY}/student/profile", headers=student, json={"personal": {"date_of_birth": ""}, "education": {"degree": "B.Sc"}})
+    assert again.status_code == 200, again.text
+    assert len(again.json()["profile"]["documents"]) == 1
+    assert again.json()["profile"]["current_location"]["city"] is None
+    assert again.json()["profile"]["personal"]["date_of_birth"] is None
+
+    removed = await demo.delete(f"{MY}/student/profile/documents/0", headers=student)
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["profile"]["documents"] == []
+    assert (await demo.delete(f"{MY}/student/profile/documents/0", headers=student)).status_code == 404
+
+    teacher = await login(demo, TEACHER)
+    assert (await demo.put(f"{MY}/student/profile", headers=teacher, json={})).status_code == 403

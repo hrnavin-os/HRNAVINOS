@@ -24,7 +24,8 @@ from app.models.class_session import ClassSession
 from app.models.enums import InstallmentPaymentMode, LeadSource, LeadStatus, PaymentPlanOption
 from app.models.foundation_form_config import FoundationFormCategory, FoundationFormPlan
 from app.models.lead import Lead
-from app.models.student import Student
+from app.database.base import utcnow
+from app.models.student import Student, StudentDocument, StudentLinks, StudentProfile
 from app.models.tutor import Tutor
 from app.models.user import User
 from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
@@ -39,7 +40,9 @@ from app.schemas.student_account_schema import (
     NextPayment,
     PurchaseRequest,
     StudentAccountResponse,
+    StudentProfileUpdate,
 )
+from app.services.storage_service import StorageService
 from app.schemas.student_portal_schema import StudentPaymentSummary
 from app.services.class_attendance_service import local_today
 from app.services.lead_service import LeadService
@@ -80,6 +83,28 @@ def _percent(part: Decimal | int, whole: Decimal | int) -> Decimal:
     if not whole:
         return Decimal(0)
     return (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.01"))
+
+
+MAX_PROFILE_DOCUMENTS = 10
+
+
+def _blank_to_none(value):
+    """Trims every text field, and turns one left empty into None."""
+    if isinstance(value, dict):
+        return {key: _blank_to_none(item) for key, item in value.items()}
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
+def _as_link(value: str | None) -> str | None:
+    """A profile link as a web address. "linkedin.com/in/x" gains https://;
+    anything that isn't http(s) does too, so a link can't run script."""
+    if not value:
+        return None
+    if value.lower().startswith(("http://", "https://")):
+        return value
+    return f"https://{value.split('://', 1)[-1]}"
 
 
 class StudentAccountService:
@@ -221,7 +246,53 @@ class StudentAccountService:
             can_buy=not holds,
             payments=summary,
             next_payment=self.next_payment(lead, summary) if lead else None,
+            profile=student.profile,
         )
+
+    # ---------- My Profile ----------
+
+    async def save_profile(self, user: User, data: StudentProfileUpdate) -> StudentAccountResponse:
+        """Saves what the student typed on My Profile. Their uploaded
+        documents are kept as they are."""
+        student = await self.student_for(user)
+        cleaned = StudentProfileUpdate.model_validate(_blank_to_none(data.model_dump()))
+        if cleaned.native_same_as_current:
+            cleaned.native_location = cleaned.current_location.model_copy()
+        cleaned.links = StudentLinks(
+            **{name: _as_link(value) for name, value in cleaned.links.model_dump().items()}
+        )
+        profile = StudentProfile(
+            **cleaned.model_dump(),
+            documents=student.profile.documents,
+            updated_at=utcnow(),
+        )
+        await student.set({"profile": profile})
+        return await self.view(user)
+
+    async def add_document(self, user: User, *, label: str, file: UploadFile) -> StudentAccountResponse:
+        """Adds a resume, certificate or ID copy to the student's profile."""
+        student = await self.student_for(user)
+        label = label.strip()
+        if not label:
+            raise BadRequestError("Say what the document is, such as Resume.")
+        if len(student.profile.documents) >= MAX_PROFILE_DOCUMENTS:
+            raise BadRequestError(f"You can keep up to {MAX_PROFILE_DOCUMENTS} documents. Remove one first.")
+        url = await StorageService().save_document(file, subdir="students")
+        documents = [
+            *student.profile.documents,
+            StudentDocument(label=label, url=url, file_name=(file.filename or "")[:255] or None, uploaded_at=utcnow()),
+        ]
+        await student.set({"profile.documents": [document.model_dump() for document in documents]})
+        return await self.view(user)
+
+    async def remove_document(self, user: User, index: int) -> StudentAccountResponse:
+        student = await self.student_for(user)
+        documents = list(student.profile.documents)
+        if not 0 <= index < len(documents):
+            raise NotFoundError("That document isn't on your profile any more. Please refresh the page.")
+        del documents[index]
+        await student.set({"profile.documents": [document.model_dump() for document in documents]})
+        return await self.view(user)
 
     # ---------- Buying and paying ----------
 

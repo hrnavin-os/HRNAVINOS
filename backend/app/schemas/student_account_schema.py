@@ -12,6 +12,14 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.models.enums import PaymentPlanOption, StudentStatus
+from app.models.student import (
+    StudentEducation,
+    StudentLinks,
+    StudentLocation,
+    StudentPersonalInfo,
+    StudentProfessional,
+    StudentProfile,
+)
 from app.schemas.student_portal_schema import StudentPaymentSummary, StudentPaymentType
 
 # "full" buys the course on its single-shot plan, "two_shot" on its two
@@ -104,6 +112,21 @@ class StudentAccountResponse(BaseModel):
     can_buy: bool
     payments: StudentPaymentSummary | None
     next_payment: NextPayment | None
+    # What the student has filled in on My Profile.
+    profile: StudentProfile = StudentProfile()
+
+
+class StudentProfileUpdate(BaseModel):
+    """Everything on My Profile the student types in. Documents are uploaded
+    and removed one at a time, so they are not part of it."""
+
+    personal: StudentPersonalInfo = StudentPersonalInfo()
+    current_location: StudentLocation = StudentLocation()
+    native_same_as_current: bool = False
+    native_location: StudentLocation = StudentLocation()
+    education: StudentEducation = StudentEducation()
+    professional: StudentProfessional = StudentProfessional()
+    links: StudentLinks = StudentLinks()
 
 
 class PurchaseRequest(BaseModel):
