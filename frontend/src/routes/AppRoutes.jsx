@@ -12,7 +12,12 @@ import { FoundationFormPage } from '@/pages/public/FoundationFormPage'
 import { InductionFormPage } from '@/pages/public/InductionFormPage'
 import { StudentLinkPage } from '@/pages/public/StudentLinkPage'
 import { StudentPortalPage } from '@/pages/studentPortal/StudentPortalPage'
-import { StudentHomePage } from '@/pages/portal/StudentHomePage'
+import { StudentPortalLayout } from '@/layouts/StudentPortalLayout'
+import { DiscoverPage } from '@/pages/portal/student/DiscoverPage'
+import { MyCoursesPage } from '@/pages/portal/student/MyCoursesPage'
+import { CommunityPage } from '@/pages/portal/student/CommunityPage'
+import { CertificatePage } from '@/pages/portal/student/CertificatePage'
+import { OrdersPage } from '@/pages/portal/student/OrdersPage'
 import { TeacherHomePage } from '@/pages/portal/TeacherHomePage'
 import { MarketingBoardPage } from '@/pages/marketing/MarketingBoardPage'
 import { AdmissionsPage } from '@/pages/admissions/AdmissionsPage'
@@ -61,8 +66,13 @@ export function AppRoutes() {
       {/* The Student and Teacher portals: a login of those roles lands here
           from "/" (see HomeRoute), in a frame of its own with no staff menu. */}
       <Route element={<ProtectedRoute roles={['Student']} />}>
-        <Route element={<PortalLayout />}>
-          <Route path="/my/student" element={<StudentHomePage />} />
+        <Route path="/my/student" element={<StudentPortalLayout />}>
+          <Route index element={<Navigate to="courses" replace />} />
+          <Route path="discover" element={<DiscoverPage />} />
+          <Route path="courses" element={<MyCoursesPage />} />
+          <Route path="community" element={<CommunityPage />} />
+          <Route path="certificate" element={<CertificatePage />} />
+          <Route path="orders" element={<OrdersPage />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={['Tutor']} />}>

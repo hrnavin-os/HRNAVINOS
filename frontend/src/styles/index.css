@@ -196,3 +196,19 @@ table {
   border-start-start-radius: 0.5rem;
   border-start-end-radius: 0.5rem;
 }
+
+/* The Student portal's own accent: amber in place of the ERP's blue. Scoped
+   to the portal's frame, so every `brand` utility inside it - buttons, rings,
+   the payment dialogs - follows, and nothing in the staff pages changes. */
+.student-portal-theme {
+  --color-brand-50: #fffbeb;
+  --color-brand-100: #fef3c7;
+  --color-brand-200: #fde68a;
+  --color-brand-300: #fcd34d;
+  --color-brand-400: #fbbf24;
+  --color-brand-500: #f5b301;
+  --color-brand-600: #f5a700;
+  --color-brand-700: #d98e00;
+  --color-brand-800: #92400e;
+  --color-brand-900: #78350f;
+}

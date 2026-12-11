@@ -91,6 +91,7 @@ async def test_student_sees_the_courses(demo):
     assert page["name"] == "Demo Student"
     assert page["can_buy"] is True
     assert page["payments"] is None
+    assert page["my_courses"] == []
     # The seeded pricing has three categories, each with Full and EMI.
     assert len(page["courses"]) == 3
     for course in page["courses"]:
@@ -113,6 +114,12 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     assert bought.status_code == 200, bought.text
     page = bought.json()
     assert page["can_buy"] is False
+    [mine] = page["my_courses"]
+    assert mine["course_code"] == course["code"]
+    assert mine["teacher_name"] == "Demo Teacher"
+    assert mine["batch_name"] == DEMO_BATCH
+    assert (mine["classes_held"], mine["classes_total"]) == (0, 2)
+    assert mine["confirmed"] is False
     assert page["payments"]["payment_plan"] == "single_shot"
     assert page["next_payment"]["payment_type"] == "full"
     assert float(page["next_payment"]["amount"]) == float(course["full"]["total"])
@@ -173,6 +180,9 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     page = (await demo.get(f"{MY}/student", headers=student)).json()
     [entry] = page["payments"]["entries"]
     assert entry["status"] == "approved"
+    [mine] = page["my_courses"]
+    assert mine["confirmed"] is True
+    assert float(mine["paid_percent"]) == 100
     assert entry["invoice_available"] is True
     invoice = await demo.get(invoice_url, headers=student)
     assert invoice.status_code == 200, invoice.text

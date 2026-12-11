@@ -13,17 +13,19 @@ From there everything is the existing flow:
 Finance's first approval moves the lead to Batch Confirmation, and the
 enrolment sync links it to this student by email.
 """
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from fastapi import UploadFile
 
 from app.exceptions.base import BadRequestError, NotFoundError
 from app.models.batch import Batch
+from app.models.class_session import ClassSession
 from app.models.enums import InstallmentPaymentMode, LeadSource, LeadStatus, PaymentPlanOption
 from app.models.foundation_form_config import FoundationFormCategory, FoundationFormPlan
 from app.models.lead import Lead
 from app.models.student import Student
+from app.models.tutor import Tutor
 from app.models.user import User
 from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
 from app.repositories.program_repository import ProgramRepository
@@ -33,6 +35,7 @@ from app.schemas.student_account_schema import (
     CourseOffer,
     CoursePlanOffer,
     CourseProgram,
+    MyCourse,
     NextPayment,
     PurchaseRequest,
     StudentAccountResponse,
@@ -64,6 +67,12 @@ def _plan_offer(category: FoundationFormCategory, plan_value: PaymentPlanOption)
         total=sum(amounts, Decimal(0)),
         installments=amounts,
     )
+
+
+def _percent(part: Decimal | int, whole: Decimal | int) -> Decimal:
+    if not whole:
+        return Decimal(0)
+    return (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.01"))
 
 
 class StudentAccountService:
@@ -127,21 +136,62 @@ class StudentAccountService:
         gst = gst_on(amount, GST_RATE)
         return NextPayment(payment_type=payment_type, amount=amount, gst_amount=gst, total=amount + gst)
 
+    async def _my_course(
+        self, lead: Lead, summary: StudentPaymentSummary | None, batch: Batch | None, courses: list[CourseOffer]
+    ) -> MyCourse:
+        """The bought course: what it is, who teaches the student's batch, how
+        far the batch has got and how much of the fee is verified."""
+        program = await self.programs.get_by_value(lead.program_interest) if lead.program_interest else None
+        course = next((c for c in courses if program and c.code == program.category), None)
+
+        teacher_name = None
+        if batch is not None and batch.tutor_id is not None:
+            tutor = await Tutor.get(batch.tutor_id)
+            teacher = await User.get(tutor.user_id) if tutor else None
+            teacher_name = teacher.full_name if teacher else None
+
+        held = total = 0
+        if batch is not None:
+            total = await ClassSession.find({"batch_id": batch.id, "is_deleted": False}).count()
+            held = await ClassSession.find(
+                {"batch_id": batch.id, "is_deleted": False, "held_on": {"$lte": datetime.combine(local_today(), datetime.min.time())}}
+            ).count()
+
+        fee = Decimal(summary.fee) if summary else Decimal(0)
+        approved = Decimal(summary.approved_amount) if summary else Decimal(0)
+        return MyCourse(
+            course_code=course.code if course else None,
+            title=course.title if course else (program.name if program else lead.course_interest or "Your course"),
+            program_name=program.name if program else lead.course_interest,
+            teacher_name=teacher_name,
+            batch_name=batch.name if batch else None,
+            progress=_percent(held, total),
+            classes_held=held,
+            classes_total=total,
+            paid_percent=_percent(approved, fee),
+            confirmed=approved > 0,
+        )
+
     async def view(self, user: User) -> StudentAccountResponse:
         student = await self.student_for(user)
         lead = await self.payments.lead_of(student)
         summary = await self.payments.summary(student, lead) if lead else None
         batch = await Batch.get(student.batch_id) if student.batch_id else None
+        if batch is not None and batch.is_deleted:
+            batch = None
+        courses = await self.courses()
+        holds = self._holds_course(lead)
         return StudentAccountResponse(
             id=student.id,
             name=student.full_name,
             email=student.email,
             phone=student.phone,
             student_code=student.student_code,
-            batch_name=batch.name if batch and not batch.is_deleted else None,
+            batch_name=batch.name if batch else None,
             status=student.status,
-            courses=await self.courses(),
-            can_buy=not self._holds_course(lead),
+            courses=courses,
+            my_courses=[await self._my_course(lead, summary, batch, courses)] if holds else [],
+            can_buy=not holds,
             payments=summary,
             next_payment=self.next_payment(lead, summary) if lead else None,
         )

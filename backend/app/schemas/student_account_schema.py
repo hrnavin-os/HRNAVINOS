@@ -57,6 +57,24 @@ class NextPayment(BaseModel):
     total: Decimal
 
 
+class MyCourse(BaseModel):
+    """A course the student has bought, as My Courses shows it."""
+
+    course_code: str | None
+    title: str
+    program_name: str | None
+    teacher_name: str | None
+    batch_name: str | None
+    # Classes held so far out of those scheduled for their batch, in percent.
+    progress: Decimal
+    classes_held: int
+    classes_total: int
+    # How much of the fee is paid and verified, in percent.
+    paid_percent: Decimal
+    # Finance has approved at least one payment: the place is confirmed.
+    confirmed: bool
+
+
 class StudentAccountResponse(BaseModel):
     id: uuid.UUID
     name: str
@@ -66,6 +84,7 @@ class StudentAccountResponse(BaseModel):
     batch_name: str | None
     status: StudentStatus
     courses: list[CourseOffer]
+    my_courses: list[MyCourse]
     # Whether the student can buy a course now: not while they hold one.
     can_buy: bool
     payments: StudentPaymentSummary | None
