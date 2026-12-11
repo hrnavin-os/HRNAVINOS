@@ -29,7 +29,39 @@ export function MyCoursesPage() {
   if (query.isError) return <ErrorMessage message={getApiErrorMessage(query.error)} />
 
   const page = query.data
-  if (!page.my_courses.length) {
+  // A bought course opens here once Finance and the HR Coordinator have both
+  // approved a payment; until then it is shown as waiting.
+  const enrolled = page.my_courses.filter((course) => course.approval_status === 'approved')
+  const waiting = page.my_courses.filter((course) => course.approval_status !== 'approved')
+  const payModal = paying && <PaymentModal page={page} onClose={() => setPaying(false)} />
+
+  if (!enrolled.length) {
+    if (waiting.length) {
+      const course = waiting[0]
+      const due = course.approval_status === 'payment_due'
+      return (
+        <div className="flex flex-col items-center py-16 text-center">
+          <CourseStatusBadge status={course.approval_status} />
+          <p className="mt-3 text-base font-semibold text-slate-900">{course.program_name ?? course.title}</p>
+          <p className="mt-1 max-w-md text-sm text-slate-500">
+            {due
+              ? 'Complete your payment and upload the screenshot to send it for approval.'
+              : 'Your payment is with the Finance team and the HR Coordinator. Your course opens here once both approve it.'}
+          </p>
+          <div className="mt-5 flex gap-3">
+            <Link to="/my/student/orders" className={`${OUTLINE_LINK} px-5`}>
+              View Orders
+            </Link>
+            {due && page.next_payment && (
+              <Button className="h-10" onClick={() => setPaying(true)}>
+                Pay {formatExactCurrency(page.next_payment.total)}
+              </Button>
+            )}
+          </div>
+          {payModal}
+        </div>
+      )
+    }
     return (
       <div className="flex flex-col items-center py-16 text-center">
         <p className="text-base font-semibold text-slate-900">You haven&rsquo;t bought a course yet</p>
@@ -42,7 +74,7 @@ export function MyCoursesPage() {
   }
 
   const needle = search.trim().toLowerCase()
-  const courses = page.my_courses.filter(
+  const courses = enrolled.filter(
     (course) => !needle || [course.title, course.program_name].some((text) => text?.toLowerCase().includes(needle)),
   )
   const index = (code) => Math.max(0, page.courses.findIndex((course) => course.code === code))
@@ -71,16 +103,6 @@ export function MyCoursesPage() {
                   </span>
                 )}
               </div>
-              {course.approval_status === 'awaiting_approval' && (
-                <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  Your payment is with the Finance team and the HR Coordinator. Your course opens once both approve it.
-                </p>
-              )}
-              {course.approval_status === 'payment_due' && (
-                <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
-                  Complete your payment to send it for approval.
-                </p>
-              )}
               <div className="mt-4">
                 <ProgressBar value={course.progress} label="Course progress" />
               </div>
@@ -102,7 +124,7 @@ export function MyCoursesPage() {
         ))}
       </div>
       {!courses.length && <p className="py-12 text-center text-sm text-slate-500">No courses match your search.</p>}
-      {paying && <PaymentModal page={page} onClose={() => setPaying(false)} />}
+      {payModal}
     </div>
   )
 }

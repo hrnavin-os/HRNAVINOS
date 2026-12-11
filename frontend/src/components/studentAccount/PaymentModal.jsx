@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, CreditCard, Landmark, ShieldCheck, Smartphone, Upload } from 'lucide-react'
+import { BadgeCheck, CheckCircle2, ShieldCheck } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
@@ -9,11 +10,6 @@ import { getApiErrorMessage } from '@/services/apiClient'
 import { MY_STUDENT_QUERY_KEY as QUERY_KEY } from '@/hooks/useMyStudent'
 import { formatDateTime, formatExactCurrency } from '@/utils/formatters'
 
-const PAY_METHODS = [
-  { value: 'upi', label: 'UPI', icon: Smartphone },
-  { value: 'card', label: 'Card', icon: CreditCard },
-  { value: 'netbanking', label: 'Net Banking', icon: Landmark },
-]
 // Screenshots only: Finance opens the proof as an image.
 const SCREENSHOT_TYPES = 'image/jpeg,image/png,image/webp'
 
@@ -24,23 +20,32 @@ function demoTransactionId() {
 
 
 function GatewayStep({ due, onPaid }) {
-  const [method, setMethod] = useState('upi')
   const [processing, setProcessing] = useState(false)
 
   // A demo gateway: nothing is charged. A short pause stands in for the bank.
   useEffect(() => {
     if (!processing) return undefined
     const timer = setTimeout(
-      () => onPaid({ method, transactionId: demoTransactionId(), paidAt: new Date().toISOString() }),
+      () => onPaid({ method: 'upi', transactionId: demoTransactionId(), paidAt: new Date().toISOString() }),
       1500,
     )
     return () => clearTimeout(timer)
-  }, [processing, method, onPaid])
+  }, [processing, onPaid])
+
+  // Plain text, not a upi:// link: a real UPI app that scans it finds no payee.
+  const qrText = `HRNAVINOS DEMO PAYMENT - ${due.label} - Rs ${due.total} - nothing is charged`
 
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
         Demo payment: no money is charged. Use it to try the payment flow.
+      </div>
+      <div className="flex flex-col items-center rounded-xl border border-slate-200 p-4">
+        <p className="text-sm font-semibold text-slate-900">Scan &amp; pay with any UPI app</p>
+        <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
+          <QRCodeSVG value={qrText} size={176} level="M" title="Demo payment QR code" />
+        </div>
+        <p className="mt-2 text-xs text-slate-500">HRNAVINOS · {due.label}</p>
       </div>
       <div className="rounded-xl bg-slate-50 p-4">
         <div className="flex justify-between text-sm text-slate-600">
@@ -56,25 +61,8 @@ function GatewayStep({ due, onPaid }) {
           <span className="tabular-nums">{formatExactCurrency(due.total)}</span>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Payment method">
-        {PAY_METHODS.map(({ value, label, icon: Icon }) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={method === value}
-            onClick={() => setMethod(value)}
-            className={`flex flex-col items-center gap-1 rounded-lg border px-2 py-3 text-xs font-medium ${
-              method === value ? 'border-brand-500 bg-brand-50 text-brand-700 ring-1 ring-brand-500' : 'border-slate-200 text-slate-600'
-            }`}
-          >
-            <Icon className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
       <Button className="w-full" onClick={() => setProcessing(true)} disabled={processing}>
-        {processing ? 'Processing payment…' : `Pay ${formatExactCurrency(due.total)}`}
+        {processing ? 'Processing payment…' : `Pay Now · ${formatExactCurrency(due.total)}`}
       </Button>
     </div>
   )
@@ -102,7 +90,6 @@ function SuccessStep({ due, receipt, page, onSubmitted }) {
       onSubmitted()
     },
   })
-  const methodLabel = PAY_METHODS.find((m) => m.value === receipt.method)?.label
 
   return (
     <div className="space-y-4">
@@ -117,7 +104,7 @@ function SuccessStep({ due, receipt, page, onSubmitted }) {
             ['Student ID', page.student_code],
             ['Course', page.payments?.course_name],
             ['Payment', due.label],
-            ['Paid by', methodLabel],
+            ['Paid by', 'UPI'],
             ['Transaction ID', receipt.transactionId],
             ['Date', formatDateTime(receipt.paidAt)],
           ]
@@ -132,10 +119,10 @@ function SuccessStep({ due, receipt, page, onSubmitted }) {
       </div>
 
       <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm text-brand-800">
-        <p className="font-semibold">Next: take a screenshot of the message above and upload it.</p>
+        <p className="font-semibold">Next: take a screenshot of the message above, upload it and press Verify Confirmation.</p>
         <p className="mt-1 text-xs">
-          It goes to the Finance team and the HR Coordinator to approve. Your invoice is ready to download once both have
-          approved it.
+          It goes to the Finance team and the HR Coordinator to approve. Once both have approved it, your course opens
+          in My Courses and your invoice is ready to download.
         </p>
       </div>
 
@@ -159,8 +146,8 @@ function SuccessStep({ due, receipt, page, onSubmitted }) {
       )}
       <ErrorMessage message={submit.error && getApiErrorMessage(submit.error)} />
       <Button className="w-full" onClick={() => submit.mutate()} disabled={!file || submit.isPending}>
-        <Upload className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-        {submit.isPending ? 'Uploading…' : 'Upload screenshot for approval'}
+        <BadgeCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        {submit.isPending ? 'Sending…' : 'Verify Confirmation'}
       </Button>
     </div>
   )
@@ -172,8 +159,8 @@ function SubmittedStep({ onClose }) {
       <ShieldCheck className="mx-auto h-12 w-12 text-brand-600" strokeWidth={2} aria-hidden="true" />
       <p className="text-base font-semibold text-slate-900">Sent for approval</p>
       <p className="text-sm text-slate-600">
-        The Finance team and the HR Coordinator have been notified. You can follow it under Orders, and download
-        your invoice there once both have approved it.
+        The Finance team and the HR Coordinator have been notified. Your course moves to My Courses once both have
+        approved it. Until then you can follow it under Orders.
       </p>
       <Button onClick={onClose}>Done</Button>
     </div>

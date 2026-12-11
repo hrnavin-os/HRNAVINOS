@@ -81,9 +81,19 @@ export function DiscoverPage() {
                     {mine ? (
                       <>
                         <CourseStatusBadge status={mine.approval_status} />
-                        <Button className="flex-1" onClick={() => navigate('/my/student/courses')}>
-                          View Course
-                        </Button>
+                        {mine.approval_status === 'approved' ? (
+                          <Button className="flex-1" onClick={() => navigate('/my/student/courses')}>
+                            View Course
+                          </Button>
+                        ) : mine.approval_status === 'payment_due' && page.next_payment ? (
+                          <Button className="flex-1" onClick={() => setPaying(true)}>
+                            Pay Now
+                          </Button>
+                        ) : (
+                          <Button variant="secondary" className="flex-1" onClick={() => navigate('/my/student/orders')}>
+                            View Order
+                          </Button>
+                        )}
                       </>
                     ) : (
                       <Button
