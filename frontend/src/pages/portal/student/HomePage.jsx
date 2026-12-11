@@ -10,8 +10,8 @@ function greeting(hour) {
 }
 
 /**
- * One section as a big colour card: icon on top, then the title, a short line
- * and a white arrow button in the bottom-left corner.
+ * One section as a big colour card: icon on top, the title and a short line
+ * at the bottom, and a white arrow button in the bottom-right corner.
  */
 function SectionCard({ to, label, icon: Icon, blurb, card }) {
   return (
@@ -30,17 +30,18 @@ function SectionCard({ to, label, icon: Icon, blurb, card }) {
 
       <div>
         <p className="font-display text-[19px] font-extrabold leading-tight min-[420px]:text-[22px] sm:text-[28px]">{label}</p>
-        <p className={`mt-1.5 text-xs font-medium sm:text-[13px] leading-snug ${card.muted}`}>{blurb}</p>
-        <span
-          aria-hidden="true"
-          className="mt-4 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm sm:h-10 sm:w-10"
-        >
-          <ArrowUpRight
-            className={`h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${card.arrow}`}
-            strokeWidth={2.75}
-          />
-        </span>
+        <p className={`mt-1.5 pr-11 text-xs font-medium sm:pr-14 sm:text-[13px] leading-snug ${card.muted}`}>{blurb}</p>
       </div>
+
+      <span
+        aria-hidden="true"
+        className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm sm:bottom-6 sm:right-6 sm:h-10 sm:w-10"
+      >
+        <ArrowUpRight
+          className={`h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${card.arrow}`}
+          strokeWidth={2.75}
+        />
+      </span>
     </Link>
   )
 }
