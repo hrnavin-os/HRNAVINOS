@@ -28,18 +28,18 @@ export function CertificatePage() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {courses.map((course) => (
-        <section key={course.course_code ?? course.title} className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm sm:p-6">
+        <section key={course.course_code ?? course.title} className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           {/* A preview of the certificate, faded and locked until it is issued. */}
-          <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-amber-50 via-white to-orange-50 p-1.5 ring-1 ring-amber-200">
-            <div className="rounded-xl border-2 border-dashed border-amber-300/80 px-6 py-8 text-center opacity-70 blur-[2px] select-none" aria-hidden="true">
-              <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-amber-700">Certificate of completion</p>
+          <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand-50 via-white to-brand-50 p-1.5 ring-1 ring-brand-200">
+            <div className="rounded-xl border-2 border-dashed border-brand-300/80 px-6 py-8 text-center opacity-70 blur-[2px] select-none" aria-hidden="true">
+              <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-brand-700">Certificate of completion</p>
               <p className="mt-3 text-xs text-slate-500">This certifies that</p>
               <p className="font-display mt-1 text-xl font-extrabold text-slate-900">{name}</p>
               <p className="mt-2 text-xs text-slate-500">has successfully completed</p>
               <p className="mt-1 text-sm font-bold text-slate-800">{course.program_name ?? course.title}</p>
               <p className="mt-4 text-[11px] font-bold uppercase tracking-widest text-brand-600">HRNAVINOS</p>
             </div>
-            <span className="absolute right-4 top-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-400 text-white shadow-md">
+            <span className="absolute right-4 top-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-500 text-white shadow-md">
               <Award className="h-6 w-6" aria-hidden="true" />
             </span>
             <span className="absolute inset-0 flex items-center justify-center">

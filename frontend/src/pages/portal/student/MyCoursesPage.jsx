@@ -19,7 +19,7 @@ import { getApiErrorMessage } from '@/services/apiClient'
 import { formatExactCurrency } from '@/utils/formatters'
 
 const OUTLINE_LINK =
-  'inline-flex h-11 items-center justify-center rounded-md border border-orange-200 bg-white px-5 text-sm font-semibold text-slate-700 hover:border-brand-300 hover:text-brand-700'
+  'inline-flex h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:border-brand-300 hover:text-brand-700'
 
 // The road from buying a course to the course opening.
 const JOURNEY = [
@@ -42,7 +42,7 @@ function Journey({ status }) {
               <span
                 aria-hidden="true"
                 className={`absolute left-[calc(-50%+1.75rem)] right-[calc(50%+1.75rem)] top-[22px] hidden h-1 rounded-full sm:block ${
-                  done || current ? 'bg-brand-400' : 'bg-orange-100'
+                  done || current ? 'bg-brand-400' : 'bg-slate-200'
                 }`}
               />
             )}
@@ -52,7 +52,7 @@ function Journey({ status }) {
                   ? 'bg-brand-500 text-white'
                   : current
                     ? 'bg-white text-brand-600 ring-2 ring-brand-500 ring-offset-2 ring-offset-white'
-                    : 'bg-orange-50 text-slate-400'
+                    : 'bg-slate-50 text-slate-400'
               }`}
             >
               {done ? <Check className="h-5 w-5" strokeWidth={3} /> : <Icon className="h-5 w-5" strokeWidth={2} />}
@@ -70,7 +70,7 @@ function Journey({ status }) {
 
 function Stat({ icon: Icon, label, value }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-2xl bg-orange-50/70 px-3.5 py-2.5">
+    <div className="flex items-center gap-2.5 rounded-2xl bg-slate-50/70 px-3.5 py-2.5">
       <Icon className="h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
       <div className="min-w-0">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
@@ -103,7 +103,7 @@ export function MyCoursesPage() {
       const course = waiting[0]
       const due = course.approval_status === 'payment_due'
       return (
-        <section className="rounded-[28px] border border-orange-100 bg-white p-6 shadow-sm sm:p-8">
+        <section className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start gap-4">
             <CourseIcon index={index(course.course_code)} size="h-14 w-14" />
             <div className="min-w-0 flex-1">
@@ -118,7 +118,7 @@ export function MyCoursesPage() {
               </p>
             </div>
           </div>
-          <div className="mt-8 rounded-3xl bg-orange-50/50 p-5 sm:p-6">
+          <div className="mt-8 rounded-3xl bg-slate-50/50 p-5 sm:p-6">
             <Journey status={course.approval_status} />
           </div>
           <div className="mt-6 flex flex-wrap gap-3">
@@ -164,7 +164,7 @@ export function MyCoursesPage() {
           return (
             <article
               key={course.course_code ?? course.title}
-              className="flex flex-col overflow-hidden rounded-[28px] border border-orange-100 bg-white shadow-sm md:flex-row"
+              className="flex flex-col overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm md:flex-row"
             >
               <div
                 className={`flex items-center justify-between gap-4 bg-linear-to-br p-6 md:w-60 md:flex-col md:justify-center ${look.wash}`}

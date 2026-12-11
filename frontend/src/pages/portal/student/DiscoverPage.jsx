@@ -68,8 +68,8 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
     <article
       className={`relative flex flex-col rounded-[28px] p-6 sm:p-7 ${
         featured
-          ? 'bg-slate-900 text-white shadow-[0_30px_60px_-30px_rgba(204,63,34,.55)] ring-2 ring-brand-500 lg:-mt-4 lg:mb-4'
-          : 'border border-orange-100 bg-white shadow-sm'
+          ? 'bg-slate-900 text-white shadow-[0_30px_60px_-30px_rgba(37,99,235,.45)] ring-2 ring-brand-500 lg:-mt-4 lg:mb-4'
+          : 'border border-slate-200 bg-white shadow-sm'
       }`}
     >
       {featured && (
@@ -102,7 +102,7 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
 
           {options.length > 1 && (
             <div
-              className={`mt-4 grid gap-1 rounded-full p-1 ${featured ? 'bg-white/10' : 'bg-orange-50'}`}
+              className={`mt-4 grid gap-1 rounded-full p-1 ${featured ? 'bg-white/10' : 'bg-slate-100'}`}
               style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
               role="radiogroup"
               aria-label="How to pay"
@@ -133,7 +133,7 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
         </>
       )}
 
-      <div className={`my-6 h-px ${featured ? 'bg-white/10' : 'bg-orange-100'}`} />
+      <div className={`my-6 h-px ${featured ? 'bg-white/10' : 'bg-slate-200'}`} />
 
       <p className={`text-xs font-bold uppercase tracking-wider ${featured ? 'text-brand-300' : 'text-brand-600'}`}>
         {includes}
@@ -204,9 +204,9 @@ export function DiscoverPage() {
 
   return (
     <div>
-      <section className="relative mb-10 overflow-hidden rounded-[32px] bg-linear-to-br from-brand-500 via-brand-400 to-amber-400 px-6 py-8 text-white sm:px-10 sm:py-10">
+      <section className="relative mb-10 overflow-hidden rounded-[32px] bg-linear-to-br from-brand-800 via-brand-700 to-brand-500 px-6 py-8 text-white sm:px-10 sm:py-10">
         <div aria-hidden="true" className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/15" />
-        <div aria-hidden="true" className="absolute -bottom-24 right-32 h-52 w-52 rounded-full bg-amber-200/30" />
+        <div aria-hidden="true" className="absolute -bottom-24 right-32 h-52 w-52 rounded-full bg-sky-300/20" />
         <div className="relative max-w-xl">
           <p className="text-sm font-semibold text-white/85">Hi {user?.first_name || 'there'},</p>
           <p className="font-display mt-1 text-2xl font-extrabold leading-tight sm:text-3xl">

@@ -76,7 +76,7 @@ const DOCUMENT_LABELS = ['Resume', 'Educational certificate', 'Experience letter
 
 function Card({ title, action, children }) {
   return (
-    <section className="rounded-[28px] border border-orange-100 bg-white p-6 shadow-sm">
+    <section className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
       <div className="mb-5 flex items-center justify-between gap-3">
         <h2 className="font-display flex items-center gap-2.5 text-base font-extrabold text-slate-900">
           <span className="h-5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
@@ -258,10 +258,10 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-[28px] border border-orange-100 bg-white shadow-sm">
-        <div aria-hidden="true" className="h-28 bg-linear-to-r from-brand-500 via-brand-400 to-amber-400" />
+      <section className="relative overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
+        <div aria-hidden="true" className="h-28 bg-linear-to-r from-brand-800 via-brand-700 to-brand-500" />
         <div className="flex flex-col gap-4 px-6 pb-6 sm:flex-row sm:items-end">
-          <span className="-mt-12 flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-linear-to-br from-amber-300 to-brand-500 text-3xl font-extrabold text-white ring-4 ring-white">
+          <span className="-mt-12 flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-linear-to-br from-brand-400 to-brand-700 text-3xl font-extrabold text-white ring-4 ring-white">
             {initials}
           </span>
           <div className="min-w-0 flex-1">
@@ -271,19 +271,19 @@ export function ProfilePage() {
             </div>
             <div className="mt-2 flex flex-wrap gap-2 text-sm text-slate-600">
               {page.student_code && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1">
                   <IdCard className="h-4 w-4 text-brand-500" aria-hidden="true" />
                   <span className="font-mono">{page.student_code}</span>
                 </span>
               )}
               {page.email && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1">
                   <Mail className="h-4 w-4 text-brand-500" aria-hidden="true" />
                   {page.email}
                 </span>
               )}
               {page.phone && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1">
                   <Phone className="h-4 w-4 text-brand-500" aria-hidden="true" />
                   {page.phone}
                 </span>
@@ -441,7 +441,7 @@ function DocumentsAndLinks({ profile, editing, onEdit, linksForm }) {
         <div>
           <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">Documents</h3>
           {documents.length ? (
-            <ul className="divide-y divide-orange-100 rounded-2xl border border-orange-100">
+            <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
               {documents.map((document, index) => (
                 <li key={`${document.url}-${index}`} className="flex items-center gap-3 px-3 py-2">
                   <FileText className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />

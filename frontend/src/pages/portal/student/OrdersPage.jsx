@@ -33,7 +33,7 @@ function Approval({ who, status }) {
 
 function Figure({ label, value, dot }) {
   return (
-    <div className="rounded-2xl bg-white/80 px-4 py-3 ring-1 ring-orange-100">
+    <div className="rounded-2xl bg-white/80 px-4 py-3 ring-1 ring-slate-200">
       <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
         <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden="true" />
         {label}
@@ -100,7 +100,7 @@ export function OrdersPage() {
   const verified = fee ? (Number(payments.approved_amount) / fee) * 100 : 0
   return (
     <div className="space-y-8">
-      <section className="rounded-[28px] bg-linear-to-br from-orange-100 via-amber-50 to-white p-6 ring-1 ring-orange-100 sm:p-8">
+      <section className="rounded-[28px] bg-linear-to-br from-brand-100 via-brand-50 to-white p-6 ring-1 ring-brand-100 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-brand-600">Your course</p>
@@ -154,7 +154,7 @@ export function OrdersPage() {
               return (
                 <li
                   key={entry.index}
-                  className="flex flex-col gap-4 rounded-3xl border border-orange-100 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+                  className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
                 >
                   <span
                     className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
@@ -201,7 +201,7 @@ export function OrdersPage() {
             })}
           </ul>
         ) : (
-          <p className="mt-4 rounded-3xl border border-dashed border-orange-200 bg-white/60 p-8 text-center text-sm text-slate-500">
+          <p className="mt-4 rounded-3xl border border-dashed border-slate-300 bg-white/60 p-8 text-center text-sm text-slate-500">
             No payments yet.
           </p>
         )}

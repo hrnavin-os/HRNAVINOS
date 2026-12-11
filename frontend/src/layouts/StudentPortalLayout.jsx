@@ -53,7 +53,7 @@ function initialsOf(user, fallback) {
 function Brand() {
   return (
     <Link to="/my/student/discover" className="flex shrink-0 items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-white shadow-[0_6px_16px_-6px] shadow-brand-500">
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-[0_6px_16px_-6px] shadow-brand-600">
         <GraduationCap className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
       </span>
       <span className="leading-none">
@@ -88,11 +88,11 @@ function ProfileMenu({ user, name, onLogout }) {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex items-center gap-2 rounded-full border border-orange-100 bg-white py-1 pl-1 pr-2.5 hover:border-brand-200"
+        className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2.5 hover:border-brand-200"
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-brand-400 to-amber-400 text-xs font-bold text-white">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-indigo-500 text-xs font-bold text-white">
           {initialsOf(user, 'S')}
         </span>
         <span className="hidden max-w-36 truncate text-sm font-semibold text-slate-800 sm:block">{name}</span>
@@ -101,7 +101,7 @@ function ProfileMenu({ user, name, onLogout }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-orange-100 bg-white p-1.5 shadow-xl"
+          className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
         >
           <div className="px-3 py-2">
             <p className="truncate text-sm font-semibold text-slate-900">{name}</p>
@@ -153,7 +153,7 @@ export function StudentPortalLayout() {
 
   return (
     <div className="student-theme min-h-screen text-slate-800">
-      <header className="sticky top-0 z-30 border-b border-orange-100/80 bg-[#fdf8f3]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <Brand />
           <nav className="hidden flex-1 items-center justify-center gap-1 md:flex" aria-label="Student portal">
@@ -163,7 +163,7 @@ export function StudentPortalLayout() {
                 to={to}
                 className={({ isActive }) =>
                   `inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${
-                    isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                    isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'
                   }`
                 }
               >
@@ -190,7 +190,7 @@ export function StudentPortalLayout() {
 
       {/* Phones: the sections as an app-style tab bar. */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-orange-100 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         aria-label="Student portal"
       >
         <div className="grid grid-cols-5">

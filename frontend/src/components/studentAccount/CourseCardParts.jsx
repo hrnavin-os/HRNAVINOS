@@ -18,8 +18,8 @@ export function CourseStatusBadge({ status }) {
 // One look per course, picked by its position in the catalogue so a course
 // keeps the same colour on every page of the portal.
 export const COURSE_LOOKS = [
-  { icon: Briefcase, tile: 'bg-amber-100 text-amber-700', wash: 'from-amber-100 to-orange-50' },
-  { icon: Users, tile: 'bg-rose-100 text-rose-700', wash: 'from-rose-100 to-orange-50' },
+  { icon: Briefcase, tile: 'bg-amber-100 text-amber-700', wash: 'from-amber-100 to-slate-50' },
+  { icon: Users, tile: 'bg-rose-100 text-rose-700', wash: 'from-rose-100 to-slate-50' },
   { icon: BrainCircuit, tile: 'bg-teal-100 text-teal-700', wash: 'from-teal-100 to-emerald-50' },
 ]
 
@@ -43,14 +43,14 @@ export function ProgressBar({ value, label }) {
   return (
     <div className="flex items-center gap-3">
       <div
-        className="h-2.5 flex-1 overflow-hidden rounded-full bg-orange-100/70"
+        className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200/70"
         role="progressbar"
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={label}
       >
-        <div className="h-full rounded-full bg-linear-to-r from-brand-500 to-amber-400" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-full bg-linear-to-r from-brand-600 to-brand-400" style={{ width: `${percent}%` }} />
       </div>
       <span className="w-14 text-right text-sm font-semibold tabular-nums text-slate-700">
         {Number(percent.toFixed(2))}%
@@ -76,7 +76,7 @@ export function ProgressRing({ value, size = 88, label }) {
       aria-label={label}
     >
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-orange-100" />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-slate-200" />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -107,7 +107,7 @@ export function SearchBox({ value, onChange, placeholder = 'Search by course nam
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-12 w-full rounded-full border border-orange-100 bg-white pl-11 pr-4 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100"
+        className="h-12 w-full rounded-full border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100"
       />
     </label>
   )
@@ -116,7 +116,7 @@ export function SearchBox({ value, onChange, placeholder = 'Search by course nam
 /** An empty or waiting page: an illustration tile, a line, and actions. */
 export function EmptyState({ icon: Icon, title, children, actions }) {
   return (
-    <div className="flex flex-col items-center rounded-3xl border border-dashed border-orange-200 bg-white/60 px-6 py-14 text-center">
+    <div className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white/60 px-6 py-14 text-center">
       <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-100 text-brand-600">
         <Icon className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
       </span>

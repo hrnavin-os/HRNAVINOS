@@ -200,24 +200,13 @@ table {
 /* -----------------------------------------------------------------------
    The Student portal's own look (StudentPortalLayout puts this class on its
    root). Students are not ERP staff, so the portal reads like a learning
-   site: a warm coral brand in place of the staff blue, a rounder geometry
-   and a friendlier display face at a 14px body. Everything is done by
-   re-pointing theme variables, so every brand-* utility, button, badge and
-   modal rendered inside picks it up and the staff app is untouched.
-   600 is the button fill: #cc3f22 keeps white text above 4.5:1.
+   site: a rounder geometry and a friendlier display face at a 14px body,
+   but the same blue brand and cool slate ground as the staff ERP. It is
+   done by re-pointing theme variables, so every brand-* utility, button,
+   badge and modal rendered inside picks it up and the staff app is
+   untouched.
    ----------------------------------------------------------------------- */
 .student-theme {
-  --color-brand-50: #fff5f1;
-  --color-brand-100: #ffe7de;
-  --color-brand-200: #ffcdbd;
-  --color-brand-300: #ffa98f;
-  --color-brand-400: #fb805f;
-  --color-brand-500: #f0603d;
-  --color-brand-600: #cc3f22;
-  --color-brand-700: #a8321b;
-  --color-brand-800: #872a1a;
-  --color-brand-900: #6e2619;
-
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.375rem;
 
@@ -226,10 +215,10 @@ table {
   --radius-xl: 1.25rem;
   --radius-2xl: 1.5rem;
 
-  --shadow-sm: 0 1px 2px 0 rgb(120 53 15 / 0.04), 0 4px 16px -6px rgb(120 53 15 / 0.08);
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 4px 16px -6px rgb(15 23 42 / 0.08);
 
   font-family: 'Plus Jakarta Sans', var(--font-sans);
-  background-color: #fdf8f3;
+  background-color: #f8fafc;
 }
 
 .student-theme .font-display {
