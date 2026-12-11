@@ -148,3 +148,35 @@ async def test_no_demo_payment_while_one_waits_on_finance(demo, uploads):
     assert await seed_demo_payment() is False
     page = (await demo.get(f"{MY}/student", headers=student)).json()
     assert [entry["transaction_id"] for entry in page["payments"]["entries"]] == ["THEIR-OWN"]
+
+
+async def test_a_section_scoped_finance_role_sees_portal_payments(demo, uploads):
+    """A live Finance role kept to one Form Collection section hid every portal
+    purchase, which has no section. On the Finance page's two tabs it sees and
+    approves them; its other boards stay kept to its section."""
+    from app.models.role import Role
+
+    finance_user = await User.find_one({"email": FINANCE})
+    role = await Role.get(finance_user.role_id)
+    role.scoped_section = "foundation"
+    await role.save()
+
+    assert await seed_demo_payment() is True
+    lead_id = str((await Student.find_one({"email": STUDENT})).purchase_lead_id)
+    finance = await login(demo, FINANCE)
+
+    awaiting = await demo.get("/api/v1/leads", params={"awaiting_finance": "true", "page_size": 100}, headers=finance)
+    assert awaiting.status_code == 200, awaiting.text
+    assert lead_id in {item["id"] for item in awaiting.json()["items"]}
+    # The course is on the row, under the plan.
+    [row] = [item for item in awaiting.json()["items"] if item["id"] == lead_id]
+    assert row["course_interest"]
+
+    # Not on the section's other boards.
+    board = await demo.get("/api/v1/leads", params={"page_size": 100}, headers=finance)
+    assert lead_id not in {item["id"] for item in board.json()["items"]}
+
+    approved = await demo.post(f"/api/v1/leads/{lead_id}/finance-approve", headers=finance)
+    assert approved.status_code == 200, approved.text
+    listed = await demo.get("/api/v1/leads", params={"finance_approved": "true", "page_size": 100}, headers=finance)
+    assert lead_id in {item["id"] for item in listed.json()["items"]}

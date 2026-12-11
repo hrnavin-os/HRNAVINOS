@@ -44,18 +44,23 @@ const leadColumn = {
 }
 const planColumn = {
   // Which plan the student picked on the Form Collection payment step.
-  // Older/manually-created leads carry no plan at all.
+  // Older/manually-created leads carry no plan at all. The course under it,
+  // so Finance sees what was bought - from the student portal especially.
   key: 'payment_details',
   header: 'Payment Details',
   align: 'center',
-  render: (row) =>
-    row.payment_plan ? (
-      <Badge outline tone="blue">
-        {PAYMENT_PLAN_LABELS[row.payment_plan] ?? titleCase(row.payment_plan)}
-      </Badge>
-    ) : (
-      '—'
-    ),
+  render: (row) => (
+    <div className="flex flex-col items-center gap-1">
+      {row.payment_plan ? (
+        <Badge outline tone="blue">
+          {PAYMENT_PLAN_LABELS[row.payment_plan] ?? titleCase(row.payment_plan)}
+        </Badge>
+      ) : (
+        '—'
+      )}
+      {row.course_interest && <p className="max-w-40 text-xs leading-snug text-slate-600">{row.course_interest}</p>}
+    </div>
+  ),
 }
 const amountColumn = {
   key: 'amount',

@@ -102,6 +102,17 @@ BATCH_PAYMENT_AWAITING = {
 # students past it with a payment Finance hasn't decided on.
 AWAITING_FINANCE = {"$or": [{"status": LeadStatus.FINANCIAL_APPROVAL.value}, BATCH_PAYMENT_AWAITING]}
 
+# A lead no Form Collection section owns, holding a payment the student sent
+# themselves - a course bought from the student portal's Discover page. A
+# Finance role kept to one section must still see and approve these, or every
+# portal purchase is hidden from it. `None` also matches a missing key.
+STUDENT_PORTAL_PAYMENT = {"section": None, "installments": {"$elemMatch": {"submitted_by_student": True}}}
+
+
+def is_student_portal_payment(lead) -> bool:
+    """`STUDENT_PORTAL_PAYMENT` for a lead already loaded."""
+    return not lead.section and any(entry.submitted_by_student for entry in lead.installments)
+
 
 def rebalance(entries: list[PaymentInstallment], fee: Decimal) -> list[PaymentInstallment]:
     """Puts the entries back in order and works the balance out again against

@@ -61,11 +61,13 @@ from app.services.payment_ledger import (
     BATCH_PAYMENT_AWAITING,
     GST_RATE,
     RECEIVED_KINDS,
+    STUDENT_PORTAL_PAYMENT,
     TOKEN_LABEL,
     awaiting_finance,
     balance_of,
     fee_of,
     gst_on,
+    is_student_portal_payment,
     rebalance,
     received_of,
     to_ledger,
@@ -289,7 +291,9 @@ class LeadService:
         lead = await self.leads.get_by_id(lead_id)
         if not lead:
             raise NotFoundError("Lead not found.")
-        if scope is not None and lead.section != scope:
+        # A student-portal purchase has no section; a section-scoped Finance
+        # user approves it all the same (see STUDENT_PORTAL_PAYMENT).
+        if scope is not None and lead.section != scope and not is_student_portal_payment(lead):
             raise ForbiddenError("This lead belongs to a different section.")
         return lead
 
@@ -330,8 +334,13 @@ class LeadService:
             filters["source"] = source
         # A section-scoped actor's results are always forced to their own
         # section, regardless of any section filter the client passed.
+        # On the Finance page's two tabs that section also lets in the
+        # student-portal purchases, which have none - added below, with the
+        # tabs' own filters. Other boards stay kept to it.
+        finance_tab = bool(awaiting_finance or finance_approved)
         if section_scope is not None:
-            filters["section"] = section_scope
+            if not finance_tab:
+                filters["section"] = section_scope
         elif section:
             filters["section"] = section
         filters.update(
@@ -359,6 +368,8 @@ class LeadService:
         # Awaiting Approval until it is dealt with, and not on Approved
         # Students as well - a lead is never on both. Under $and, beside the
         # Batch filter, because search adds an $or of its own.
+        if section_scope is not None and finance_tab:
+            filters.setdefault("$and", []).append({"$or": [{"section": section_scope}, STUDENT_PORTAL_PAYMENT]})
         if awaiting_finance:
             filters.setdefault("$and", []).append(AWAITING_FINANCE)
         if finance_approved:
