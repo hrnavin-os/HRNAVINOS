@@ -27,10 +27,12 @@ function OptionCard({ selected, onSelect, title, price, detail }) {
   )
 }
 
-export function BuyModal({ course, onClose, onBought }) {
+export function BuyModal({ course, initialOption, onClose, onBought }) {
   const queryClient = useQueryClient()
   const [programValue, setProgramValue] = useState(course.programs[0]?.value ?? '')
-  const [option, setOption] = useState(course.full ? 'full' : course.two_shot ? 'two_shot' : 'emi')
+  const [option, setOption] = useState(
+    initialOption && course[initialOption] ? initialOption : course.full ? 'full' : course.two_shot ? 'two_shot' : 'emi',
+  )
   const buy = useMutation({
     mutationFn: () => myPortalService.purchase({ courseCode: course.code, programValue, option }),
     onSuccess: (page) => {

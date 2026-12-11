@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Check, Info, SearchX, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { BuyModal } from '@/components/studentAccount/BuyModal'
 import { PaymentModal } from '@/components/studentAccount/PaymentModal'
-import { CourseBanner, CourseStatusBadge, SearchBox } from '@/components/studentAccount/CourseCardParts'
+import { CourseIcon, CourseStatusBadge, EmptyState, SearchBox } from '@/components/studentAccount/CourseCardParts'
+import { useAuth } from '@/hooks/useAuth'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { formatExactCurrency } from '@/utils/formatters'
@@ -16,10 +18,176 @@ function matches(course, search) {
   return [course.title, ...course.programs.map((p) => p.name)].some((text) => text.toLowerCase().includes(needle))
 }
 
-/** Every course on offer, to buy Full, in 2 Shots or on EMI. */
+/** The ways a course can be paid for, as the card's switch shows them. */
+function payOptions(course) {
+  const options = []
+  if (course.full) {
+    options.push({
+      key: 'full',
+      chip: 'Full',
+      price: formatExactCurrency(course.full.total),
+      unit: 'one time',
+      note: 'Pay once and you are done',
+      afterPlacement: course.full.after_placement,
+    })
+  }
+  if (course.two_shot) {
+    const parts = course.two_shot.installments
+    options.push({
+      key: 'two_shot',
+      chip: '2 Shot',
+      price: formatExactCurrency(parts[0]),
+      unit: `× ${parts.length}`,
+      note: `Half now, half a month later · ${formatExactCurrency(course.two_shot.total)} in all`,
+      afterPlacement: course.two_shot.after_placement,
+    })
+  }
+  if (course.emi) {
+    const parts = course.emi.installments
+    options.push({
+      key: 'emi',
+      chip: 'EMI',
+      price: formatExactCurrency(parts[0]),
+      unit: '/ week',
+      note: `${parts.length} weekly payments · ${formatExactCurrency(course.emi.total)} in all`,
+      afterPlacement: course.emi.after_placement,
+    })
+  }
+  return options
+}
+
+function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
+  const navigate = useNavigate()
+  const options = payOptions(course)
+  const [choice, setChoice] = useState(options[0]?.key)
+  const selected = options.find((option) => option.key === choice) ?? options[0]
+  const afterPlacement = selected?.afterPlacement ?? course.after_placement_fee
+  const includes = course.programs.length > 1 ? 'Choose one track:' : 'What you get:'
+
+  return (
+    <article
+      className={`relative flex flex-col rounded-[28px] p-6 sm:p-7 ${
+        featured
+          ? 'bg-slate-900 text-white shadow-[0_30px_60px_-30px_rgba(204,63,34,.55)] ring-2 ring-brand-500 lg:-mt-4 lg:mb-4'
+          : 'border border-orange-100 bg-white shadow-sm'
+      }`}
+    >
+      {featured && (
+        <span className="absolute -top-3.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-brand-500 px-3.5 py-1 text-xs font-bold text-white shadow-md">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          Most popular
+        </span>
+      )}
+
+      <div className="flex items-center justify-between gap-3">
+        <CourseIcon index={index} />
+        {mine && <CourseStatusBadge status={mine.approval_status} />}
+      </div>
+      <h2 className={`font-display mt-5 text-xl font-extrabold leading-snug ${featured ? 'text-white' : 'text-slate-900'}`}>
+        {course.title}
+      </h2>
+      <p className={`mt-1 text-xs font-medium ${featured ? 'text-slate-400' : 'text-slate-500'}`}>A course by HRNAVINOS</p>
+
+      {selected && (
+        <>
+          <div className="mt-6 flex items-end gap-1.5">
+            <span className={`font-display text-4xl font-extrabold tabular-nums ${featured ? 'text-white' : 'text-slate-900'}`}>
+              {selected.price}
+            </span>
+            <span className={`mb-1.5 text-sm font-semibold ${featured ? 'text-slate-400' : 'text-slate-500'}`}>
+              {selected.unit}
+            </span>
+          </div>
+          <p className={`mt-1 min-h-10 text-xs ${featured ? 'text-slate-400' : 'text-slate-500'}`}>{selected.note}</p>
+
+          {options.length > 1 && (
+            <div
+              className={`mt-4 grid gap-1 rounded-full p-1 ${featured ? 'bg-white/10' : 'bg-orange-50'}`}
+              style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+              role="radiogroup"
+              aria-label="How to pay"
+            >
+              {options.map((option) => {
+                const active = option.key === selected.key
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setChoice(option.key)}
+                    className={`h-8 rounded-full text-xs font-bold transition-colors ${
+                      active
+                        ? 'bg-brand-500 text-white shadow-sm'
+                        : featured
+                          ? 'text-slate-300 hover:text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {option.chip}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      <div className={`my-6 h-px ${featured ? 'bg-white/10' : 'bg-orange-100'}`} />
+
+      <p className={`text-xs font-bold uppercase tracking-wider ${featured ? 'text-brand-300' : 'text-brand-600'}`}>
+        {includes}
+      </p>
+      <ul className="mt-3 space-y-2.5 text-sm">
+        {course.programs.map((program) => (
+          <li key={program.value} className="flex gap-2.5">
+            <Check className={`mt-0.5 h-4 w-4 shrink-0 ${featured ? 'text-brand-300' : 'text-brand-500'}`} strokeWidth={3} />
+            <span className={featured ? 'text-slate-200' : 'text-slate-700'}>{program.name}</span>
+          </li>
+        ))}
+        <li className="flex gap-2.5">
+          <Check className={`mt-0.5 h-4 w-4 shrink-0 ${featured ? 'text-brand-300' : 'text-brand-500'}`} strokeWidth={3} />
+          <span className={featured ? 'text-slate-200' : 'text-slate-700'}>
+            After placement fee: <strong className="font-bold">{afterPlacement || 'NIL'}</strong>
+          </span>
+        </li>
+      </ul>
+
+      <div className="mt-auto pt-7">
+        {mine ? (
+          mine.approval_status === 'approved' ? (
+            <Button className="h-12 w-full" onClick={() => navigate('/my/student/courses')}>
+              Go to course
+            </Button>
+          ) : mine.approval_status === 'payment_due' && page.next_payment ? (
+            <Button className="h-12 w-full" onClick={onPay}>
+              Pay {formatExactCurrency(page.next_payment.total)}
+            </Button>
+          ) : (
+            <Button variant="secondary" className="h-12 w-full" onClick={() => navigate('/my/student/orders')}>
+              View order
+            </Button>
+          )
+        ) : (
+          <Button
+            className="h-12 w-full"
+            variant={page.can_buy ? 'primary' : 'secondary'}
+            disabled={!page.can_buy}
+            onClick={() => onBuy(selected?.key)}
+          >
+            Buy now
+          </Button>
+        )}
+      </div>
+    </article>
+  )
+}
+
+/** Every course on offer, laid out like pricing plans, to buy Full, in 2
+ * Shots or on EMI. */
 export function DiscoverPage() {
   const query = useMyStudent()
-  const navigate = useNavigate()
+  const { user } = useAuth()
   const [search, setSearch] = useState('')
   const [buying, setBuying] = useState(null)
   const [paying, setPaying] = useState(false)
@@ -29,95 +197,59 @@ export function DiscoverPage() {
 
   const page = query.data
   const owned = new Map(page.my_courses.map((course) => [course.course_code, course]))
+  const position = new Map(page.courses.map((course, index) => [course.code, index]))
   const courses = page.courses.filter((course) => matches(course, search))
+  // The middle plan of three is the one picked out, as on a pricing page.
+  const featuredCode = page.courses.length >= 3 ? page.courses[1].code : null
 
   return (
     <div>
-      <SearchBox value={search} onChange={setSearch} />
+      <section className="relative mb-10 overflow-hidden rounded-[32px] bg-linear-to-br from-brand-500 via-brand-400 to-amber-400 px-6 py-8 text-white sm:px-10 sm:py-10">
+        <div aria-hidden="true" className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/15" />
+        <div aria-hidden="true" className="absolute -bottom-24 right-32 h-52 w-52 rounded-full bg-amber-200/30" />
+        <div className="relative max-w-xl">
+          <p className="text-sm font-semibold text-white/85">Hi {user?.first_name || 'there'},</p>
+          <p className="font-display mt-1 text-2xl font-extrabold leading-tight sm:text-3xl">
+            Your HR career starts with the right course.
+          </p>
+          <SearchBox value={search} onChange={setSearch} className="mt-6" />
+        </div>
+      </section>
+
       {!page.can_buy && (
-        <p className="mb-4 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-800">
+        <p className="mb-8 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           You have bought a course. You can buy another once it is complete.
         </p>
       )}
+
       {courses.length ? (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {courses.map((course, index) => {
-            const mine = owned.get(course.code)
-            return (
-              <article key={course.code} className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                <CourseBanner title={course.title} subtitle={course.programs.map((p) => p.name).join(' · ')} index={index} />
-                <div className="flex flex-1 flex-col p-4">
-                  <p className="text-xs text-slate-500">A Course by HRNAVINOS</p>
-                  <h2 className="mt-1 text-lg font-semibold text-slate-900">{course.title}</h2>
-                  <dl className="mt-3 space-y-1 text-sm">
-                    {course.full && (
-                      <div className="flex justify-between">
-                        <dt className="text-slate-600">Full Payment</dt>
-                        <dd className="font-semibold tabular-nums">{formatExactCurrency(course.full.total)}</dd>
-                      </div>
-                    )}
-                    {course.two_shot && (
-                      <div className="flex justify-between">
-                        <dt className="text-slate-600">2 Shot (half &amp; half)</dt>
-                        <dd className="font-semibold tabular-nums">
-                          {formatExactCurrency(course.two_shot.installments[0])} × {course.two_shot.installments.length}
-                        </dd>
-                      </div>
-                    )}
-                    {course.emi && (
-                      <div className="flex justify-between">
-                        <dt className="text-slate-600">EMI ({course.emi.installments.length} weeks)</dt>
-                        <dd className="font-semibold tabular-nums">
-                          {formatExactCurrency(course.emi.installments[0])}/week
-                        </dd>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-xs text-slate-500">
-                      <dt>After placement</dt>
-                      <dd>{course.after_placement_fee}</dd>
-                    </div>
-                  </dl>
-                  <div className="mt-auto flex items-center gap-3 pt-5">
-                    {mine ? (
-                      <>
-                        <CourseStatusBadge status={mine.approval_status} />
-                        {mine.approval_status === 'approved' ? (
-                          <Button className="flex-1" onClick={() => navigate('/my/student/courses')}>
-                            View Course
-                          </Button>
-                        ) : mine.approval_status === 'payment_due' && page.next_payment ? (
-                          <Button className="flex-1" onClick={() => setPaying(true)}>
-                            Pay Now
-                          </Button>
-                        ) : (
-                          <Button variant="secondary" className="flex-1" onClick={() => navigate('/my/student/orders')}>
-                            View Order
-                          </Button>
-                        )}
-                      </>
-                    ) : (
-                      <Button
-                        className="h-10 flex-1"
-                        variant={page.can_buy ? 'primary' : 'secondary'}
-                        disabled={!page.can_buy}
-                        onClick={() => setBuying(course)}
-                      >
-                        Buy Now
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            )
-          })}
+        <div className="grid items-start gap-6 pt-2 md:grid-cols-2 lg:grid-cols-3">
+          {courses.map((course) => (
+            <PlanCard
+              key={course.code}
+              course={course}
+              index={position.get(course.code) ?? 0}
+              featured={course.code === featuredCode}
+              mine={owned.get(course.code)}
+              page={page}
+              onBuy={(option) => setBuying({ course, option })}
+              onPay={() => setPaying(true)}
+            />
+          ))}
         </div>
       ) : (
-        <p className="py-12 text-center text-sm text-slate-500">No courses match your search.</p>
+        <EmptyState icon={SearchX} title="No courses match your search">
+          Try a shorter word, such as &ldquo;Recruitment&rdquo; or &ldquo;Generalist&rdquo;.
+        </EmptyState>
       )}
+
+      <p className="mt-8 text-center text-xs text-slate-400">18% GST is added to every payment.</p>
 
       {buying && (
         <BuyModal
-          course={buying}
+          course={buying.course}
+          initialOption={buying.option}
           onClose={() => setBuying(null)}
           onBought={(updated) => {
             setBuying(null)

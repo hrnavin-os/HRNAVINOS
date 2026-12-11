@@ -1,29 +1,44 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import {
-  Award,
-  BookOpen,
-  Compass,
-  GraduationCap,
-  LogOut,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Receipt,
-  UserRound,
-  X,
-} from 'lucide-react'
+import { Award, BookOpen, ChevronDown, Compass, GraduationCap, LogOut, Receipt, UserRound } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 
 const STUDENT_NAV = [
-  { to: '/my/student/discover', label: 'Discover', icon: Compass },
-  { to: '/my/student/courses', label: 'My Courses', icon: BookOpen },
-  { to: '/my/student/orders', label: 'Orders', icon: Receipt },
-  { to: '/my/student/certificate', label: 'Certificate', icon: Award },
-  { to: '/my/student/profile', label: 'My Profile', icon: UserRound },
+  {
+    to: '/my/student/discover',
+    label: 'Discover',
+    icon: Compass,
+    // Discover opens with a banner of its own instead of a page title.
+  },
+  {
+    to: '/my/student/courses',
+    label: 'My Courses',
+    icon: BookOpen,
+    title: 'My learning',
+    subtitle: 'Your courses, your classes and how far you have got.',
+  },
+  {
+    to: '/my/student/orders',
+    label: 'Orders',
+    icon: Receipt,
+    title: 'Orders & payments',
+    subtitle: 'Every payment, its approvals and its invoice.',
+  },
+  {
+    to: '/my/student/certificate',
+    label: 'Certificate',
+    icon: Award,
+    title: 'Certificates',
+    subtitle: 'Finish your course to earn your HRNAVINOS certificate.',
+  },
+  {
+    to: '/my/student/profile',
+    label: 'Profile',
+    icon: UserRound,
+    title: 'My profile',
+    subtitle: 'Keep your details, documents and links up to date for placement.',
+  },
 ]
-
-const SIDEBAR_BG = 'bg-linear-to-b from-brand-900 to-[#172554]'
 
 function initialsOf(user, fallback) {
   return (
@@ -35,97 +50,101 @@ function initialsOf(user, fallback) {
   )
 }
 
-function Sidebar({ nav, portalName, collapsed, onToggle, onNavigate, onLogout, onClose }) {
+function Brand() {
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/10 px-4">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-md shadow-brand-900/25">
-          <GraduationCap className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+    <Link to="/my/student/discover" className="flex shrink-0 items-center gap-2.5">
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-white shadow-[0_6px_16px_-6px] shadow-brand-500">
+        <GraduationCap className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+      </span>
+      <span className="leading-none">
+        <span className="font-display block text-[17px] font-extrabold text-slate-900">HRNAVINOS</span>
+        <span className="mt-0.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-600">
+          Learn · Grow · Get placed
         </span>
-        {!collapsed && (
-          <div className="min-w-0 leading-tight">
-            <p className="truncate text-[15px] font-bold tracking-tight text-white">HRNAVINOS</p>
-            <p className="truncate text-[11px] font-medium text-brand-100/80">{portalName}</p>
-          </div>
-        )}
-        {onToggle && (
-          <button
-            type="button"
-            onClick={onToggle}
-            className="ml-auto hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white md:flex"
-            aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4.5 w-4.5" strokeWidth={1.75} />
-            ) : (
-              <PanelLeftClose className="h-4.5 w-4.5" strokeWidth={1.75} />
-            )}
-          </button>
-        )}
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="ml-auto rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
-            aria-label="Close menu"
-          >
-            <X className="h-5 w-5" strokeWidth={2} />
-          </button>
-        )}
-      </div>
+      </span>
+    </Link>
+  )
+}
 
-      <nav className={`flex-1 space-y-0.5 overflow-y-auto py-4 ${collapsed ? 'px-2' : 'px-3'}`} aria-label={portalName}>
-        {nav.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={onNavigate}
-            title={collapsed ? label : undefined}
-            className={({ isActive }) =>
-              `flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${
-                collapsed ? 'justify-center' : 'px-3'
-              } ${isActive ? 'bg-white/15 text-white' : 'text-brand-100/80 hover:bg-white/10 hover:text-white'}`
-            }
-          >
-            <Icon className="h-4.5 w-4.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            {!collapsed && <span className="truncate">{label}</span>}
-          </NavLink>
-        ))}
-      </nav>
+function ProfileMenu({ user, name, onLogout }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
 
-      <div className={`border-t border-white/10 py-3 ${collapsed ? 'px-2' : 'px-3'}`}>
-        <button
-          type="button"
-          onClick={onLogout}
-          title={collapsed ? 'Logout' : undefined}
-          className={`flex h-10 w-full items-center gap-3 rounded-lg text-sm font-medium text-brand-100/80 hover:bg-white/10 hover:text-white ${
-            collapsed ? 'justify-center' : 'px-3'
-          }`}
+  useEffect(() => {
+    if (!open) return undefined
+    function close(event) {
+      if (event.type === 'keydown' ? event.key === 'Escape' : !box.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [open])
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="flex items-center gap-2 rounded-full border border-orange-100 bg-white py-1 pl-1 pr-2.5 hover:border-brand-200"
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-brand-400 to-amber-400 text-xs font-bold text-white">
+          {initialsOf(user, 'S')}
+        </span>
+        <span className="hidden max-w-36 truncate text-sm font-semibold text-slate-800 sm:block">{name}</span>
+        <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-orange-100 bg-white p-1.5 shadow-xl"
         >
-          <LogOut className="h-4.5 w-4.5" strokeWidth={2} aria-hidden="true" />
-          {!collapsed && 'Logout'}
-        </button>
-      </div>
+          <div className="px-3 py-2">
+            <p className="truncate text-sm font-semibold text-slate-900">{name}</p>
+            <p className="truncate text-xs text-slate-500">{user?.email ?? 'Student'}</p>
+          </div>
+          <Link
+            to="/my/student/profile"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+          >
+            <UserRound className="h-4 w-4" aria-hidden="true" />
+            My profile
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={onLogout}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-red-50 hover:text-red-700"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Log out
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
 /**
- * The frame of the Student and Teacher portals, built like the staff ERP's:
- * the blue menu on the left, a white bar with the page's name and who is
- * signed in across the top, and the page on the light ground below. Clicking
- * your name opens My Profile.
+ * The Student portal's frame. Unlike the staff ERP and the Teacher portal it
+ * has no side menu: a light bar across the top with the sections as tabs (a
+ * tab bar along the bottom on phones), on a warm cream ground. The
+ * `student-theme` class re-points the brand colours, radii and type (see
+ * styles/index.css), so the pages and their modals take the portal's look.
  */
-export function SidebarPortalLayout({ nav, portalName, roleLabel, profilePath }) {
+export function StudentPortalLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [collapsed, setCollapsed] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
 
-  const current = nav.find((item) => (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)))
-  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || roleLabel
+  const current = STUDENT_NAV.find((item) => location.pathname.startsWith(item.to))
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Student'
 
   async function signOut() {
     await logout()
@@ -133,79 +152,74 @@ export function SidebarPortalLayout({ nav, portalName, roleLabel, profilePath })
   }
 
   return (
-    <div className="flex h-screen bg-slate-50">
-      <aside
-        className={`hidden shrink-0 transition-[width] duration-200 md:block ${SIDEBAR_BG} ${collapsed ? 'w-18' : 'w-60'}`}
-      >
-        <Sidebar nav={nav} portalName={portalName} collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} onLogout={signOut} />
-      </aside>
-
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-slate-900/40"
-            aria-label="Close menu"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className={`relative h-full w-64 shadow-xl ${SIDEBAR_BG}`}>
-            <Sidebar
-              nav={nav}
-              portalName={portalName}
-              collapsed={false}
-              onNavigate={() => setDrawerOpen(false)}
-              onLogout={signOut}
-              onClose={() => setDrawerOpen(false)}
-            />
-          </aside>
+    <div className="student-theme min-h-screen text-slate-800">
+      <header className="sticky top-0 z-30 border-b border-orange-100/80 bg-[#fdf8f3]/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
+          <Brand />
+          <nav className="hidden flex-1 items-center justify-center gap-1 md:flex" aria-label="Student portal">
+            {STUDENT_NAV.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${
+                    isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="ml-auto md:ml-0">
+            <ProfileMenu user={user} name={name} onLogout={signOut} />
+          </div>
         </div>
-      )}
+      </header>
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="-ml-1.5 rounded-md p-1.5 text-slate-600 hover:bg-slate-100 md:hidden"
-              aria-label="Open menu"
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-8 sm:px-6 md:pb-16">
+        {current?.title && (
+          <div className="mb-7">
+            <h1 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">{current.title}</h1>
+            <p className="mt-1.5 max-w-2xl text-sm text-slate-500">{current.subtitle}</p>
+          </div>
+        )}
+        <Outlet />
+      </main>
+
+      {/* Phones: the sections as an app-style tab bar. */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-orange-100 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        aria-label="Student portal"
+      >
+        <div className="grid grid-cols-5">
+          {STUDENT_NAV.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${
+                  isActive ? 'text-brand-600' : 'text-slate-500'
+                }`
+              }
             >
-              <Menu className="h-5 w-5" strokeWidth={2} />
-            </button>
-            <h1 className="truncate text-sm font-semibold text-slate-900">{current?.label ?? portalName}</h1>
-          </div>
-          <Link
-            to={profilePath}
-            className="flex items-center gap-3 rounded-lg px-2 py-1 hover:bg-slate-50"
-            title="My Profile"
-          >
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium leading-tight text-slate-900">{name}</p>
-              <p className="text-xs leading-tight text-slate-500">{roleLabel}</p>
-            </div>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">
-              {initialsOf(user, roleLabel[0])}
-            </span>
-          </Link>
-        </header>
-
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="mx-auto max-w-7xl">
-            <Outlet />
-          </div>
-        </main>
-      </div>
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                      isActive ? 'bg-brand-100' : ''
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+                  </span>
+                  {label}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
     </div>
-  )
-}
-
-export function StudentPortalLayout() {
-  return (
-    <SidebarPortalLayout
-      nav={STUDENT_NAV}
-      portalName="Student Portal"
-      roleLabel="Student"
-      profilePath="/my/student/profile"
-    />
   )
 }

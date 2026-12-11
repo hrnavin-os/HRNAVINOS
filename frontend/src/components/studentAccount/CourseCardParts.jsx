@@ -15,40 +15,26 @@ export function CourseStatusBadge({ status }) {
   return <Badge tone={look.tone}>{look.label}</Badge>
 }
 
-// One look per course, picked by its position so neighbouring cards differ.
-const BANNERS = [
-  { from: 'from-slate-900', via: 'via-slate-800', to: 'to-indigo-950', accent: 'text-brand-400', icon: Briefcase },
-  { from: 'from-zinc-900', via: 'via-emerald-950', to: 'to-emerald-800', accent: 'text-emerald-300', icon: Users },
-  { from: 'from-blue-950', via: 'via-indigo-950', to: 'to-sky-900', accent: 'text-sky-300', icon: BrainCircuit },
+// One look per course, picked by its position in the catalogue so a course
+// keeps the same colour on every page of the portal.
+export const COURSE_LOOKS = [
+  { icon: Briefcase, tile: 'bg-amber-100 text-amber-700', wash: 'from-amber-100 to-orange-50' },
+  { icon: Users, tile: 'bg-rose-100 text-rose-700', wash: 'from-rose-100 to-orange-50' },
+  { icon: BrainCircuit, tile: 'bg-teal-100 text-teal-700', wash: 'from-teal-100 to-emerald-50' },
 ]
 
-/** The picture at the top of a course card. There are no course images, so
- * it is drawn: the course's name on a dark band with a line-art backdrop. */
-export function CourseBanner({ title, subtitle, index = 0 }) {
-  const look = BANNERS[index % BANNERS.length]
+export function courseLook(index = 0) {
+  return COURSE_LOOKS[Math.max(0, index) % COURSE_LOOKS.length]
+}
+
+/** A course's icon on its own coloured tile. */
+export function CourseIcon({ index = 0, size = 'h-12 w-12' }) {
+  const look = courseLook(index)
   const Icon = look.icon
   return (
-    <div
-      className={`relative flex h-36 items-center overflow-hidden bg-linear-to-br ${look.from} ${look.via} ${look.to} px-5`}
-    >
-      {/* A faint grid, for texture. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 opacity-20"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(255,255,255,.15) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.15) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-      />
-      <div className="relative min-w-0 flex-1 pr-16">
-        {subtitle && <p className={`text-xs font-bold uppercase tracking-widest ${look.accent}`}>{subtitle}</p>}
-        <p className="mt-1 line-clamp-3 text-xl font-extrabold uppercase leading-tight text-white">{title}</p>
-      </div>
-      <span className="absolute right-5 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-xl border border-white/30 bg-white/10">
-        <Icon className={`h-8 w-8 ${look.accent}`} strokeWidth={1.75} aria-hidden="true" />
-      </span>
-    </div>
+    <span className={`flex shrink-0 items-center justify-center rounded-2xl ${size} ${look.tile}`}>
+      <Icon className="h-1/2 w-1/2" strokeWidth={2} aria-hidden="true" />
+    </span>
   )
 }
 
@@ -57,31 +43,86 @@ export function ProgressBar({ value, label }) {
   return (
     <div className="flex items-center gap-3">
       <div
-        className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"
+        className="h-2.5 flex-1 overflow-hidden rounded-full bg-orange-100/70"
         role="progressbar"
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={label}
       >
-        <div className="h-full rounded-full bg-brand-500" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-full bg-linear-to-r from-brand-500 to-amber-400" style={{ width: `${percent}%` }} />
       </div>
-      <span className="w-14 text-right text-sm tabular-nums text-slate-700">{Number(percent.toFixed(2))}%</span>
+      <span className="w-14 text-right text-sm font-semibold tabular-nums text-slate-700">
+        {Number(percent.toFixed(2))}%
+      </span>
     </div>
   )
 }
 
-export function SearchBox({ value, onChange, placeholder = 'Search by course name' }) {
+/** Progress as a ring, with the percentage in the middle. */
+export function ProgressRing({ value, size = 88, label }) {
+  const percent = Math.max(0, Math.min(100, Number(value) || 0))
+  const stroke = 9
+  const radius = (size - stroke) / 2
+  const circumference = 2 * Math.PI * radius
   return (
-    <label className="relative mb-5 block">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+    <div
+      className="relative shrink-0"
+      style={{ width: size, height: size }}
+      role="progressbar"
+      aria-valuenow={percent}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label}
+    >
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-orange-100" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - percent / 100)}
+          className="stroke-brand-500 transition-[stroke-dashoffset] duration-700"
+        />
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-display text-lg font-extrabold tabular-nums text-slate-900">{Math.round(percent)}%</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">done</span>
+      </span>
+    </div>
+  )
+}
+
+export function SearchBox({ value, onChange, placeholder = 'Search by course name', className = 'mb-6' }) {
+  return (
+    <label className={`relative block ${className}`}>
+      <Search className="pointer-events-none absolute left-4 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
+      <span className="sr-only">{placeholder}</span>
       <input
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+        className="h-12 w-full rounded-full border border-orange-100 bg-white pl-11 pr-4 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100"
       />
     </label>
+  )
+}
+
+/** An empty or waiting page: an illustration tile, a line, and actions. */
+export function EmptyState({ icon: Icon, title, children, actions }) {
+  return (
+    <div className="flex flex-col items-center rounded-3xl border border-dashed border-orange-200 bg-white/60 px-6 py-14 text-center">
+      <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-100 text-brand-600">
+        <Icon className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <p className="font-display mt-4 text-lg font-bold text-slate-900">{title}</p>
+      {children && <div className="mt-1.5 max-w-md text-sm text-slate-500">{children}</div>}
+      {actions && <div className="mt-6 flex flex-wrap justify-center gap-3">{actions}</div>}
+    </div>
   )
 }
