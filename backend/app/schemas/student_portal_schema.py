@@ -2,14 +2,63 @@
 student's own private link."""
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.models.class_session import AttendedVia, LivePresence, UnmatchedAttendee
-from app.models.enums import BatchStatus, StudentStatus
+from app.models.enums import BatchStatus, InstallmentPaymentMode, PaymentPlanOption, StudentStatus
 
 # "19:00" or "7:30". A display string, not a time - see ClassSession.start_time.
 START_TIME_PATTERN = r"^([01]?\d|2[0-3]):[0-5]\d$"
+
+
+# ---------- Payments ----------
+#
+# A student's fee, as their lead's payment ledger holds it (see
+# app/services/payment_ledger.py), shown on their link and to staff.
+
+# "full": the whole balance in one go. "emi": one installment of it.
+StudentPaymentType = Literal["full", "emi"]
+
+
+class StudentPaymentEntry(BaseModel):
+    label: str
+    # Towards the fee; GST is on top of it, beside it.
+    amount: Decimal
+    gst_amount: Decimal | None = None
+    mode: InstallmentPaymentMode | None = None
+    transaction_id: str | None = None
+    paid_at: date | None = None
+    # Finance's verification of it.
+    status: Literal["approved", "rejected", "awaiting"]
+    decided_at: datetime | None = None
+    rejected_reason: str | None = None
+    submitted_by_student: bool = False
+    payment_type: StudentPaymentType | None = None
+    proof_urls: list[str] = []
+
+
+class StudentPaymentSummary(BaseModel):
+    course_name: str | None
+    payment_plan: PaymentPlanOption | None
+    plan_label: str | None
+    # The plan's installments as priced, for the EMI breakdown. Empty when the
+    # plan can't be priced any more (its program was retired).
+    plan_installments: list[Decimal] = []
+    fee: Decimal
+    # Received and approved by Finance / received and still being verified.
+    approved_amount: Decimal
+    awaiting_amount: Decimal
+    # Still owed, and the date it was promised for.
+    pending_amount: Decimal
+    balance_due_at: date | None
+    gst_rate: Decimal
+    entries: list[StudentPaymentEntry]
+    # Whether the student can submit a payment now, and if not, why.
+    can_submit: bool
+    blocked_reason: str | None = None
 
 
 # ---------- Classes ----------
@@ -101,6 +150,7 @@ class AttendanceTotals(BaseModel):
 class PortalStudentRow(BaseModel):
     id: uuid.UUID
     name: str
+    student_code: str | None = None
     email: str | None
     phone: str | None
     status: StudentStatus
@@ -193,6 +243,10 @@ class PortalStudentDetail(BaseModel):
     portal_path: str | None
     totals: AttendanceTotals
     sessions: list[StudentSessionRow]
+    student_code: str | None = None
+    # None for a student not enrolled from a lead (made on the Students page),
+    # whose fee isn't kept on a payment ledger.
+    payments: StudentPaymentSummary | None = None
 
 
 # ---------- Writes ----------
@@ -299,6 +353,10 @@ class PublicPortalResponse(BaseModel):
     # Empty until the terms are signed - nothing else on the page is
     # reachable before then.
     classes: list[PublicClass]
+    student_code: str | None = None
+    # None until the terms are signed, like the classes, and for a student
+    # whose fee isn't kept on a payment ledger.
+    payments: StudentPaymentSummary | None = None
 
 
 class RecordingLinkResponse(BaseModel):

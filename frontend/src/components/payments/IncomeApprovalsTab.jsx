@@ -37,6 +37,7 @@ const leadColumn = {
   render: (row) => (
     <div>
       <p className="font-medium text-slate-900">{row.name}</p>
+      {row.student_code && <p className="font-mono text-xs text-slate-700">{row.student_code}</p>}
       <p className="text-xs text-slate-500">{row.phone}</p>
     </div>
   ),

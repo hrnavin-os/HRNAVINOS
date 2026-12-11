@@ -115,4 +115,18 @@ export const studentLinkService = {
     const { data } = await publicClient.post(`/${token}/classes/${sessionId}/recording`)
     return data.url
   },
+  // The student's Verify Payment: the payment and its screenshot, sent for
+  // Finance to verify. Returns the page, updated.
+  submitPayment: async (token, { paymentType, amount, mode, transactionId, balanceDueAt, file }) => {
+    const form = new FormData()
+    form.append('payment_type', paymentType)
+    form.append('mode', mode)
+    // A full payment is always the whole balance; the server works it out.
+    if (paymentType === 'emi' && amount) form.append('amount', amount)
+    if (transactionId?.trim()) form.append('transaction_id', transactionId.trim())
+    if (balanceDueAt) form.append('balance_due_at', balanceDueAt)
+    form.append('file', file)
+    const { data } = await publicClient.post(`/${token}/payments`, form)
+    return data
+  },
 }

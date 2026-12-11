@@ -26,13 +26,14 @@ from app.config.settings import settings
 from app.database.base import utcnow
 from app.models.batch import Batch
 from app.models.enums import BatchStatus, LeadStatus, StudentStatus
-from app.models.induction_entry import lead_batch_label
+from app.models.induction_entry import lead_batch_label, parse_batch
 from app.models.lead import Lead
 from app.models.student import Student
 from app.repositories.student_repository import StudentRepository
 from app.services.audit_service import AuditService
 from app.services.batch_confirmation_service import BatchConfirmationService
 from app.services.class_attendance_service import local_today
+from app.services.student_code_service import StudentCodeService
 
 NO_BATCH = "No batch yet"
 
@@ -126,6 +127,35 @@ class StudentEnrollmentService:
                 by_email[email] = student
 
         await self._drop_leavers(at_stage)
+        await self._issue_codes(leads, label_of)
+
+    async def _issue_codes(self, leads: list[Lead], label_of: dict[uuid.UUID, str]) -> None:
+        """Gives each enrolled student without a Student ID one, from the batch
+        their lead is shown in and the foundation group it sits in. Those whose
+        batch or group isn't known yet are left until it is - the next sync
+        picks them up. In the order they were admitted, so the numbers in a
+        batch and group follow who got in first."""
+        lead_by_id = {lead.id: lead for lead in leads}
+        waiting = await Student.find(
+            {"lead_id": {"$in": list(lead_by_id)}, "is_deleted": False, "student_code": None}
+        ).to_list()
+        if not waiting:
+            return
+        waiting.sort(key=lambda student: (_admitted_on(lead_by_id[student.lead_id]), student.created_at))
+        codes = StudentCodeService()
+        for student in waiting:
+            lead = lead_by_id[student.lead_id]
+            code = await codes.assign(
+                student, batch_number=parse_batch(label_of.get(lead.id)), group=lead.foundation_group
+            )
+            if code:
+                await self.audit.record(
+                    user_id=None,
+                    action="UPDATE",
+                    entity_type="Student",
+                    entity_id=str(student.id),
+                    changes={"student_code": code},
+                )
 
     async def _batches(self, labels: set[str]) -> dict[str, uuid.UUID]:
         """{label: batch id}, opening a batch for each label without one."""

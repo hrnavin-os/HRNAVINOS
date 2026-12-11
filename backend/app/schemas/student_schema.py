@@ -37,6 +37,8 @@ class StudentResponse(BaseModel):
     batch_id: uuid.UUID | None
     admission_date: date
     status: StudentStatus
+    # "B31G2SB001", once issued - see StudentCodeService.
+    student_code: str | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}

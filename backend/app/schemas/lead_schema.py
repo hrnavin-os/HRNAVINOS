@@ -226,6 +226,9 @@ class PaymentInstallmentResponse(BaseModel):
     finance_rejected_at: datetime | None = None
     finance_rejected_by_name: str | None = None
     finance_rejected_reason: str | None = None
+    # A payment the student submitted from their own link, and which kind.
+    submitted_by_student: bool = False
+    payment_type: str | None = None
 
 
 class LeadResponse(BaseModel):
@@ -295,6 +298,8 @@ class LeadResponse(BaseModel):
     # on the Approved Students tab, unless another payment is waiting.
     finance_approved_at: datetime | None = None
     finance_approved_by_name: str | None = None
+    # The Student ID of the student enrolled from this lead, once issued.
+    student_code: str | None = None
     payment_plan: PaymentPlanOption | None = None
     installments: list[PaymentInstallmentResponse] = []
     created_at: datetime

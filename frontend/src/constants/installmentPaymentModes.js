@@ -4,6 +4,11 @@ export const INSTALLMENT_MODE_OPTIONS = [
   { value: 'netbanking', label: 'Netbanking' },
 ]
 
+// The two ways a student pays from their own link: the whole balance, or one
+// installment of it. Mirrors PAYMENT_TYPE_LABELS in the backend's
+// student_payment_service.py.
+export const STUDENT_PAYMENT_TYPE_LABELS = { full: 'Full Payment', emi: 'EMI Payment' }
+
 export const PAYMENT_PLAN_LABELS = {
   single_shot: 'Single shot',
   two_shot: 'Two shot payment',

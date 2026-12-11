@@ -1,6 +1,17 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Check, Copy, FileSignature, Link2, MessageCircle, MessageSquare, RotateCcw, Upload } from 'lucide-react'
+import {
+  Check,
+  Copy,
+  FileSignature,
+  IdCard,
+  Link2,
+  MessageCircle,
+  MessageSquare,
+  RotateCcw,
+  Upload,
+  Wallet,
+} from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -9,6 +20,7 @@ import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { AttendanceBadge, PercentBadge } from '@/components/studentPortal/AttendanceBadge'
 import { AttendanceControl, RemarkThread } from '@/components/studentPortal/AttendanceControls'
+import { StudentPaymentsPanel } from '@/components/studentPortal/StudentPaymentsPanel'
 import { studentPortalService } from '@/services/studentPortalService'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { usePortalRefresh } from '@/hooks/usePortalRefresh'
@@ -306,6 +318,14 @@ export function PortalStudentModal({ studentId, canMark, canManage, onClose }) {
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1 font-medium text-slate-800">
+              <IdCard className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              {student.student_code ? (
+                <span className="font-mono tracking-wide">{student.student_code}</span>
+              ) : (
+                <span className="font-normal text-slate-500">Student ID not issued yet</span>
+              )}
+            </span>
             <span>{student.email}</span>
             {student.phone && <span>{student.phone}</span>}
             {student.batch_name && <span>{student.batch_name}</span>}
@@ -326,6 +346,12 @@ export function PortalStudentModal({ studentId, canMark, canManage, onClose }) {
             <TermsSection student={student} canManage={canManage} onChanged={refresh} />
             <LinkSection student={student} canManage={canManage} onChanged={refresh} />
           </div>
+
+          {student.payments && (
+            <Section title="Payments" icon={Wallet}>
+              <StudentPaymentsPanel payments={student.payments} showProofs />
+            </Section>
+          )}
 
           <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
             {student.sessions.length ? (

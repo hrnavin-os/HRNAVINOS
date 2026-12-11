@@ -71,6 +71,14 @@ class Student(BaseDocument):
     portal_token: str | None = Field(default=None, max_length=64)
     terms: StudentTerms | None = None
 
+    # The Student ID, "B31G2SB001": batch 31, foundation group 2, the fixed
+    # "SB", then the student's number in that batch and group. Issued once,
+    # when the student is enrolled (their lead reached Batch Confirmation, which
+    # Finance's first approval is what moves them to), and never rewritten -
+    # a student who later changes batch or group keeps the ID they were given.
+    # None until their batch and group are both known. See StudentCodeService.
+    student_code: str | None = Field(default=None, max_length=32)
+
     class Settings:
         name = "students"
         indexes = [
@@ -102,6 +110,14 @@ class Student(BaseDocument):
                 unique=True,
                 partialFilterExpression={"portal_token": {"$type": "string"}},
                 name="uq_student_portal_token",
+            ),
+            # Partial for the same reason: every student without an ID yet
+            # carries student_code: null.
+            IndexModel(
+                [("student_code", 1)],
+                unique=True,
+                partialFilterExpression={"student_code": {"$type": "string"}},
+                name="uq_student_code",
             ),
         ]
 

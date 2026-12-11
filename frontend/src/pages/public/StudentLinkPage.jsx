@@ -1,16 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, CirclePlay, Lock, Video } from 'lucide-react'
+import { CheckCircle2, CirclePlay, IdCard, Lock, ShieldCheck, Video } from 'lucide-react'
 import { PublicFormShell } from '@/components/public/PublicFormShell'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
+import { Select } from '@/components/ui/Select'
+import { StudentPaymentsPanel } from '@/components/studentPortal/StudentPaymentsPanel'
+import {
+  INSTALLMENT_MODE_OPTIONS,
+  STUDENT_PAYMENT_TYPE_LABELS as PAYMENT_TYPE_LABELS,
+} from '@/constants/installmentPaymentModes'
+import { gstOn } from '@/utils/leadPayment'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { studentLinkService } from '@/services/studentPortalService'
 import { getApiErrorMessage } from '@/services/apiClient'
-import { formatDate, formatDateTime } from '@/utils/formatters'
+import { formatDate, formatDateTime, formatExactCurrency } from '@/utils/formatters'
 
 function TermsStep({ token, page }) {
   const queryClient = useQueryClient()
@@ -154,6 +161,175 @@ function ClassRow({ token, entry, onWatched }) {
   )
 }
 
+// Screenshots only: Finance opens the proof as an image.
+const SCREENSHOT_TYPES = 'image/jpeg,image/png,image/webp'
+
+function PaymentForm({ token, payments }) {
+  const queryClient = useQueryClient()
+  const [paymentType, setPaymentType] = useState('emi')
+  const [amount, setAmount] = useState('')
+  const [mode, setMode] = useState('upi')
+  const [transactionId, setTransactionId] = useState('')
+  const [balanceDueAt, setBalanceDueAt] = useState('')
+  const [file, setFile] = useState(null)
+  const [preview, setPreview] = useState(null)
+
+  // The preview is a blob URL for the picked file, let go of when it changes.
+  useEffect(() => {
+    if (!file) {
+      setPreview(null)
+      return undefined
+    }
+    const url = URL.createObjectURL(file)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  const pending = Number(payments.pending_amount)
+  const paying = paymentType === 'full' ? pending : Number(amount || 0)
+  const gst = gstOn(paying, payments.gst_rate)
+  // A date for the rest is asked for only when this leaves some owing and no
+  // date has been promised yet - the server asks for it in that case too.
+  const leavesBalance = paying > 0 && paying < pending
+  const needsDate = leavesBalance && !payments.balance_due_at
+  const valid = file && mode && paying > 0 && paying <= pending && (!needsDate || balanceDueAt)
+
+  const submit = useMutation({
+    mutationFn: () =>
+      studentLinkService.submitPayment(token, { paymentType, amount, mode, transactionId, balanceDueAt, file }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['student-link', token], updated)
+      setAmount('')
+      setTransactionId('')
+      setBalanceDueAt('')
+      setFile(null)
+    },
+  })
+
+  return (
+    <form
+      className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        submit.mutate()
+      }}
+    >
+      <p className="text-sm font-semibold text-slate-900">Make a payment</p>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment option">
+        {['full', 'emi'].map((value) => (
+          <label
+            key={value}
+            className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+              paymentType === value ? 'border-brand-500 bg-white ring-1 ring-brand-500' : 'border-slate-300 bg-white'
+            }`}
+          >
+            <input
+              type="radio"
+              name="payment_type"
+              value={value}
+              checked={paymentType === value}
+              onChange={() => setPaymentType(value)}
+              className="h-4 w-4 text-brand-600 focus:ring-brand-500"
+            />
+            {PAYMENT_TYPE_LABELS[value]}
+          </label>
+        ))}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {paymentType === 'full' ? (
+          <Input label="Amount (whole balance)" value={formatExactCurrency(pending)} readOnly />
+        ) : (
+          <Input
+            label="Installment amount paid"
+            required
+            type="number"
+            min="1"
+            step="0.01"
+            max={pending}
+            inputMode="decimal"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+          />
+        )}
+        <Select label="Paid by" required value={mode} onChange={(event) => setMode(event.target.value)}>
+          {INSTALLMENT_MODE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+        <Input
+          label="Transaction / UTR number (optional)"
+          maxLength={100}
+          value={transactionId}
+          onChange={(event) => setTransactionId(event.target.value)}
+        />
+        {leavesBalance && (
+          <Input
+            label="When will you pay the rest?"
+            required={needsDate}
+            type="date"
+            value={balanceDueAt}
+            onChange={(event) => setBalanceDueAt(event.target.value)}
+          />
+        )}
+      </div>
+      {paying > 0 && (
+        <p className="text-xs text-slate-600">
+          {formatExactCurrency(paying)} towards your fee + {formatExactCurrency(gst)} GST ({Number(payments.gst_rate)}%)
+          = <span className="font-semibold text-slate-900">{formatExactCurrency(paying + gst)}</span> in all. Your
+          screenshot should show this amount.
+        </p>
+      )}
+
+      <label className="block">
+        <span className="mb-1 block text-xs font-medium text-slate-600">
+          Payment screenshot <span className="text-red-500">*</span>
+        </span>
+        <input
+          type="file"
+          accept={SCREENSHOT_TYPES}
+          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+        />
+      </label>
+      {preview && (
+        <img
+          src={preview}
+          alt="Preview of your payment screenshot"
+          className="max-h-72 rounded-md border border-slate-200 bg-white object-contain"
+        />
+      )}
+
+      <ErrorMessage message={submit.error && getApiErrorMessage(submit.error)} />
+      <Button type="submit" className="w-full" disabled={!valid || submit.isPending}>
+        <ShieldCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        {submit.isPending ? 'Submitting…' : 'Verify Payment'}
+      </Button>
+    </form>
+  )
+}
+
+function PaymentsStep({ token, payments }) {
+  if (!payments) return null
+  return (
+    <section className="space-y-3 border-t border-slate-100 pt-5">
+      <h2 className="text-base font-semibold text-slate-900">Payments</h2>
+      <StudentPaymentsPanel payments={payments} />
+      {payments.can_submit ? (
+        <PaymentForm token={token} payments={payments} />
+      ) : (
+        payments.blocked_reason && (
+          <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+            {payments.blocked_reason}
+          </p>
+        )
+      )}
+    </section>
+  )
+}
+
 function ClassesStep({ token, page, onWatched }) {
   return (
     <div className="space-y-4">
@@ -174,7 +350,17 @@ function ClassesStep({ token, page, onWatched }) {
           Your classes haven&rsquo;t been scheduled yet. Check back soon.
         </p>
       )}
+      <PaymentsStep token={token} payments={page.payments} />
     </div>
+  )
+}
+
+function StudentIdBadge({ code }) {
+  return (
+    <p className="mb-4 inline-flex items-center gap-2 rounded-md bg-brand-50 px-3 py-1.5 text-sm text-brand-800">
+      <IdCard className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+      Student ID <span className="font-mono font-semibold tracking-wide">{code}</span>
+    </p>
   )
 }
 
@@ -211,7 +397,10 @@ export function StudentLinkPage() {
           <p className="max-w-sm text-sm text-slate-600">{getApiErrorMessage(query.error)}</p>
         </div>
       ) : page.terms_signed ? (
-        <ClassesStep token={token} page={page} onWatched={() => query.refetch()} />
+        <>
+          {page.student_code && <StudentIdBadge code={page.student_code} />}
+          <ClassesStep token={token} page={page} onWatched={() => query.refetch()} />
+        </>
       ) : (
         <TermsStep token={token} page={page} />
       )}

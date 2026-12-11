@@ -1,4 +1,5 @@
 """Business logic for the Lead Management (CRM / Pre-Sales) module."""
+import logging
 import re
 import uuid
 from datetime import date, datetime, time, timedelta
@@ -79,6 +80,8 @@ from app.utils.phone import normalize_phone
 
 
 # More than this on one installment is a mistake, not evidence.
+logger = logging.getLogger(__name__)
+
 MAX_INSTALLMENT_PROOFS = 10
 
 # Money received across a lead's installments, in the database - the aggregate
@@ -185,6 +188,7 @@ class LeadService:
             lost_at=lead.lost_at,
             finance_approved_at=lead.finance_approved_at,
             finance_approved_by_name=lead.finance_approved_by_name,
+            student_code=lead.student_code,
             installments=[
                 PaymentInstallmentResponse(
                     kind=installment.kind,
@@ -208,6 +212,8 @@ class LeadService:
                     finance_rejected_at=installment.finance_rejected_at,
                     finance_rejected_by_name=installment.finance_rejected_by_name,
                     finance_rejected_reason=installment.finance_rejected_reason,
+                    submitted_by_student=installment.submitted_by_student,
+                    payment_type=installment.payment_type,
                 )
                 for installment in lead.installments
             ],
@@ -1529,6 +1535,8 @@ class LeadService:
         files: List[UploadFile] | None = None,
         remove_proof_urls: List[str] | None = None,
         balance_due_at: date | None = None,
+        submitted_by_student: bool = False,
+        payment_type: str | None = None,
         actor_id: uuid.UUID | None,
         scope: str | None = None,
     ) -> Lead:
@@ -1561,6 +1569,10 @@ class LeadService:
                 kind=kind,
                 label=TOKEN_LABEL if kind == PaymentEntryKind.TOKEN else "Payment",
                 gst_rate=GST_RATE,
+                # Only ever set on a new entry: who submitted a payment doesn't
+                # change when staff later correct it.
+                submitted_by_student=submitted_by_student,
+                payment_type=payment_type,
             )
             ledger.append(entry)
         else:
@@ -1873,7 +1885,26 @@ class LeadService:
                 },
             )
         await self._audit_finance_check(lead, payments, action="APPROVE_PAYMENT", actor_id=actor_id)
+        await self._enrol_after_approval(lead)
         return lead
+
+    @staticmethod
+    async def _enrol_after_approval(lead: Lead) -> None:
+        """Enrols the student and issues their Student ID now, rather than the
+        next time somebody opens the Student Portal. The approval itself is
+        already saved, so a failure here is logged rather than reported as a
+        failed approval: the portal's own sync enrols them on its next load.
+
+        Imported here: the enrolment service is built on the portal's modules,
+        which have no business being loaded with every lead request."""
+        if lead.status != LeadStatus.BATCH_CONFIRMATION:
+            return
+        from app.services.student_enrollment_service import StudentEnrollmentService
+
+        try:
+            await StudentEnrollmentService().sync()
+        except Exception:
+            logger.exception("Enrolment after Finance approved lead %s failed; the portal sync will retry.", lead.id)
 
     async def reject_payment(
         self, lead_id: uuid.UUID, *, reason: str, actor_id: uuid.UUID | None, scope: str | None = None
@@ -1985,7 +2016,12 @@ class LeadService:
 
         De-duplicated, since one person can hold two roles that both qualify.
         """
-        permission = await self.permissions.get_by_code(Permissions.BATCH_CONFIRMATION_ALLOCATE)
+        return await self.users_with_permission(Permissions.BATCH_CONFIRMATION_ALLOCATE)
+
+    async def users_with_permission(self, code: str) -> list:
+        """Every user whose role holds `code`, once each - see _hr_coordinators
+        for why recipients are found by permission rather than by role name."""
+        permission = await self.permissions.get_by_code(code)
         if not permission:
             return []
         recipients = []

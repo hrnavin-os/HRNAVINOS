@@ -15,6 +15,8 @@ import secrets
 import uuid
 from datetime import date, datetime
 
+from decimal import Decimal
+
 from fastapi import UploadFile
 
 from app.config.settings import settings
@@ -23,7 +25,7 @@ from app.exceptions.base import BadRequestError, ConflictError, ForbiddenError, 
 from app.models.batch import Batch
 from app.models.class_session import ClassSession, SessionAttendance, resolve
 from app.models.course import Course
-from app.models.enums import StudentStatus
+from app.models.enums import InstallmentPaymentMode, StudentStatus
 from app.models.induction_entry import FollowUpRemark, parse_batch
 from app.models.lead import Lead
 from app.models.student import Student, StudentTerms
@@ -64,6 +66,7 @@ from app.services.class_attendance_service import (
 from app.services.meet_attendance_service import MeetSyncError, format_meeting_code, normalize_meeting_code
 from app.services.storage_service import StorageService
 from app.services.student_enrollment_service import StudentEnrollmentService
+from app.services.student_payment_service import StudentPaymentService
 
 PORTAL_PATH = "/s/{token}"
 
@@ -337,6 +340,7 @@ class StudentPortalService:
                 PortalStudentRow(
                     id=student.id,
                     name=student.full_name,
+                    student_code=student.student_code,
                     email=student.email,
                     phone=student.phone,
                     status=student.status,
@@ -401,6 +405,8 @@ class StudentPortalService:
             course_name=course.name if course else None,
             terms=StudentTermsResponse(**terms.model_dump(exclude={"recorded_by"})) if terms else None,
             portal_path=portal_path(student),
+            student_code=student.student_code,
+            payments=await StudentPaymentService().summary(student),
             totals=_totals(student.id, sessions, rows, today),
             sessions=[
                 StudentSessionRow(
@@ -871,6 +877,35 @@ class StudentPortalService:
             terms_title=document.title,
             terms_body=document.body,
             classes=classes,
+            student_code=student.student_code,
+            # Behind the terms, like the classes.
+            payments=await StudentPaymentService().summary(student) if student.terms else None,
+        )
+
+    async def submit_payment(
+        self,
+        token: str,
+        *,
+        payment_type: str,
+        amount: Decimal | None,
+        mode: InstallmentPaymentMode,
+        transaction_id: str | None,
+        balance_due_at: date | None,
+        file: UploadFile | None,
+    ) -> None:
+        """A payment the student made, sent with its screenshot for Finance to
+        verify. Behind the terms, like everything else on the link."""
+        student = await self.by_token(token)
+        if student.terms is None:
+            raise ForbiddenError("Please agree to the Terms & Conditions first.")
+        await StudentPaymentService().submit(
+            student,
+            payment_type=payment_type,
+            amount=amount,
+            mode=mode,
+            transaction_id=transaction_id,
+            balance_due_at=balance_due_at,
+            file=file,
         )
 
     async def accept_terms(

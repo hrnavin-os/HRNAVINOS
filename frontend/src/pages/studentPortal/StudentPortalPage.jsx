@@ -89,7 +89,10 @@ const studentColumns = [
     render: (row) => (
       <div className="min-w-0">
         <p className="font-medium text-slate-900">{row.name}</p>
-        <p className="text-xs text-slate-500">{row.phone ?? row.email}</p>
+        <p className="text-xs text-slate-500">
+          {row.student_code && <span className="mr-1.5 font-mono text-slate-700">{row.student_code}</span>}
+          {row.phone ?? row.email}
+        </p>
       </div>
     ),
   },
@@ -276,6 +279,7 @@ function BatchBoard({ batchId, canMark, canManage }) {
         inStage(row, stage) &&
         (!needle ||
           row.name.toLowerCase().includes(needle) ||
+          (row.student_code ?? '').toLowerCase().includes(needle) ||
           (row.email ?? '').toLowerCase().includes(needle) ||
           (row.phone ?? '').includes(needle)),
     )

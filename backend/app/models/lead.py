@@ -123,6 +123,12 @@ class PaymentInstallment(BaseModel):
     finance_rejected_by: uuid.UUID | None = None
     finance_rejected_by_name: str | None = Field(default=None, max_length=150)
     finance_rejected_reason: str | None = Field(default=None, max_length=500)
+    # Set on a payment the student submitted themselves, with its screenshot,
+    # from their private link rather than one staff recorded for them - and
+    # which of the two kinds they said it was: "full" (the whole balance) or
+    # "emi" (one installment of it). None on everything staff record.
+    submitted_by_student: bool = False
+    payment_type: str | None = Field(default=None, max_length=20)
 
     def all_proofs(self) -> list[str]:
         """Every proof on file, including the lone `proof_url` of an
@@ -308,6 +314,10 @@ class Lead(BaseDocument):
     finance_approved_at: datetime | None = None
     finance_approved_by: uuid.UUID | None = None
     finance_approved_by_name: str | None = Field(default=None, max_length=150)
+    # The Student ID of the student enrolled from this lead, mirrored here when
+    # it is issued (see StudentCodeService) so Finance's boards, which list
+    # leads, can print it without looking a student up per row.
+    student_code: str | None = Field(default=None, max_length=32)
 
     class Settings:
         name = "leads"
