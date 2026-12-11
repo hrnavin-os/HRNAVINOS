@@ -31,7 +31,9 @@ from app.services.class_attendance_service import local_today
 
 logger = logging.getLogger(__name__)
 
-DEMO_ACCOUNTS_MIGRATION = "demo_portal_accounts"
+# v2: a server where the first version stopped half-way runs it again; it
+# only fills in what is missing.
+DEMO_ACCOUNTS_MIGRATION = "demo_portal_accounts_v2"
 
 DEMO_BATCH = "Demo Batch"
 DEMO_STUDENT_PHONE = "9000000101"
@@ -63,10 +65,19 @@ DEMO_CLASSES = [
 
 
 async def _role(name: str) -> Role:
-    """The live role of that name, created from its definition if the
-    database has none - a role deleted on purpose is not brought back."""
+    """The role of that name, created from its definition if the database
+    has none. A deleted one is restored: role names stay unique among deleted
+    roles too, so a new role of the same name can't be made beside it, and
+    the portals are reached by this exact role name."""
     role = await Role.find_one({"name": name, "is_deleted": False})
     if role is not None:
+        return role
+    role = await Role.find_one({"name": name})
+    if role is not None:
+        role.restore()
+        role.touch()
+        await role.save()
+        logger.warning("Restored the deleted %s role for the demo accounts.", name)
         return role
     codes = set(DEFAULT_ROLE_PERMISSIONS.get(name, []))
     permission_ids = [p.id for p in await Permission.find({}).to_list() if p.code in codes]
@@ -76,41 +87,47 @@ async def _role(name: str) -> Role:
     return role
 
 
-async def _create_accounts() -> dict[str, User]:
-    created: dict[str, User] = {}
-    for email, first_name, last_name, role_name, password_hash in DEMO_USERS:
-        if await User.find_one({"email": email}):
-            logger.info("Demo account %s already exists; left as it is.", email)
-            continue
-        role = await _role(role_name)
-        user = User(
-            email=email,
-            password_hash=password_hash,
-            first_name=first_name,
-            last_name=last_name,
-            phone=DEMO_STUDENT_PHONE if role_name == "Student" else None,
-            role_id=role.id,
-            is_active=True,
-            is_verified=True,
-        )
-        await user.insert()
-        created[role_name] = user
-        logger.info("Created demo account %s (%s).", email, role_name)
-    return created
+async def _account(email: str, first_name: str, last_name: str, role_name: str, password_hash: str) -> User | None:
+    """The demo login, created if the email is free. An account already on
+    that email is left exactly as it is - and used for the demo profile only
+    if it is live."""
+    existing = await User.find_one({"email": email})
+    if existing is not None:
+        logger.info("Demo account %s already exists; left as it is.", email)
+        return None if existing.is_deleted else existing
+    role = await _role(role_name)
+    user = User(
+        email=email,
+        password_hash=password_hash,
+        first_name=first_name,
+        last_name=last_name,
+        phone=DEMO_STUDENT_PHONE if role_name == "Student" else None,
+        role_id=role.id,
+        is_active=True,
+        is_verified=True,
+    )
+    await user.insert()
+    logger.info("Created demo account %s (%s).", email, role_name)
+    return user
 
 
-async def _create_classroom(teacher: User | None, student: User | None) -> None:
+async def _classroom(teacher: User | None, student: User | None) -> None:
+    """The demo teacher's profile, the Demo Batch they teach with its two
+    classes, and the demo student in it - each made only if missing, so a
+    run that stopped half-way is finished by the next one."""
     today = local_today()
     tutor = None
     if teacher is not None:
-        tutor = Tutor(
-            user_id=teacher.id,
-            specialization="HR Recruitment",
-            bio="Demo teacher account for the Teacher portal.",
-            joining_date=today,
-            status=TutorStatus.ACTIVE,
-        )
-        await tutor.insert()
+        tutor = await Tutor.find_one({"user_id": teacher.id})
+        if tutor is None:
+            tutor = Tutor(
+                user_id=teacher.id,
+                specialization="HR Recruitment",
+                bio="Demo teacher account for the Teacher portal.",
+                joining_date=today,
+                status=TutorStatus.ACTIVE,
+            )
+            await tutor.insert()
 
     batch = await Batch.find_one({"lead_batch": DEMO_BATCH, "is_deleted": False})
     if batch is None:
@@ -138,7 +155,9 @@ async def _create_classroom(teacher: User | None, student: User | None) -> None:
         batch.touch()
         await batch.save()
 
-    if student is not None and not await Student.find_one({"email": student.email}):
+    if student is not None and not await Student.find_one(
+        {"$or": [{"user_id": student.id}, {"email": student.email}]}
+    ):
         await Student(
             user_id=student.id,
             first_name=student.first_name,
@@ -154,17 +173,28 @@ async def _create_classroom(teacher: User | None, student: User | None) -> None:
 async def seed_demo_accounts() -> bool:
     """Creates the demo accounts once. Every worker runs the startup
     backfills, so the marker is claimed first and only the worker that wins
-    it creates anything; if creating fails, the claim is let go so the next
-    boot tries again."""
+    it creates anything. Each account is made on its own, so one that fails
+    doesn't hold back the others; if anything failed, the claim is let go and
+    the next start finishes the job."""
     migrations = User.get_motor_collection().database["migrations"]
     try:
         await migrations.insert_one({"_id": DEMO_ACCOUNTS_MIGRATION, "applied_at": utcnow()})
     except DuplicateKeyError:
         return False
+    users: dict[str, User | None] = {}
+    failed = False
+    for email, first_name, last_name, role_name, password_hash in DEMO_USERS:
+        try:
+            users[role_name] = await _account(email, first_name, last_name, role_name, password_hash)
+        except Exception:
+            failed = True
+            logger.exception("Couldn't create demo account %s.", email)
     try:
-        created = await _create_accounts()
-        await _create_classroom(created.get("Tutor"), created.get("Student"))
+        await _classroom(users.get("Tutor"), users.get("Student"))
     except Exception:
+        failed = True
+        logger.exception("Couldn't set up the Demo Batch for the demo accounts.")
+    if failed:
         await migrations.delete_one({"_id": DEMO_ACCOUNTS_MIGRATION})
-        raise
+        raise RuntimeError("Some demo accounts couldn't be set up; see the errors above.")
     return True

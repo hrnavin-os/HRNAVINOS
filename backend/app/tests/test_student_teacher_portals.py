@@ -211,3 +211,38 @@ async def test_purchase_rejects_a_course_that_does_not_exist(demo):
         json={"course_code": "nope", "program_value": "nope", "option": "full"},
     )
     assert response.status_code == 400
+
+
+async def test_demo_accounts_restore_a_deleted_role(seeded):
+    """A database where the Student role was deleted: its name is still taken
+    in the unique index, so it is restored rather than made again."""
+    from app.models.role import Role
+
+    role = await Role.find_one({"name": "Student"})
+    role.soft_delete(reason="Not used")
+    await role.save()
+
+    assert await seed_demo_accounts() is True
+    restored = await Role.get(role.id)
+    assert restored.is_deleted is False
+    for email in (STUDENT, TEACHER, FINANCE, COORDINATOR):
+        assert await User.find_one({"email": email}) is not None
+    assert (await seeded.get(f"{MY}/student", headers=await login(seeded, STUDENT))).status_code == 200
+
+
+async def test_demo_accounts_finish_a_half_done_run(seeded):
+    """Logins made by an earlier run that stopped before the classroom get
+    their student and teacher profiles on the next one."""
+    from app.database.demo_accounts import DEMO_USERS, _account
+
+    for row in DEMO_USERS:
+        await _account(*row)
+    assert await Student.find_one({"email": STUDENT}) is None
+
+    assert await seed_demo_accounts() is True
+    student = await Student.find_one({"email": STUDENT})
+    assert (await Batch.get(student.batch_id)).lead_batch == DEMO_BATCH
+    teacher = await User.find_one({"email": TEACHER})
+    assert await Tutor.find_one({"user_id": teacher.id}) is not None
+    page = (await seeded.get(f"{MY}/teacher", headers=await login(seeded, TEACHER))).json()
+    assert [b["name"] for b in page["batches"]] == [DEMO_BATCH]
