@@ -13,6 +13,7 @@ import { InductionFormPage } from '@/pages/public/InductionFormPage'
 import { StudentLinkPage } from '@/pages/public/StudentLinkPage'
 import { StudentPortalPage } from '@/pages/studentPortal/StudentPortalPage'
 import { StudentPortalLayout } from '@/layouts/StudentPortalLayout'
+import { HomePage as StudentHomePage } from '@/pages/portal/student/HomePage'
 import { DiscoverPage } from '@/pages/portal/student/DiscoverPage'
 import { MyCoursesPage } from '@/pages/portal/student/MyCoursesPage'
 import { ProfilePage } from '@/pages/portal/student/ProfilePage'
@@ -67,7 +68,8 @@ export function AppRoutes() {
           from "/" (see HomeRoute), in a frame of its own with no staff menu. */}
       <Route element={<ProtectedRoute roles={['Student']} />}>
         <Route path="/my/student" element={<StudentPortalLayout />}>
-          <Route index element={<Navigate to="courses" replace />} />
+          <Route index element={<Navigate to="home" replace />} />
+          <Route path="home" element={<StudentHomePage />} />
           <Route path="discover" element={<DiscoverPage />} />
           <Route path="courses" element={<MyCoursesPage />} />
           <Route path="certificate" element={<CertificatePage />} />

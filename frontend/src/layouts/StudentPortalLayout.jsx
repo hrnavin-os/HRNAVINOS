@@ -1,44 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Award, BookOpen, ChevronDown, Compass, GraduationCap, LogOut, Receipt, UserRound } from 'lucide-react'
+import { ChevronDown, GraduationCap, House, LogOut, UserRound } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
+import { STUDENT_SECTIONS } from '@/constants/studentSections'
 
-const STUDENT_NAV = [
-  {
-    to: '/my/student/discover',
-    label: 'Discover',
-    icon: Compass,
-    // Discover opens with a banner of its own instead of a page title.
-  },
-  {
-    to: '/my/student/courses',
-    label: 'My Courses',
-    icon: BookOpen,
-    title: 'My learning',
-    subtitle: 'Your courses, your classes and how far you have got.',
-  },
-  {
-    to: '/my/student/orders',
-    label: 'Orders',
-    icon: Receipt,
-    title: 'Orders & payments',
-    subtitle: 'Every payment, its approvals and its invoice.',
-  },
-  {
-    to: '/my/student/certificate',
-    label: 'Certificate',
-    icon: Award,
-    title: 'Certificates',
-    subtitle: 'Finish your course to earn your HRNAVINOS certificate.',
-  },
-  {
-    to: '/my/student/profile',
-    label: 'Profile',
-    icon: UserRound,
-    title: 'My profile',
-    subtitle: 'Keep your details, documents and links up to date for placement.',
-  },
-]
+const HOME = '/my/student/home'
+
+// The menu bar: Home, then the five sections in the order the cards show them.
+const MENU = [{ to: HOME, label: 'Home', icon: House }, ...STUDENT_SECTIONS]
 
 function initialsOf(user, fallback) {
   return (
@@ -52,7 +21,7 @@ function initialsOf(user, fallback) {
 
 function Brand() {
   return (
-    <Link to="/my/student/discover" className="flex shrink-0 items-center gap-2.5">
+    <Link to={HOME} className="flex shrink-0 items-center gap-2.5">
       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-[0_6px_16px_-6px] shadow-brand-600">
         <GraduationCap className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
       </span>
@@ -133,17 +102,18 @@ function ProfileMenu({ user, name, onLogout }) {
 
 /**
  * The Student portal's frame. Unlike the staff ERP and the Teacher portal it
- * has no side menu: a light bar across the top with the sections as tabs (a
- * tab bar along the bottom on phones), on a warm cream ground. The
- * `student-theme` class re-points the brand colours, radii and type (see
- * styles/index.css), so the pages and their modals take the portal's look.
+ * has no side menu: a slim bar on top with the logo and the profile menu, and
+ * a floating pill-shaped menu bar along the bottom on every screen size. Home
+ * shows the five sections as colour cards. The `student-theme` class sets the
+ * portal's radii, type and ground (see styles/index.css), so the pages and
+ * their modals take the portal's look.
  */
 export function StudentPortalLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
-  const current = STUDENT_NAV.find((item) => location.pathname.startsWith(item.to))
+  const current = STUDENT_SECTIONS.find((item) => location.pathname.startsWith(item.to))
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Student'
 
   async function signOut() {
@@ -153,32 +123,14 @@ export function StudentPortalLayout() {
 
   return (
     <div className="student-theme min-h-screen text-slate-800">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-[var(--student-ground)]/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
           <Brand />
-          <nav className="hidden flex-1 items-center justify-center gap-1 md:flex" aria-label="Student portal">
-            {STUDENT_NAV.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                className={({ isActive }) =>
-                  `inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${
-                    isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'
-                  }`
-                }
-              >
-                <Icon className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="ml-auto md:ml-0">
-            <ProfileMenu user={user} name={name} onLogout={signOut} />
-          </div>
+          <ProfileMenu user={user} name={name} onLogout={signOut} />
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-28 pt-8 sm:px-6 md:pb-16">
+      <main className="mx-auto max-w-6xl px-4 pb-36 pt-8 sm:px-6">
         {current?.title && (
           <div className="mb-7">
             <h1 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">{current.title}</h1>
@@ -188,32 +140,35 @@ export function StudentPortalLayout() {
         <Outlet />
       </main>
 
-      {/* Phones: the sections as an app-style tab bar. */}
+      {/* The menu: a floating blue pill, icons only, with a dot under the
+          current section. The labels are on the Home cards and in each
+          button's accessible name and tooltip. */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
         aria-label="Student portal"
       >
-        <div className="grid grid-cols-5">
-          {STUDENT_NAV.map(({ to, label, icon: Icon }) => (
+        <div className="mx-auto flex h-16 max-w-md items-center justify-around rounded-full bg-brand-600 px-3 shadow-[0_16px_36px_-12px] shadow-brand-700/60">
+          {MENU.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
+              title={label}
+              aria-label={label}
               className={({ isActive }) =>
-                `flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${
-                  isActive ? 'text-brand-600' : 'text-slate-500'
+                `relative flex h-12 w-12 flex-col items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                  isActive ? 'text-white' : 'text-white/55 hover:text-white'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
+                  <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
                   <span
-                    className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                      isActive ? 'bg-brand-100' : ''
+                    aria-hidden="true"
+                    className={`absolute bottom-1.5 h-1 w-1 rounded-full bg-white transition-opacity ${
+                      isActive ? 'opacity-100' : 'opacity-0'
                     }`}
-                  >
-                    <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-                  </span>
-                  {label}
+                  />
                 </>
               )}
             </NavLink>
