@@ -336,7 +336,15 @@ async def test_each_decision_is_on_the_timeline_with_its_amount(client, auth_hea
     assert by_action["REJECT_PAYMENT"]["reason"] == "Not credited"
 
 
-async def test_the_admission_date_stays_the_first_approval(client, auth_headers, uploads):
+async def test_the_admission_date_stays_the_first_approval(client, auth_headers, uploads, monkeypatch):
+    # Approval enrols the student at once; held back here so the first
+    # approval can be backdated before the sync below reads it.
+    from app.services.lead_service import LeadService
+
+    async def later(lead):
+        return None
+
+    monkeypatch.setattr(LeadService, "_enrol_after_approval", staticmethod(later))
     lead_id = await in_class(client, auth_headers)
     lead = await Lead.get(uuid.UUID(lead_id))
     lead.installments[0].finance_approved_at -= timedelta(days=5)
