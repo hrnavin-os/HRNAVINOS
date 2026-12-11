@@ -84,6 +84,12 @@ async def test_teacher_sees_their_batch_students_and_classes(demo):
     assert batch["name"] == DEMO_BATCH
     assert [s["name"] for s in batch["students"]] == ["Demo Student"]
     assert [c["sequence"] for c in batch["classes"]] == [1, 2]
+    assert page["today"]
+    assert batch["classes_held"] == sum(c["held"] for c in batch["classes"])
+    for entry in batch["classes"]:
+        assert (entry["attended"] is None) == (not entry["held"])
+    [student] = batch["students"]
+    assert student["classes_attended"] <= batch["classes_held"]
 
 
 async def test_student_sees_the_courses(demo):

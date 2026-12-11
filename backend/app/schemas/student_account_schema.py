@@ -145,6 +145,9 @@ class TeacherStudent(BaseModel):
     email: str | None
     phone: str | None
     status: StudentStatus
+    # Over the batch's classes held so far; a recording watched counts.
+    classes_attended: int = 0
+    attendance_percent: float | None = None
 
 
 class TeacherClass(BaseModel):
@@ -156,6 +159,10 @@ class TeacherClass(BaseModel):
     end_time: str | None
     meet_url: str | None
     has_recording: bool
+    # held_on is today or earlier.
+    held: bool = False
+    # Students counted present; None for a class still to come.
+    attended: int | None = None
 
 
 class TeacherBatch(BaseModel):
@@ -167,6 +174,7 @@ class TeacherBatch(BaseModel):
     status: str
     students: list[TeacherStudent]
     classes: list[TeacherClass]
+    classes_held: int = 0
 
 
 class TeacherPortalResponse(BaseModel):
@@ -175,4 +183,10 @@ class TeacherPortalResponse(BaseModel):
     specialization: str | None
     # False for a Tutor login with no teaching profile behind it yet.
     has_profile: bool
+    phone: str | None = None
+    bio: str | None = None
+    joining_date: date | None = None
+    tutor_status: str | None = None
+    # The institute's date, so "today" and "upcoming" agree with the server.
+    today: date
     batches: list[TeacherBatch]

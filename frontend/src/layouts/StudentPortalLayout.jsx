@@ -25,17 +25,17 @@ const STUDENT_NAV = [
 
 const SIDEBAR_BG = 'bg-linear-to-b from-brand-900 to-[#172554]'
 
-function initialsOf(user) {
+function initialsOf(user, fallback) {
   return (
     [user?.first_name, user?.last_name]
       .filter(Boolean)
       .map((part) => part[0])
       .join('')
-      .toUpperCase() || 'S'
+      .toUpperCase() || fallback
   )
 }
 
-function Sidebar({ collapsed, onToggle, onNavigate, onLogout, onClose }) {
+function Sidebar({ nav, portalName, collapsed, onToggle, onNavigate, onLogout, onClose }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/10 px-4">
@@ -45,7 +45,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, onLogout, onClose }) {
         {!collapsed && (
           <div className="min-w-0 leading-tight">
             <p className="truncate text-[15px] font-bold tracking-tight text-white">HRNAVINOS</p>
-            <p className="truncate text-[11px] font-medium text-brand-100/80">Student Portal</p>
+            <p className="truncate text-[11px] font-medium text-brand-100/80">{portalName}</p>
           </div>
         )}
         {onToggle && (
@@ -74,11 +74,12 @@ function Sidebar({ collapsed, onToggle, onNavigate, onLogout, onClose }) {
         )}
       </div>
 
-      <nav className={`flex-1 space-y-0.5 overflow-y-auto py-4 ${collapsed ? 'px-2' : 'px-3'}`} aria-label="Student portal">
-        {STUDENT_NAV.map(({ to, label, icon: Icon }) => (
+      <nav className={`flex-1 space-y-0.5 overflow-y-auto py-4 ${collapsed ? 'px-2' : 'px-3'}`} aria-label={portalName}>
+        {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
+            end={end}
             onClick={onNavigate}
             title={collapsed ? label : undefined}
             className={({ isActive }) =>
@@ -111,19 +112,20 @@ function Sidebar({ collapsed, onToggle, onNavigate, onLogout, onClose }) {
 }
 
 /**
- * The Student portal's frame, built like the staff ERP's: the blue menu on the
- * left, a white bar with the page's name and who is signed in across the top,
- * and the page on the light ground below. Clicking your name opens My Profile.
+ * The frame of the Student and Teacher portals, built like the staff ERP's:
+ * the blue menu on the left, a white bar with the page's name and who is
+ * signed in across the top, and the page on the light ground below. Clicking
+ * your name opens My Profile.
  */
-export function StudentPortalLayout() {
+export function SidebarPortalLayout({ nav, portalName, roleLabel, profilePath }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
-  const current = STUDENT_NAV.find((item) => location.pathname.startsWith(item.to))
-  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Student'
+  const current = nav.find((item) => (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)))
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || roleLabel
 
   async function signOut() {
     await logout()
@@ -135,7 +137,7 @@ export function StudentPortalLayout() {
       <aside
         className={`hidden shrink-0 transition-[width] duration-200 md:block ${SIDEBAR_BG} ${collapsed ? 'w-18' : 'w-60'}`}
       >
-        <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} onLogout={signOut} />
+        <Sidebar nav={nav} portalName={portalName} collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} onLogout={signOut} />
       </aside>
 
       {drawerOpen && (
@@ -148,6 +150,8 @@ export function StudentPortalLayout() {
           />
           <aside className={`relative h-full w-64 shadow-xl ${SIDEBAR_BG}`}>
             <Sidebar
+              nav={nav}
+              portalName={portalName}
               collapsed={false}
               onNavigate={() => setDrawerOpen(false)}
               onLogout={signOut}
@@ -168,19 +172,19 @@ export function StudentPortalLayout() {
             >
               <Menu className="h-5 w-5" strokeWidth={2} />
             </button>
-            <h1 className="truncate text-sm font-semibold text-slate-900">{current?.label ?? 'Student Portal'}</h1>
+            <h1 className="truncate text-sm font-semibold text-slate-900">{current?.label ?? portalName}</h1>
           </div>
           <Link
-            to="/my/student/profile"
+            to={profilePath}
             className="flex items-center gap-3 rounded-lg px-2 py-1 hover:bg-slate-50"
             title="My Profile"
           >
             <div className="hidden text-right sm:block">
               <p className="text-sm font-medium leading-tight text-slate-900">{name}</p>
-              <p className="text-xs leading-tight text-slate-500">Student</p>
+              <p className="text-xs leading-tight text-slate-500">{roleLabel}</p>
             </div>
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">
-              {initialsOf(user)}
+              {initialsOf(user, roleLabel[0])}
             </span>
           </Link>
         </header>
@@ -192,5 +196,16 @@ export function StudentPortalLayout() {
         </main>
       </div>
     </div>
+  )
+}
+
+export function StudentPortalLayout() {
+  return (
+    <SidebarPortalLayout
+      nav={STUDENT_NAV}
+      portalName="Student Portal"
+      roleLabel="Student"
+      profilePath="/my/student/profile"
+    />
   )
 }
