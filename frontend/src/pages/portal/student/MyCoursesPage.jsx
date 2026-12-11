@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
-import { Badge } from '@/components/ui/Badge'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { PaymentModal } from '@/components/studentAccount/PaymentModal'
-import { CourseBanner, ProgressBar, SearchBox } from '@/components/studentAccount/CourseCardParts'
+import {
+  CourseBanner,
+  CourseStatusBadge,
+  PLAN_LABELS,
+  ProgressBar,
+  SearchBox,
+} from '@/components/studentAccount/CourseCardParts'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { formatExactCurrency } from '@/utils/formatters'
@@ -28,7 +33,7 @@ export function MyCoursesPage() {
     return (
       <div className="flex flex-col items-center py-16 text-center">
         <p className="text-base font-semibold text-slate-900">You haven&rsquo;t bought a course yet</p>
-        <p className="mt-1 text-sm text-slate-500">Browse the courses on offer and pay in full or on EMI.</p>
+        <p className="mt-1 text-sm text-slate-500">Browse the courses on offer and pay in full, in 2 shots or on EMI.</p>
         <Button className="mt-5" onClick={() => navigate('/my/student/discover')}>
           Discover courses
         </Button>
@@ -56,10 +61,9 @@ export function MyCoursesPage() {
               <p className="text-xs text-slate-500">A Course by {course.teacher_name ?? 'HRNAVINOS'}</p>
               <h2 className="mt-1 text-lg font-semibold text-slate-900">{course.program_name ?? course.title}</h2>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {course.confirmed ? (
-                  <Badge tone="green">Enrolled</Badge>
-                ) : (
-                  <Badge tone="amber">Payment awaiting approval</Badge>
+                <CourseStatusBadge status={course.approval_status} />
+                {course.payment_plan && (
+                  <span className="text-xs text-slate-500">{PLAN_LABELS[course.payment_plan]}</span>
                 )}
                 {course.classes_total > 0 && (
                   <span className="text-xs text-slate-500">
@@ -67,6 +71,16 @@ export function MyCoursesPage() {
                   </span>
                 )}
               </div>
+              {course.approval_status === 'awaiting_approval' && (
+                <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Your payment is with the Finance team and the HR Coordinator. Your course opens once both approve it.
+                </p>
+              )}
+              {course.approval_status === 'payment_due' && (
+                <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+                  Complete your payment to send it for approval.
+                </p>
+              )}
               <div className="mt-4">
                 <ProgressBar value={course.progress} label="Course progress" />
               </div>

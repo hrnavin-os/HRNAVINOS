@@ -8,7 +8,7 @@ import { getApiErrorMessage } from '@/services/apiClient'
 import { MY_STUDENT_QUERY_KEY as QUERY_KEY } from '@/hooks/useMyStudent'
 import { formatExactCurrency } from '@/utils/formatters'
 
-const OPTION_LABELS = { full: 'Full Payment', emi: 'EMI' }
+const OPTION_LABELS = { full: 'Full Payment', two_shot: '2 Shot', emi: 'EMI' }
 
 
 function OptionCard({ selected, onSelect, title, price, detail }) {
@@ -30,7 +30,7 @@ function OptionCard({ selected, onSelect, title, price, detail }) {
 export function BuyModal({ course, onClose, onBought }) {
   const queryClient = useQueryClient()
   const [programValue, setProgramValue] = useState(course.programs[0]?.value ?? '')
-  const [option, setOption] = useState(course.full ? 'full' : 'emi')
+  const [option, setOption] = useState(course.full ? 'full' : course.two_shot ? 'two_shot' : 'emi')
   const buy = useMutation({
     mutationFn: () => myPortalService.purchase({ courseCode: course.code, programValue, option }),
     onSuccess: (page) => {
@@ -40,7 +40,7 @@ export function BuyModal({ course, onClose, onBought }) {
   })
 
   return (
-    <Modal isOpen title={`Buy: ${course.title}`} onClose={onClose} maxWidth="max-w-xl">
+    <Modal isOpen title={`Buy: ${course.title}`} onClose={onClose} maxWidth="max-w-3xl">
       <div className="space-y-4">
         {course.programs.length > 1 && (
           <fieldset>
@@ -64,7 +64,7 @@ export function BuyModal({ course, onClose, onBought }) {
 
         <div>
           <p className="mb-2 text-xs font-medium text-slate-600">How would you like to pay?</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             {course.full && (
               <OptionCard
                 selected={option === 'full'}
@@ -72,6 +72,15 @@ export function BuyModal({ course, onClose, onBought }) {
                 title="Full Payment"
                 price={formatExactCurrency(course.full.total)}
                 detail={`Pay once. After placement: ${course.full.after_placement}`}
+              />
+            )}
+            {course.two_shot && (
+              <OptionCard
+                selected={option === 'two_shot'}
+                onSelect={() => setOption('two_shot')}
+                title="2 Shot (Half & Half)"
+                price={`${formatExactCurrency(course.two_shot.installments[0])} × ${course.two_shot.installments.length}`}
+                detail={`Half now, half a month later · ${formatExactCurrency(course.two_shot.total)} in all. After placement: ${course.two_shot.after_placement}`}
               />
             )}
             {course.emi && (

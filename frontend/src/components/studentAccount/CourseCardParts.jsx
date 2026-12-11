@@ -1,4 +1,19 @@
 import { BrainCircuit, Briefcase, Search, Users } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
+
+// Where a bought course stands (MyCourse.approval_status on the server).
+export const COURSE_STATUS = {
+  payment_due: { tone: 'red', label: 'Payment due' },
+  awaiting_approval: { tone: 'amber', label: 'Waiting for approval' },
+  approved: { tone: 'green', label: 'Enrolled' },
+}
+
+export const PLAN_LABELS = { single_shot: 'Full Payment', two_shot: '2 Shot (Half & Half)', emi_6_weeks: 'EMI (6 weeks)' }
+
+export function CourseStatusBadge({ status }) {
+  const look = COURSE_STATUS[status] ?? COURSE_STATUS.payment_due
+  return <Badge tone={look.tone}>{look.label}</Badge>
+}
 
 // One look per course, picked by its position so neighbouring cards differ.
 const BANNERS = [

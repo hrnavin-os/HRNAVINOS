@@ -14,8 +14,15 @@ from pydantic import BaseModel
 from app.models.enums import PaymentPlanOption, StudentStatus
 from app.schemas.student_portal_schema import StudentPaymentSummary, StudentPaymentType
 
-# "full" buys the course on its single-shot plan, "emi" on its weekly EMI plan.
-PurchaseOption = Literal["full", "emi"]
+# "full" buys the course on its single-shot plan, "two_shot" on its two
+# halves a month apart, "emi" on its weekly EMI plan.
+PurchaseOption = Literal["full", "two_shot", "emi"]
+
+# Where a bought course stands, as My Courses and Orders show it:
+#   payment_due        bought, nothing paid (or every payment was rejected)
+#   awaiting_approval  a payment waits on Finance or the HR Coordinator
+#   approved           a payment both have approved: the place is confirmed
+CourseApprovalStatus = Literal["payment_due", "awaiting_approval", "approved"]
 
 
 # ---------- Student ----------
@@ -45,6 +52,7 @@ class CourseOffer(BaseModel):
     after_placement_fee: str
     programs: list[CourseProgram]
     full: CoursePlanOffer | None = None
+    two_shot: CoursePlanOffer | None = None
     emi: CoursePlanOffer | None = None
 
 
@@ -52,6 +60,8 @@ class NextPayment(BaseModel):
     """What the student pays next on the dummy payment screen."""
 
     payment_type: StudentPaymentType
+    # "Full Payment", "Half payment 1 of 2", "EMI installment 3 of 6".
+    label: str
     amount: Decimal
     gst_amount: Decimal
     total: Decimal
@@ -73,6 +83,8 @@ class MyCourse(BaseModel):
     paid_percent: Decimal
     # Finance has approved at least one payment: the place is confirmed.
     confirmed: bool
+    approval_status: CourseApprovalStatus = "payment_due"
+    payment_plan: PaymentPlanOption | None = None
 
 
 class StudentAccountResponse(BaseModel):

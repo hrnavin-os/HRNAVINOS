@@ -44,7 +44,7 @@ function GatewayStep({ due, onPaid }) {
       </div>
       <div className="rounded-xl bg-slate-50 p-4">
         <div className="flex justify-between text-sm text-slate-600">
-          <span>Course fee ({due.payment_type === 'full' ? 'Full Payment' : 'EMI installment'})</span>
+          <span>Course fee ({due.label})</span>
           <span className="tabular-nums">{formatExactCurrency(due.amount)}</span>
         </div>
         <div className="mt-1 flex justify-between text-sm text-slate-600">
@@ -116,7 +116,7 @@ function SuccessStep({ due, receipt, page, onSubmitted }) {
             ['Student', page.name],
             ['Student ID', page.student_code],
             ['Course', page.payments?.course_name],
-            ['Payment', due.payment_type === 'full' ? 'Full Payment' : 'EMI installment'],
+            ['Payment', due.label],
             ['Paid by', methodLabel],
             ['Transaction ID', receipt.transactionId],
             ['Date', formatDateTime(receipt.paidAt)],

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { PaymentModal } from '@/components/studentAccount/PaymentModal'
+import { CourseStatusBadge } from '@/components/studentAccount/CourseCardParts'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { myPortalService } from '@/services/myPortalService'
 import { getApiErrorMessage } from '@/services/apiClient'
@@ -81,7 +82,10 @@ export function OrdersPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs text-slate-500">Course</p>
-            <p className="text-lg font-semibold text-slate-900">{payments.course_name ?? 'Your course'}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-lg font-semibold text-slate-900">{payments.course_name ?? 'Your course'}</p>
+              {page.my_courses[0] && <CourseStatusBadge status={page.my_courses[0].approval_status} />}
+            </div>
             {payments.plan_label && <p className="text-sm text-slate-500">{payments.plan_label}</p>}
           </div>
           {page.next_payment && (
@@ -133,7 +137,9 @@ export function OrdersPage() {
                       <td className="px-4 py-3">
                         <p className="font-medium text-slate-900">{entry.label}</p>
                         <p className="text-xs text-slate-500">
-                          {STUDENT_PAYMENT_TYPE_LABELS[entry.payment_type] ?? 'Payment'}
+                          {entry.payment_type === 'emi' && payments.payment_plan === 'two_shot'
+                            ? 'Half Payment'
+                            : (STUDENT_PAYMENT_TYPE_LABELS[entry.payment_type] ?? 'Payment')}
                           {entry.invoice_number && ` · ${entry.invoice_number}`}
                         </p>
                       </td>

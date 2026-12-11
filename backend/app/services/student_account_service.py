@@ -46,12 +46,19 @@ from app.services.lead_service import LeadService
 from app.services.payment_ledger import GST_RATE, gst_on
 from app.services.student_payment_service import StudentPaymentService
 
-PLAN_FOR_OPTION = {"full": PaymentPlanOption.SINGLE_SHOT, "emi": PaymentPlanOption.EMI_6_WEEKS}
-OPTION_LABELS = {"full": "Full Payment", "emi": "EMI"}
+PLAN_FOR_OPTION = {
+    "full": PaymentPlanOption.SINGLE_SHOT,
+    "two_shot": PaymentPlanOption.TWO_SHOT,
+    "emi": PaymentPlanOption.EMI_6_WEEKS,
+}
+OPTION_LABELS = {"full": "Full Payment", "two_shot": "2 Shot (Half & Half)", "emi": "EMI"}
 
-# How long an EMI student has for their next installment when nobody has
-# promised a date for it: one week, the plan's own rhythm.
-NEXT_INSTALLMENT_AFTER = timedelta(days=7)
+# How long a student has for their next installment when nobody has promised
+# a date for it: the plan's own rhythm, a week on EMI and a month on 2 Shot.
+NEXT_INSTALLMENT_AFTER = {
+    PaymentPlanOption.TWO_SHOT: timedelta(days=30),
+    PaymentPlanOption.EMI_6_WEEKS: timedelta(days=7),
+}
 
 
 def _plan_offer(category: FoundationFormCategory, plan_value: PaymentPlanOption) -> CoursePlanOffer | None:
@@ -105,6 +112,7 @@ class StudentAccountService:
                 after_placement_fee=category.after_placement_fee,
                 programs=by_category[category.code],
                 full=_plan_offer(category, PaymentPlanOption.SINGLE_SHOT),
+                two_shot=_plan_offer(category, PaymentPlanOption.TWO_SHOT),
                 emi=_plan_offer(category, PaymentPlanOption.EMI_6_WEEKS),
             )
             for category in config.categories
@@ -121,20 +129,35 @@ class StudentAccountService:
 
     @staticmethod
     def next_payment(lead: Lead, summary: StudentPaymentSummary | None) -> NextPayment | None:
-        """The whole balance on the Full plan; on EMI the plan's next weekly
-        installment, or whatever is left if that is less."""
+        """The whole balance on the Full plan; on 2 Shot or EMI the plan's
+        next installment, or whatever is left if that is less."""
         if summary is None or not summary.can_submit:
             return None
         pending = Decimal(summary.pending_amount)
         if lead.payment_plan == PaymentPlanOption.SINGLE_SHOT:
-            payment_type, amount = "full", pending
+            payment_type, amount, label = "full", pending, "Full Payment"
         else:
-            paid_so_far = len(summary.entries)
+            # A rejected payment doesn't use up an installment.
+            paid_so_far = sum(1 for entry in summary.entries if entry.status != "rejected")
             planned = summary.plan_installments
             amount = Decimal(planned[paid_so_far]) if paid_so_far < len(planned) else pending
+            # "emi" is the ledger's word for one installment of a plan.
             payment_type, amount = "emi", min(amount, pending)
+            kind = "Half payment" if lead.payment_plan == PaymentPlanOption.TWO_SHOT else "EMI installment"
+            label = f"{kind} {paid_so_far + 1} of {len(planned)}" if paid_so_far < len(planned) else f"{kind} (balance)"
         gst = gst_on(amount, GST_RATE)
-        return NextPayment(payment_type=payment_type, amount=amount, gst_amount=gst, total=amount + gst)
+        return NextPayment(payment_type=payment_type, label=label, amount=amount, gst_amount=gst, total=amount + gst)
+
+    @staticmethod
+    def approval_status(summary: StudentPaymentSummary | None) -> str:
+        """Approved once a payment has both approvals; waiting while one is
+        still with Finance or the HR Coordinator; otherwise payment due."""
+        entries = summary.entries if summary else []
+        if any(entry.invoice_available for entry in entries):
+            return "approved"
+        if any(entry.status != "rejected" for entry in entries):
+            return "awaiting_approval"
+        return "payment_due"
 
     async def _my_course(
         self, lead: Lead, summary: StudentPaymentSummary | None, batch: Batch | None, courses: list[CourseOffer]
@@ -170,6 +193,8 @@ class StudentAccountService:
             classes_total=total,
             paid_percent=_percent(approved, fee),
             confirmed=approved > 0,
+            approval_status=self.approval_status(summary),
+            payment_plan=lead.payment_plan,
         )
 
     async def view(self, user: User) -> StudentAccountResponse:
@@ -256,13 +281,13 @@ class StudentAccountService:
         due = self.next_payment(lead, summary)
         if due is None:
             raise BadRequestError(summary.blocked_reason if summary else "There is nothing to pay right now.")
-        # An EMI installment leaves the rest owing, due a week on unless a
-        # date for it is already promised.
+        # An installment leaves the rest owing, due a week (EMI) or a month
+        # (2 Shot) on unless a date for it is already promised.
         balance_due_at = None
         if due.amount < Decimal(summary.pending_amount) and (
             summary.balance_due_at is None or summary.balance_due_at < local_today()
         ):
-            balance_due_at = local_today() + NEXT_INSTALLMENT_AFTER
+            balance_due_at = local_today() + NEXT_INSTALLMENT_AFTER.get(lead.payment_plan, timedelta(days=7))
 
         await self.payments.submit(
             student,

@@ -102,6 +102,8 @@ async def test_student_sees_the_courses(demo):
         assert course["full"]["payment_plan"] == "single_shot"
         assert course["emi"]["payment_plan"] == "emi_6_weeks"
         assert len(course["emi"]["installments"]) == 6
+        assert course["two_shot"]["payment_plan"] == "two_shot"
+        assert len(course["two_shot"]["installments"]) == 2
 
 
 async def test_full_payment_to_invoice(demo, uploads, auth_headers):
@@ -123,6 +125,7 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     assert mine["batch_name"] == DEMO_BATCH
     assert (mine["classes_held"], mine["classes_total"]) == (0, 2)
     assert mine["confirmed"] is False
+    assert mine["approval_status"] == "payment_due"
     assert page["payments"]["payment_plan"] == "single_shot"
     assert page["next_payment"]["payment_type"] == "full"
     assert float(page["next_payment"]["amount"]) == float(course["full"]["total"])
@@ -148,6 +151,7 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     assert entry["submitted_by_student"] is True
     assert entry["proof_urls"]
     assert page["next_payment"] is None
+    assert page["my_courses"][0]["approval_status"] == "awaiting_approval"
 
     student_record = await Student.find_one({"email": STUDENT})
     lead = await Lead.get(student_record.purchase_lead_id)
@@ -185,6 +189,7 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     assert entry["status"] == "approved"
     [mine] = page["my_courses"]
     assert mine["confirmed"] is True
+    assert mine["approval_status"] == "approved"
     assert float(mine["paid_percent"]) == 100
     assert entry["invoice_available"] is True
     invoice = await demo.get(invoice_url, headers=student)
@@ -259,3 +264,28 @@ async def test_demo_accounts_finish_a_half_done_run(seeded):
     assert await Tutor.find_one({"user_id": teacher.id}) is not None
     page = (await seeded.get(f"{MY}/teacher", headers=await login(seeded, TEACHER))).json()
     assert [b["name"] for b in page["batches"]] == [DEMO_BATCH]
+
+
+async def test_two_shot_pays_half_and_half(demo, uploads):
+    student = await login(demo, STUDENT)
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    course = next(c for c in page["courses"] if c["code"] == "only_recruitment")
+    page = (
+        await demo.post(
+            f"{MY}/student/purchase",
+            headers=student,
+            json={"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "two_shot"},
+        )
+    ).json()
+    half = course["two_shot"]["installments"][0]
+    assert page["payments"]["payment_plan"] == "two_shot"
+    assert page["next_payment"]["label"] == "Half payment 1 of 2"
+    assert float(page["next_payment"]["amount"]) == float(half)
+    assert page["my_courses"][0]["approval_status"] == "payment_due"
+
+    page = (
+        await demo.post(f"{MY}/student/payments", headers=student, data={"mode": "upi"}, files=SCREENSHOT)
+    ).json()
+    assert float(page["payments"]["entries"][0]["amount"]) == float(half)
+    assert float(page["payments"]["pending_amount"]) == float(course["two_shot"]["total"]) - float(half)
+    assert page["my_courses"][0]["approval_status"] == "awaiting_approval"

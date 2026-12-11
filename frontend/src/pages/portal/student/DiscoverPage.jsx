@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
-import { Badge } from '@/components/ui/Badge'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { BuyModal } from '@/components/studentAccount/BuyModal'
 import { PaymentModal } from '@/components/studentAccount/PaymentModal'
-import { CourseBanner, SearchBox } from '@/components/studentAccount/CourseCardParts'
+import { CourseBanner, CourseStatusBadge, SearchBox } from '@/components/studentAccount/CourseCardParts'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { formatExactCurrency } from '@/utils/formatters'
@@ -17,7 +16,7 @@ function matches(course, search) {
   return [course.title, ...course.programs.map((p) => p.name)].some((text) => text.toLowerCase().includes(needle))
 }
 
-/** Every course on offer, to buy Full or on EMI. */
+/** Every course on offer, to buy Full, in 2 Shots or on EMI. */
 export function DiscoverPage() {
   const query = useMyStudent()
   const navigate = useNavigate()
@@ -29,7 +28,7 @@ export function DiscoverPage() {
   if (query.isError) return <ErrorMessage message={getApiErrorMessage(query.error)} />
 
   const page = query.data
-  const owned = new Set(page.my_courses.map((course) => course.course_code))
+  const owned = new Map(page.my_courses.map((course) => [course.course_code, course]))
   const courses = page.courses.filter((course) => matches(course, search))
 
   return (
@@ -37,13 +36,13 @@ export function DiscoverPage() {
       <SearchBox value={search} onChange={setSearch} />
       {!page.can_buy && (
         <p className="mb-4 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-800">
-          You are enrolled in a course. You can buy another once it is complete.
+          You have bought a course. You can buy another once it is complete.
         </p>
       )}
       {courses.length ? (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {courses.map((course, index) => {
-            const isMine = owned.has(course.code)
+            const mine = owned.get(course.code)
             return (
               <article key={course.code} className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <CourseBanner title={course.title} subtitle={course.programs.map((p) => p.name).join(' · ')} index={index} />
@@ -55,6 +54,14 @@ export function DiscoverPage() {
                       <div className="flex justify-between">
                         <dt className="text-slate-600">Full Payment</dt>
                         <dd className="font-semibold tabular-nums">{formatExactCurrency(course.full.total)}</dd>
+                      </div>
+                    )}
+                    {course.two_shot && (
+                      <div className="flex justify-between">
+                        <dt className="text-slate-600">2 Shot (half &amp; half)</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {formatExactCurrency(course.two_shot.installments[0])} × {course.two_shot.installments.length}
+                        </dd>
                       </div>
                     )}
                     {course.emi && (
@@ -71,9 +78,9 @@ export function DiscoverPage() {
                     </div>
                   </dl>
                   <div className="mt-auto flex items-center gap-3 pt-5">
-                    {isMine ? (
+                    {mine ? (
                       <>
-                        <Badge tone="green">Enrolled</Badge>
+                        <CourseStatusBadge status={mine.approval_status} />
                         <Button className="flex-1" onClick={() => navigate('/my/student/courses')}>
                           View Course
                         </Button>
