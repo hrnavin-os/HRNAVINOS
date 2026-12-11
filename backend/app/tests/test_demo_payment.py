@@ -180,3 +180,47 @@ async def test_a_section_scoped_finance_role_sees_portal_payments(demo, uploads)
     assert approved.status_code == 200, approved.text
     listed = await demo.get("/api/v1/leads", params={"finance_approved": "true", "page_size": 100}, headers=finance)
     assert lead_id in {item["id"] for item in listed.json()["items"]}
+
+
+async def test_a_new_order_after_a_lost_lead_goes_to_finance(demo, uploads):
+    """A student enrolled from a lead keeps it as `lead_id`. When that lead is
+    marked Lost they may buy again; the new order's payment must go to the new
+    lead and on to Finance - not onto the Lost one, where Finance never looks."""
+    from app.tests.test_student_teacher_portals import SCREENSHOT
+
+    student = await login(demo, STUDENT)
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    course = next(c for c in page["courses"] if c["emi"])
+    order = {"course_code": course["code"], "program_value": course["programs"][0]["value"], "option": "emi", **AGREE}
+    assert (await demo.post(f"{MY}/student/purchase", headers=student, json=order)).status_code == 200
+    paid = await demo.post(f"{MY}/student/payments", headers=student, data={"mode": "upi"}, files=SCREENSHOT)
+    assert paid.status_code == 200, paid.text
+
+    # Enrolled from it, as the enrolment sync does, then marked Lost by staff.
+    record = await Student.find_one({"email": STUDENT})
+    old = await Lead.get(record.purchase_lead_id)
+    record.lead_id = old.id
+    await record.save()
+    old.status = LeadStatus.LOST
+    await old.save()
+    old_payments = len(old.installments)
+
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    assert page["can_buy"] is True
+    assert (await demo.post(f"{MY}/student/purchase", headers=student, json=order)).status_code == 200
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    assert page["next_payment"] is not None
+    paid = await demo.post(f"{MY}/student/payments", headers=student, data={"mode": "upi"}, files=SCREENSHOT)
+    assert paid.status_code == 200, paid.text
+
+    record = await Student.find_one({"email": STUDENT})
+    new = await Lead.get(record.purchase_lead_id)
+    assert new.id != old.id
+    assert new.status == LeadStatus.FINANCIAL_APPROVAL
+    assert [e.submitted_by_student for e in new.installments if e.kind == "payment"] == [True]
+    # Nothing more on the Lost lead.
+    assert len((await Lead.get(old.id)).installments) == old_payments
+
+    finance = await login(demo, FINANCE)
+    awaiting = await demo.get("/api/v1/leads", params={"awaiting_finance": "true", "page_size": 100}, headers=finance)
+    assert str(new.id) in {item["id"] for item in awaiting.json()["items"]}

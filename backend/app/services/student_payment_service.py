@@ -20,6 +20,7 @@ from app.database.base import utcnow
 from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError
 from app.models.enums import (
     InstallmentPaymentMode,
+    LeadStatus,
     NotificationCategory,
     NotificationType,
     PaymentEntryKind,
@@ -91,12 +92,19 @@ class StudentPaymentService:
     async def lead_of(student: Student) -> Lead | None:
         """The lead holding this student's fee: the one they were enrolled
         from, or failing that the one they opened by buying a course from
-        their login, before Finance's approval enrols them from it."""
-        lead_id = student.lead_id or student.purchase_lead_id
-        if lead_id is None:
-            return None
-        lead = await Lead.get(lead_id)
-        return lead if lead and not lead.is_deleted else None
+        their login, before Finance's approval enrols them from it.
+
+        The one not marked Lost comes first. A student whose enrolled lead was
+        marked Lost keeps it as `lead_id` and may buy again from the portal:
+        that new order is `purchase_lead_id`, and its payments must go to it
+        and on to Finance - not onto the Lost lead, where Finance never looks.
+        Only when every lead is Lost is the first one given, for its history."""
+        leads = []
+        for lead_id in dict.fromkeys(i for i in (student.lead_id, student.purchase_lead_id) if i is not None):
+            lead = await Lead.get(lead_id)
+            if lead is not None and not lead.is_deleted:
+                leads.append(lead)
+        return next((lead for lead in leads if lead.status != LeadStatus.LOST), leads[0] if leads else None)
 
     async def _plan(self, lead: Lead) -> tuple[str | None, str | None, list[Decimal]]:
         """(course name, plan label, the plan's installments as priced). The
