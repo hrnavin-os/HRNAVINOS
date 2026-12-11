@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CirclePlay, IdCard, Lock, ShieldCheck, Video } from 'lucide-react'
@@ -15,19 +15,18 @@ import {
 import { gstOn } from '@/utils/leadPayment'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { StudentLinkServiceContext } from '@/pages/public/studentLinkServiceContext'
+import { studentLinkService } from '@/services/studentPortalService'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { formatDate, formatDateTime, formatExactCurrency } from '@/utils/formatters'
 import { saveBlob } from '@/utils/saveBlob'
 
 function TermsStep({ token, page }) {
   const queryClient = useQueryClient()
-  const service = useContext(StudentLinkServiceContext)
   const [signedName, setSignedName] = useState('')
   const [agreed, setAgreed] = useState(false)
   const [file, setFile] = useState(null)
   const accept = useMutation({
-    mutationFn: () => service.acceptTerms(token, { signedName, agreed, file }),
+    mutationFn: () => studentLinkService.acceptTerms(token, { signedName, agreed, file }),
     onSuccess: (updated) => queryClient.setQueryData(['student-link', token], updated),
   })
 
@@ -91,9 +90,8 @@ function TermsStep({ token, page }) {
 
 function ClassRow({ token, entry, onWatched }) {
   const [error, setError] = useState(null)
-  const service = useContext(StudentLinkServiceContext)
   const open = useMutation({
-    mutationFn: () => service.openRecording(token, entry.id),
+    mutationFn: () => studentLinkService.openRecording(token, entry.id),
   })
 
   async function watch() {
@@ -169,7 +167,6 @@ const SCREENSHOT_TYPES = 'image/jpeg,image/png,image/webp'
 
 function PaymentForm({ token, payments }) {
   const queryClient = useQueryClient()
-  const service = useContext(StudentLinkServiceContext)
   const [paymentType, setPaymentType] = useState('emi')
   const [amount, setAmount] = useState('')
   const [mode, setMode] = useState('upi')
@@ -200,7 +197,7 @@ function PaymentForm({ token, payments }) {
 
   const submit = useMutation({
     mutationFn: () =>
-      service.submitPayment(token, { paymentType, amount, mode, transactionId, balanceDueAt, file }),
+      studentLinkService.submitPayment(token, { paymentType, amount, mode, transactionId, balanceDueAt, file }),
     onSuccess: (updated) => {
       queryClient.setQueryData(['student-link', token], updated)
       setAmount('')
@@ -316,9 +313,8 @@ function PaymentForm({ token, payments }) {
 }
 
 function PaymentsStep({ token, payments }) {
-  const service = useContext(StudentLinkServiceContext)
   const invoice = useMutation({
-    mutationFn: (entry) => service.invoicePdf(token, entry.index),
+    mutationFn: (entry) => studentLinkService.invoicePdf(token, entry.index),
     onSuccess: saveBlob,
   })
   if (!payments) return null
@@ -327,7 +323,7 @@ function PaymentsStep({ token, payments }) {
       <h2 className="text-base font-semibold text-slate-900">Payments</h2>
       <StudentPaymentsPanel
         payments={payments}
-        onDownloadInvoice={service.invoicePdf ? (entry) => invoice.mutate(entry) : undefined}
+        onDownloadInvoice={(entry) => invoice.mutate(entry)}
         busyIndex={invoice.isPending ? invoice.variables?.index : null}
       />
       <ErrorMessage message={invoice.error && getApiErrorMessage(invoice.error)} />
@@ -386,15 +382,9 @@ function StudentIdBadge({ code }) {
  */
 export function StudentLinkPage() {
   const { token } = useParams()
-  return <StudentLinkView token={token} />
-}
-
-/** The page itself, for a given token; `banner` is shown above the card's content. */
-export function StudentLinkView({ token, banner = null }) {
-  const service = useContext(StudentLinkServiceContext)
   const query = useQuery({
     queryKey: ['student-link', token],
-    queryFn: () => service.get(token),
+    queryFn: () => studentLinkService.get(token),
     retry: false,
   })
 
@@ -405,7 +395,6 @@ export function StudentLinkView({ token, banner = null }) {
       subtitle={page ? [page.course_name, page.batch_name].filter(Boolean).join(' · ') || 'HRNAVINOS' : 'HRNAVINOS'}
       wide
     >
-      {banner}
       {query.isLoading ? (
         <div className="py-6">
           <LoadingSpinner />

@@ -10,7 +10,6 @@ import { FormCollectionPage } from '@/pages/leads/FormCollectionPage'
 import { FoundationFormPage } from '@/pages/public/FoundationFormPage'
 import { InductionFormPage } from '@/pages/public/InductionFormPage'
 import { StudentLinkPage } from '@/pages/public/StudentLinkPage'
-import { DemoStudentPage } from '@/pages/public/DemoStudentPage'
 import { StudentPortalPage } from '@/pages/studentPortal/StudentPortalPage'
 import { MarketingBoardPage } from '@/pages/marketing/MarketingBoardPage'
 import { AdmissionsPage } from '@/pages/admissions/AdmissionsPage'
@@ -55,9 +54,6 @@ export function AppRoutes() {
           short (/s/) because it is typed into WhatsApp messages and read off
           phones. */}
       <Route path="/s/:token" element={<StudentLinkPage />} />
-      {/* The same page with a made-up student and no backend, for showing
-          what a student sees. Nothing on it is saved. */}
-      <Route path="/demo-student" element={<DemoStudentPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
