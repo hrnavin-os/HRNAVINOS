@@ -1,5 +1,6 @@
 import { ImagePlus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { FIELD_LABEL, Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { mediaUrl } from '@/constants/courseVideo'
@@ -16,9 +17,25 @@ export function CoursePageTab({ programId, draft, onChange, onBusy }) {
   // onChange takes a function of the draft as it is when it runs: an upload
   // can finish after other fields here have changed.
   const set = (patch) => onChange((current) => ({ ...current, ...patch }))
+  const [confirm, confirmDialog] = useConfirm()
+
+  async function deleteThumbnail() {
+    const confirmed = await confirm({
+      title: 'Delete thumbnail?',
+      message: (
+        <>
+          <p>The course thumbnail will be deleted. Students will see a plain placeholder until you upload a new one.</p>
+          <p className="mt-2 text-xs text-slate-500">Takes effect when you click Save Changes.</p>
+        </>
+      ),
+      confirmLabel: 'Delete thumbnail',
+    })
+    if (confirmed) set({ thumbnail_url: null })
+  }
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-800">Course page</h2>
         <Input
@@ -67,8 +84,9 @@ export function CoursePageTab({ programId, draft, onChange, onBusy }) {
               onUploaded={(result) => set({ thumbnail_url: result.url })}
             />
             {draft.thumbnail_url && (
-              <Button type="button" variant="ghost" onClick={() => set({ thumbnail_url: null })} aria-label="Remove thumbnail">
+              <Button type="button" variant="reject" onClick={deleteThumbnail}>
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Delete
               </Button>
             )}
           </div>
