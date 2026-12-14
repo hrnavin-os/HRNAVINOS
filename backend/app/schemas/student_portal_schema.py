@@ -236,6 +236,19 @@ class StudentSessionRow(AttendanceFacts):
     held: bool
 
 
+class PortalLoginStatus(BaseModel):
+    """The student's Student Portal login, as staff see it."""
+
+    # "active", "closed" (marked Lost) or "none" (no login, see `note`).
+    state: str
+    email: str | None = None
+    # Whether the password is still the lead's mobile number. False once the
+    # student has chosen a password of their own.
+    password_is_mobile: bool | None = None
+    # Why there is no login, or anything else staff should know about it.
+    note: str | None = None
+
+
 class PortalStudentDetail(BaseModel):
     id: uuid.UUID
     name: str
@@ -256,6 +269,7 @@ class PortalStudentDetail(BaseModel):
     # None for a student not enrolled from a lead (made on the Students page),
     # whose fee isn't kept on a payment ledger.
     payments: StudentPaymentSummary | None = None
+    portal_login: PortalLoginStatus | None = None
 
 
 # ---------- Writes ----------

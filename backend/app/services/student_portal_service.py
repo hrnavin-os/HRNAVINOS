@@ -66,6 +66,7 @@ from app.services.class_attendance_service import (
 from app.services.meet_attendance_service import MeetSyncError, format_meeting_code, normalize_meeting_code
 from app.services.storage_service import StorageService
 from app.services.student_enrollment_service import StudentEnrollmentService
+from app.services.student_login_service import StudentLoginService
 from app.services.student_payment_service import StudentPaymentService
 
 PORTAL_PATH = "/s/{token}"
@@ -407,6 +408,7 @@ class StudentPortalService:
             portal_path=portal_path(student),
             student_code=student.student_code,
             payments=await StudentPaymentService().summary(student),
+            portal_login=await StudentLoginService().status(student),
             totals=_totals(student.id, sessions, rows, today),
             sessions=[
                 StudentSessionRow(

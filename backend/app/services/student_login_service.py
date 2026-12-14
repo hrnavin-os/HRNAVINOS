@@ -25,6 +25,7 @@ from app.models.lead import Lead
 from app.models.student import Student
 from app.models.user import User
 from app.repositories.role_repository import RoleRepository
+from app.schemas.student_portal_schema import PortalLoginStatus
 from app.services.audit_service import AuditService
 from app.utils.phone import normalize_phone
 
@@ -173,6 +174,52 @@ class StudentLoginService:
             entity_id=str(user.id),
             changes={field: "updated" if field == "password_hash" else value for field, value in changes.items()},
         )
+
+    async def status(self, student: Student) -> PortalLoginStatus:
+        """The student's login as staff see it - and, when there is none, why.
+        Brings the login up to date with the lead first, so what is shown is
+        what the student meets when they sign in."""
+        lead = await Lead.get(student.lead_id) if student.lead_id else None
+        if lead is not None and not lead.is_deleted and lead.status == LeadStatus.BATCH_CONFIRMATION:
+            await self.ensure_logins([lead])
+            student = await Student.get(student.id) or student
+
+        user = await User.get(student.user_id) if student.user_id else None
+        if user is not None and not user.is_deleted:
+            mobile = normalize_phone(lead.phone) if lead else None
+            return PortalLoginStatus(
+                state="closed" if await is_lost(student) else "active" if user.is_active else "none",
+                email=user.email,
+                password_is_mobile=bool(mobile and user.password_hash and verify_password(mobile, user.password_hash)),
+                note=None if user.is_active else "The login has been deactivated.",
+            )
+        return PortalLoginStatus(state="none", note=await self._why_none(student, lead))
+
+    async def _why_none(self, student: Student, lead: Lead | None) -> str:
+        if lead is None or lead.is_deleted:
+            return "Not enrolled from a lead, so no login is made for them."
+        if lead.status != LeadStatus.BATCH_CONFIRMATION:
+            return "Their lead is not at Batch Confirmation."
+        if lead.reviewed is False:
+            return "Their lead has not been reviewed yet."
+        email, password = self._credentials(student, lead)
+        if not email:
+            return "Their lead has no email. Add one to make the login."
+        if not password:
+            return "Their lead has no mobile number. Add one to make the login."
+        if student.is_deleted:
+            return "The student was removed from the Student Portal."
+        other = await User.find_one({"email": email})
+        if other is not None:
+            if other.is_deleted:
+                return f"{email} belongs to a deleted account. Restore or rename it to free the email."
+            role = await self.roles.get_by_id(other.role_id, include_deleted=True) if other.role_id else None
+            if role is None or role.name != STUDENT_ROLE:
+                return f"{email} already belongs to a {role.name if role else 'staff'} account."
+            return f"{email} already belongs to another student's login."
+        if await self.roles.get_by_name(STUDENT_ROLE) is None:
+            return "There is no Student role. Create it to make student logins."
+        return "Not made yet. It is made the next time the student signs in."
 
     @staticmethod
     async def provision_for(email: str) -> None:

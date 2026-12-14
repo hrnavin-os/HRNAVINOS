@@ -139,3 +139,27 @@ async def test_a_password_the_student_chose_is_kept(seeded):
     await lead.save()
     assert (await sign_in(client, "kavi@mail.com", "9000000042")).status_code == 401
     assert (await sign_in(client, "kavi@mail.com", "MyOwnPass!1")).status_code == 200
+
+
+async def test_staff_see_the_students_portal_login_or_why_there_is_none(seeded, auth_headers):
+    client = seeded
+    ok = await make_lead("Hari", "9000000051", "hari@mail.com")
+    blocked = await make_lead("Indu", "9000000052", "staffmail@mail.com")
+    hr = await Role.find_one({"name": "HR Coordinator"})
+    await User(email="staffmail@mail.com", first_name="S", password_hash=hash_password("x"), role_id=hr.id).insert()
+    no_email = await make_lead("Jaya", "9000000053", None)
+    assert (await client.get("/api/v1/student-portal/batches", headers=auth_headers)).status_code == 200
+
+    async def login_of(lead):
+        student = await Student.find_one({"lead_id": lead.id})
+        response = await client.get(f"/api/v1/student-portal/students/{student.id}", headers=auth_headers)
+        assert response.status_code == 200, response.text
+        return response.json()["portal_login"]
+
+    assert await login_of(ok) == {
+        "state": "active", "email": "hari@mail.com", "password_is_mobile": True, "note": None,
+    }
+    blocked_login = await login_of(blocked)
+    assert blocked_login["state"] == "none"
+    assert "HR Coordinator" in blocked_login["note"]
+    assert "no email" in (await login_of(no_email))["note"]
