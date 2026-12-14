@@ -12,6 +12,40 @@ import { useMyStudent } from '@/hooks/useMyStudent'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { formatExactCurrency } from '@/utils/formatters'
 
+// The course picked out as Most popular: the full program, Recruitment +
+// Generalist + Internship. Matched by its pricing category's code, which
+// stays put when the admins rename or reprice it.
+const FEATURED_COURSE = 'generalist_internship'
+
+const normalized = (text) => text.replace(/\bHR\s+/gi, '').replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** One card per program. A pricing category teaching two programs, such as
+ * "HR Recruitment + Internship (OR) HR Recruitment + HR Generalist", is two
+ * courses to the student, so it becomes two cards at the same prices. Each
+ * takes its own half of the category's title when the title names it. */
+function courseCards(courses) {
+  return courses.flatMap((course, index) => {
+    if (course.programs.length <= 1) return [{ ...course, key: course.code, index }]
+    const parts = course.title.split(/\s*\(OR\)\s*/i)
+    return course.programs.map((program) => ({
+      ...course,
+      key: `${course.code}:${program.value}`,
+      index,
+      title: parts.find((part) => normalized(part) === normalized(program.name)) ?? program.name,
+      programs: [program],
+      shared: true,
+    }))
+  })
+}
+
+/** The student's bought course, on the card for its program. */
+function ownedCourse(card, myCourses) {
+  return myCourses.find(
+    (mine) =>
+      mine.course_code === card.code && (!card.shared || mine.program_name === card.programs[0].name),
+  )
+}
+
 function matches(course, search) {
   const needle = search.trim().toLowerCase()
   if (!needle) return true
@@ -62,13 +96,12 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
   const [choice, setChoice] = useState(options[0]?.key)
   const selected = options.find((option) => option.key === choice) ?? options[0]
   const afterPlacement = selected?.afterPlacement ?? course.after_placement_fee
-  const includes = course.programs.length > 1 ? 'Choose one track:' : 'What you get:'
 
   return (
     <article
-      className={`relative flex flex-col rounded-[28px] p-6 sm:p-7 ${
+      className={`relative flex flex-col rounded-[28px] p-6 sm:p-7 xl:p-6 ${
         featured
-          ? 'bg-slate-900 text-white shadow-[0_30px_60px_-30px_rgba(37,99,235,.45)] ring-2 ring-brand-500 lg:-mt-4 lg:mb-4'
+          ? 'bg-slate-900 text-white shadow-[0_30px_60px_-30px_rgba(37,99,235,.45)] ring-2 ring-brand-500 xl:-mt-4 xl:mb-4'
           : 'border border-slate-200 bg-white shadow-sm'
       }`}
     >
@@ -90,8 +123,8 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
 
       {selected && (
         <>
-          <div className="mt-6 flex items-end gap-1.5">
-            <span className={`font-display text-4xl font-extrabold tabular-nums ${featured ? 'text-white' : 'text-slate-900'}`}>
+          <div className="mt-6 flex flex-wrap items-end gap-x-1.5">
+            <span className={`font-display text-4xl font-extrabold tabular-nums xl:text-3xl ${featured ? 'text-white' : 'text-slate-900'}`}>
               {selected.price}
             </span>
             <span className={`mb-1.5 text-sm font-semibold ${featured ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -136,7 +169,7 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
       <div className={`my-6 h-px ${featured ? 'bg-white/10' : 'bg-slate-200'}`} />
 
       <p className={`text-xs font-bold uppercase tracking-wider ${featured ? 'text-brand-300' : 'text-brand-600'}`}>
-        {includes}
+        What you get:
       </p>
       <ul className="mt-3 space-y-2.5 text-sm">
         {course.programs.map((program) => (
@@ -196,11 +229,7 @@ export function DiscoverPage() {
   if (query.isError) return <ErrorMessage message={getApiErrorMessage(query.error)} />
 
   const page = query.data
-  const owned = new Map(page.my_courses.map((course) => [course.course_code, course]))
-  const position = new Map(page.courses.map((course, index) => [course.code, index]))
-  const courses = page.courses.filter((course) => matches(course, search))
-  // The middle plan of three is the one picked out, as on a pricing page.
-  const featuredCode = page.courses.length >= 3 ? page.courses[1].code : null
+  const courses = courseCards(page.courses).filter((course) => matches(course, search))
 
   return (
     <div>
@@ -224,14 +253,14 @@ export function DiscoverPage() {
       )}
 
       {courses.length ? (
-        <div className="grid items-start gap-6 pt-2 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-start gap-6 pt-2 md:grid-cols-2 xl:grid-cols-4 xl:gap-5">
           {courses.map((course) => (
             <PlanCard
-              key={course.code}
+              key={course.key}
               course={course}
-              index={position.get(course.code) ?? 0}
-              featured={course.code === featuredCode}
-              mine={owned.get(course.code)}
+              index={course.index}
+              featured={course.code === FEATURED_COURSE}
+              mine={ownedCourse(course, page.my_courses)}
               page={page}
               onBuy={(option) => setBuying({ course, option })}
               onPay={() => setPaying(true)}
