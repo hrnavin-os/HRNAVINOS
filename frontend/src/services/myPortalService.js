@@ -44,6 +44,11 @@ export const myPortalService = {
     const { data } = await apiClient.post(`/my/student/classes/${sessionId}/recording`)
     return data.url
   },
+  // Ticks a recorded lesson of the course as done (or not). Returns the page.
+  setLessonCompleted: async (lessonId, completed) => {
+    const { data } = await apiClient.put(`/my/student/lessons/${lessonId}/progress`, { completed })
+    return data
+  },
   invoicePdf: async (index) => {
     const response = await apiClient.get(`/my/student/payments/${index}/invoice.pdf`, { responseType: 'blob' })
     return blobDownload(response, 'invoice.pdf')

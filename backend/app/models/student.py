@@ -177,6 +177,11 @@ class Student(BaseDocument):
     # their resume and profile links. See StudentAccountService.save_profile.
     profile: StudentProfile = Field(default_factory=StudentProfile)
 
+    # The recorded lessons of their program's course the student has marked
+    # complete (CourseLesson.id). A lesson removed from the course simply
+    # stops counting; its id here is harmless.
+    completed_lessons: list[uuid.UUID] = Field(default_factory=list)
+
     class Settings:
         name = "students"
         indexes = [

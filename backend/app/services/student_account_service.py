@@ -25,6 +25,7 @@ from app.models.class_session import ClassSession
 from app.models.enums import InstallmentPaymentMode, LeadSource, LeadStatus, PaymentPlanOption
 from app.models.foundation_form_config import FoundationFormCategory, FoundationFormPlan
 from app.models.lead import Lead
+from app.models.program import Program
 from app.database.base import utcnow
 from app.models.student import Student, StudentDocument, StudentLinks, StudentProfile
 from app.models.tutor import Tutor
@@ -42,6 +43,10 @@ from app.schemas.student_account_schema import (
     NextPayment,
     PurchaseRequest,
     StudentAccountResponse,
+    StudentCourseContent,
+    StudentCourseLesson,
+    StudentCourseModule,
+    StudentCourseResource,
     StudentProfileUpdate,
 )
 from app.services.storage_service import StorageService
@@ -242,6 +247,44 @@ class StudentAccountService:
             payment_plan=lead.payment_plan,
         )
 
+    @staticmethod
+    def course_content(program: Program, student: Student) -> StudentCourseContent:
+        """The program's course page and curriculum for this student: its
+        published lessons only, each with whether the student has completed
+        it. A module with nothing published is left out."""
+        course = program.course
+        done = set(student.completed_lessons)
+        modules = []
+        for module in course.modules:
+            lessons = [
+                StudentCourseLesson(
+                    id=lesson.id,
+                    title=lesson.title,
+                    description=lesson.description,
+                    video_url=lesson.video_url,
+                    duration_seconds=lesson.duration_seconds,
+                    resources=[StudentCourseResource(**resource.model_dump()) for resource in lesson.resources],
+                    completed=lesson.id in done,
+                )
+                for lesson in module.lessons
+                if lesson.is_published
+            ]
+            if lessons:
+                modules.append(StudentCourseModule(id=module.id, title=module.title, lessons=lessons))
+        lessons = [lesson for module in modules for lesson in module.lessons]
+        return StudentCourseContent(
+            subtitle=course.subtitle,
+            thumbnail_url=course.thumbnail_url,
+            intro_video_url=course.intro_video_url,
+            level=course.level,
+            language=course.language,
+            learning_outcomes=course.learning_outcomes,
+            requirements=course.requirements,
+            modules=modules,
+            lessons_total=len(lessons),
+            lessons_completed=sum(1 for lesson in lessons if lesson.completed),
+        )
+
     async def view(self, user: User) -> StudentAccountResponse:
         student = await self.student_for(user)
         lead = await self.payments.lead_of(student)
@@ -254,6 +297,11 @@ class StudentAccountService:
         terms = await AttendanceBoardService().get_document()
         my_courses = [await self._my_course(lead, summary, batch, courses)] if holds else []
         opened = any(course.approval_status == "approved" for course in my_courses)
+        program = (
+            await self.programs.get_by_value(lead.program_interest)
+            if opened and lead and lead.program_interest
+            else None
+        )
         return StudentAccountResponse(
             id=student.id,
             name=student.full_name,
@@ -274,6 +322,7 @@ class StudentAccountService:
             classes=await StudentPortalService().classes_for(student, batch)
             if opened and batch and student.terms
             else [],
+            course_content=self.course_content(program, student) if program else None,
             profile=student.profile,
             photo_url=user.avatar_url,
         )
@@ -288,6 +337,26 @@ class StudentAccountService:
         if self.approval_status(summary) != "approved":
             raise ForbiddenError("Your course opens once Finance and the HR Coordinator approve your payment.")
         return await StudentPortalService().open_recording_for(student, session_id)
+
+    async def set_lesson_completed(self, user: User, lesson_id: uuid.UUID, completed: bool) -> StudentAccountResponse:
+        """Ticks a recorded lesson of the student's course as done, or
+        unticks it. Only once the course is approved, and only a published
+        lesson of the student's own program."""
+        student = await self.student_for(user)
+        lead = await self.payments.lead_of(student)
+        summary = await self.payments.summary(student, lead) if self._holds_course(lead) else None
+        if self.approval_status(summary) != "approved":
+            raise ForbiddenError("Your course opens once Finance and the HR Coordinator approve your payment.")
+        program = await self.programs.get_by_value(lead.program_interest) if lead.program_interest else None
+        lesson = next(
+            (entry for entry in (program.course.lessons() if program else []) if entry.id == lesson_id),
+            None,
+        )
+        if lesson is None or not lesson.is_published:
+            raise NotFoundError("Lesson not found.")
+        operator = "$addToSet" if completed else "$pull"
+        await Student.get_motor_collection().update_one({"_id": student.id}, {operator: {"completed_lessons": lesson_id}})
+        return await self.view(user)
 
     # ---------- My Profile ----------
 

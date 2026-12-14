@@ -44,18 +44,26 @@ export function CourseIcon({ index = 0, size = 'h-12 w-12' }) {
  * and a play button. Drawn rather than an image, so every course has one.
  * `large` is the size the course page's player shows it at.
  */
-export function CourseThumbnail({ index = 0, title, caption = 'Course introduction', large = false }) {
+// `image`: the course's own thumbnail (set on Programs > Edit > Course Page),
+// shown in place of the drawn cover when there is one.
+export function CourseThumbnail({ index = 0, title, caption = 'Course introduction', large = false, image = null }) {
   const look = courseLook(index)
   const Icon = look.icon
   return (
     <div className={`relative aspect-video w-full overflow-hidden bg-linear-to-br ${look.cover}`}>
-      <span aria-hidden="true" className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
-      <span aria-hidden="true" className="absolute -bottom-20 -left-12 h-52 w-52 rounded-full bg-black/10" />
-      <Icon
-        aria-hidden="true"
-        strokeWidth={1.25}
-        className={`absolute text-white/15 ${large ? '-right-4 bottom-0 h-64 w-64' : '-right-3 -bottom-3 h-36 w-36'}`}
-      />
+      {image ? (
+        <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        <>
+          <span aria-hidden="true" className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
+          <span aria-hidden="true" className="absolute -bottom-20 -left-12 h-52 w-52 rounded-full bg-black/10" />
+          <Icon
+            aria-hidden="true"
+            strokeWidth={1.25}
+            className={`absolute text-white/15 ${large ? '-right-4 bottom-0 h-64 w-64' : '-right-3 -bottom-3 h-36 w-36'}`}
+          />
+        </>
+      )}
       <span className="absolute inset-0 flex items-center justify-center">
         <span
           className={`flex items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-xl ring-8 ring-white/25 transition-transform group-hover:scale-110 ${

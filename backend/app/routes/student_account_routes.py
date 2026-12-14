@@ -14,6 +14,7 @@ from app.core.dependencies import RequireRoles
 from app.models.enums import InstallmentPaymentMode
 from app.models.user import User
 from app.schemas.student_account_schema import (
+    LessonProgressUpdate,
     PurchaseRequest,
     StudentAccountResponse,
     StudentProfileUpdate,
@@ -77,6 +78,14 @@ async def download_invoice(index: int, user: User = Depends(student_only)) -> Re
 async def open_recording(session_id: uuid.UUID, user: User = Depends(student_only)) -> RecordingLinkResponse:
     """A class recording of the student's batch, counted as opened."""
     return RecordingLinkResponse(url=await StudentAccountService().open_recording(user, session_id))
+
+
+@router.put("/student/lessons/{lesson_id}/progress", response_model=StudentAccountResponse)
+async def lesson_progress(
+    lesson_id: uuid.UUID, payload: LessonProgressUpdate, user: User = Depends(student_only)
+) -> StudentAccountResponse:
+    """Marks a recorded lesson of the student's course complete, or not."""
+    return await StudentAccountService().set_lesson_completed(user, lesson_id, payload.completed)
 
 
 @router.put("/student/profile", response_model=StudentAccountResponse)

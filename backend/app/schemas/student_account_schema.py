@@ -98,6 +98,50 @@ class MyCourse(BaseModel):
     payment_plan: PaymentPlanOption | None = None
 
 
+class StudentCourseResource(BaseModel):
+    kind: Literal["file", "link"]
+    title: str
+    url: str
+
+
+class StudentCourseLesson(BaseModel):
+    """A recorded lesson of the student's course, with whether they have
+    marked it complete. Draft lessons are never sent."""
+
+    id: uuid.UUID
+    title: str
+    description: str | None
+    video_url: str | None
+    duration_seconds: int | None
+    resources: list[StudentCourseResource]
+    completed: bool
+
+
+class StudentCourseModule(BaseModel):
+    id: uuid.UUID
+    title: str
+    lessons: list[StudentCourseLesson]
+
+
+class StudentCourseContent(BaseModel):
+    """The program's course page and curriculum, as the student sees it."""
+
+    subtitle: str | None
+    thumbnail_url: str | None
+    intro_video_url: str | None
+    level: str | None
+    language: str | None
+    learning_outcomes: list[str]
+    requirements: list[str]
+    modules: list[StudentCourseModule]
+    lessons_total: int
+    lessons_completed: int
+
+
+class LessonProgressUpdate(BaseModel):
+    completed: bool = True
+
+
 class StudentAccountResponse(BaseModel):
     id: uuid.UUID
     name: str
@@ -121,6 +165,9 @@ class StudentAccountResponse(BaseModel):
     # Their batch's classes, the lessons of the course page. Empty until the
     # bought course is approved by both Finance and the HR Coordinator.
     classes: list[PublicClass] = []
+    # The program's recorded course: its introduction and its modules of
+    # lessons. Like `classes`, None until the course is approved.
+    course_content: StudentCourseContent | None = None
     # What the student has filled in on My Profile.
     profile: StudentProfile = StudentProfile()
     # Their profile picture, served from /uploads; None until they add one.

@@ -1,13 +1,20 @@
 """HTTP routes for the Programs Management module."""
 import uuid
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 
 from app.core.dependencies import RequirePermissions
 from app.models.user import User
 from app.permissions.permission_codes import Permissions
 from app.schemas.common import MessageResponse, PaginatedResponse, PaginationParams
-from app.schemas.program_schema import ProgramCreate, ProgramResponse, ProgramUpdate
+from app.schemas.program_schema import (
+    CourseUploadKind,
+    CourseUploadResponse,
+    ProgramCourse,
+    ProgramCreate,
+    ProgramResponse,
+    ProgramUpdate,
+)
 from app.services.program_service import ProgramService
 
 router = APIRouter(prefix="/programs", tags=["Programs Management"])
@@ -61,3 +68,37 @@ async def delete_program(
 ) -> MessageResponse:
     await ProgramService().delete(program_id, actor_id=actor.id)
     return MessageResponse(message="Program deleted successfully.")
+
+
+# ---------- Course page and curriculum ----------
+# Editing the course is editing the program, so it takes the same permission.
+
+
+@router.get("/{program_id}/course", response_model=ProgramCourse)
+async def get_program_course(
+    program_id: uuid.UUID,
+    actor: User = Depends(RequirePermissions(Permissions.PROGRAMS_VIEW)),
+) -> ProgramCourse:
+    return await ProgramService().course(program_id)
+
+
+@router.put("/{program_id}/course", response_model=ProgramCourse)
+async def save_program_course(
+    program_id: uuid.UUID,
+    payload: ProgramCourse,
+    actor: User = Depends(RequirePermissions(Permissions.PROGRAMS_UPDATE)),
+) -> ProgramCourse:
+    """The whole course page and curriculum, as the editor has it."""
+    return await ProgramService().save_course(program_id, payload, actor_id=actor.id)
+
+
+@router.post("/{program_id}/course/uploads", response_model=CourseUploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_program_course_file(
+    program_id: uuid.UUID,
+    kind: CourseUploadKind = Form(),
+    file: UploadFile = File(),
+    actor: User = Depends(RequirePermissions(Permissions.PROGRAMS_UPDATE)),
+) -> CourseUploadResponse:
+    """A lesson video (MP4/WEBM), a lesson handout or the course thumbnail.
+    Returns its URL for the editor to save into the course."""
+    return await ProgramService().upload_course_file(program_id, kind, file)
