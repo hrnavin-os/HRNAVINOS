@@ -109,3 +109,33 @@ async def test_a_student_marked_lost_cannot_sign_in(seeded, auth_headers):
 
     # Staff never get blocked by this, whatever their leads say.
     assert (await client.get("/api/v1/leads", headers=auth_headers)).status_code == 200
+
+
+async def test_the_login_follows_the_leads_email_and_mobile(seeded):
+    client = seeded
+    # Enrolled under a mistyped email and an old number, with a stray space.
+    lead = await make_lead("Praveen Raja", "97902 45670", "praveenraja2221@gmail.con ")
+    assert (await sign_in(client, "praveenraja2221@gmail.con", "9790245670")).status_code == 200
+
+    # Staff correct both on the lead: the student signs in with what the lead says now.
+    lead.email = "Praveenraja2221@gmail.com"
+    lead.phone = "+91 97902 45676"
+    await lead.save()
+    response = await sign_in(client, "Praveenraja2221@gmail.com", "9790245676")
+    assert response.status_code == 200, response.text
+    assert (await sign_in(client, "praveenraja2221@gmail.com", "9790245670")).status_code == 401
+    assert await User.find({"email": {"$regex": "^praveenraja"}}).count() == 1
+
+
+async def test_a_password_the_student_chose_is_kept(seeded):
+    client = seeded
+    lead = await make_lead("Kavi", "9000000041", "kavi@mail.com")
+    assert (await sign_in(client, "kavi@mail.com", "9000000041")).status_code == 200
+    user = await User.find_one({"email": "kavi@mail.com"})
+    user.password_hash = hash_password("MyOwnPass!1")
+    await user.save()
+
+    lead.phone = "9000000042"
+    await lead.save()
+    assert (await sign_in(client, "kavi@mail.com", "9000000042")).status_code == 401
+    assert (await sign_in(client, "kavi@mail.com", "MyOwnPass!1")).status_code == 200

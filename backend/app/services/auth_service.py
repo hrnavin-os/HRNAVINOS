@@ -35,11 +35,15 @@ class AuthService:
         self, *, email: str, password: str, ip_address: str | None, user_agent: str | None
     ) -> TokenResponse:
         user = await self.users.get_by_email(email)
-        if user is None:
-            # A student at Batch Confirmation signing in before anybody opened
-            # the Student Portal: their login is made now, from their lead.
-            from app.services.student_login_service import StudentLoginService
+        from app.services.student_login_service import StudentLoginService, is_student_login
 
+        if user is None or (
+            not (user.password_hash and verify_password(password, user.password_hash))
+            and await is_student_login(user)
+        ):
+            # A student at Batch Confirmation signing in before anybody opened
+            # the Student Portal, or after staff corrected their email or mobile
+            # number on the lead: their login is made or brought up to date now.
             await StudentLoginService.provision_for(email)
             user = await self.users.get_by_email(email)
 
