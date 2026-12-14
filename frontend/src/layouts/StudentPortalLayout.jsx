@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, GraduationCap, House, LogOut, UserRound } from 'lucide-react'
+import { MEDIA_BASE_URL } from '@/constants/config'
 import { useAuth } from '@/hooks/useAuth'
+import { useMyStudent } from '@/hooks/useMyStudent'
 import { STUDENT_SECTIONS } from '@/constants/studentSections'
 
 const HOME = '/my/student/home'
@@ -35,7 +37,7 @@ function Brand() {
   )
 }
 
-function ProfileMenu({ user, name, onLogout }) {
+function ProfileMenu({ user, name, photoUrl, onLogout }) {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
 
@@ -61,9 +63,13 @@ function ProfileMenu({ user, name, onLogout }) {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-indigo-500 text-xs font-bold text-white">
-          {initialsOf(user, 'S')}
-        </span>
+        {photoUrl ? (
+          <img src={`${MEDIA_BASE_URL}${photoUrl}`} alt="" className="h-8 w-8 rounded-full object-cover" />
+        ) : (
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-indigo-500 text-xs font-bold text-white">
+            {initialsOf(user, 'S')}
+          </span>
+        )}
         <span className="hidden max-w-36 truncate text-sm font-semibold text-slate-800 sm:block">{name}</span>
         <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
       </button>
@@ -110,6 +116,8 @@ function ProfileMenu({ user, name, onLogout }) {
  */
 export function StudentPortalLayout() {
   const { user, logout } = useAuth()
+  // The same page every section reads, so a new photo shows here at once.
+  const student = useMyStudent()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -126,7 +134,7 @@ export function StudentPortalLayout() {
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-[var(--student-ground)]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
           <Brand />
-          <ProfileMenu user={user} name={name} onLogout={signOut} />
+          <ProfileMenu user={user} name={name} photoUrl={student.data?.photo_url} onLogout={signOut} />
         </div>
       </header>
 

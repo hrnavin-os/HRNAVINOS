@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, FileText, IdCard, Mail, Pencil, Phone, Trash2, Upload } from 'lucide-react'
+import { Camera, ExternalLink, FileText, IdCard, Loader2, Mail, Pencil, Phone, Trash2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
@@ -261,9 +261,7 @@ export function ProfilePage() {
       <section className="relative overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
         <div aria-hidden="true" className="h-28 bg-linear-to-r from-brand-800 via-brand-700 to-brand-500" />
         <div className="flex flex-col gap-4 px-6 pb-6 sm:flex-row sm:items-end">
-          <span className="-mt-12 flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-linear-to-br from-brand-400 to-brand-700 text-3xl font-extrabold text-white ring-4 ring-white">
-            {initials}
-          </span>
+          <ProfilePhoto photoUrl={page.photo_url} initials={initials} name={page.name} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-2xl font-extrabold text-slate-900">{page.name}</h2>
@@ -410,6 +408,84 @@ export function ProfilePage() {
           )}
         </Card>
       </div>
+    </div>
+  )
+}
+
+/** The student's picture, or their initials until they add one. The camera
+ * button picks a new image; it replaces the old one straight away. */
+function ProfilePhoto({ photoUrl, initials, name }) {
+  const queryClient = useQueryClient()
+  const fileInput = useRef(null)
+
+  const onSuccess = (page) => queryClient.setQueryData(MY_STUDENT_QUERY_KEY, page)
+  const upload = useMutation({ mutationFn: myPortalService.uploadPhoto, onSuccess })
+  const remove = useMutation({ mutationFn: myPortalService.removePhoto, onSuccess })
+  const busy = upload.isPending || remove.isPending
+  const error = upload.error ?? remove.error
+
+  function pick(event) {
+    const [file] = event.target.files
+    event.target.value = ''
+    if (file) {
+      remove.reset()
+      upload.mutate(file)
+    }
+  }
+
+  return (
+    <div className="-mt-12 shrink-0">
+      <div className="relative h-24 w-24">
+        {photoUrl ? (
+          <img
+            src={`${MEDIA_BASE_URL}${photoUrl}`}
+            alt={name}
+            className="h-24 w-24 rounded-3xl object-cover ring-4 ring-white"
+          />
+        ) : (
+          <span className="flex h-24 w-24 items-center justify-center rounded-3xl bg-linear-to-br from-brand-400 to-brand-700 text-3xl font-extrabold text-white ring-4 ring-white">
+            {initials}
+          </span>
+        )}
+        {busy && (
+          <span className="absolute inset-0 flex items-center justify-center rounded-3xl bg-slate-900/40">
+            <Loader2 className="h-6 w-6 animate-spin text-white" aria-hidden="true" />
+          </span>
+        )}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          className="hidden"
+          onChange={pick}
+        />
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          disabled={busy}
+          title={photoUrl ? 'Change photo' : 'Add photo'}
+          className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-slate-200 hover:bg-brand-50 disabled:opacity-60"
+        >
+          <Camera className="h-4 w-4" aria-hidden="true" />
+          <span className="sr-only">{photoUrl ? 'Change photo' : 'Add photo'}</span>
+        </button>
+      </div>
+      {photoUrl && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm('Remove your profile photo?')) {
+              upload.reset()
+              remove.mutate()
+            }
+          }}
+          className="mt-2 w-24 text-center text-xs font-medium text-slate-500 hover:text-red-600 disabled:opacity-50"
+        >
+          Remove photo
+        </button>
+      )}
+      {error && <p className="mt-2 max-w-56 text-xs text-red-600">{getApiErrorMessage(error)}</p>}
     </div>
   )
 }

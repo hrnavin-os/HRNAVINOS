@@ -123,6 +123,8 @@ class StudentAccountResponse(BaseModel):
     classes: list[PublicClass] = []
     # What the student has filled in on My Profile.
     profile: StudentProfile = StudentProfile()
+    # Their profile picture, served from /uploads; None until they add one.
+    photo_url: str | None = None
 
 
 class StudentProfileUpdate(BaseModel):

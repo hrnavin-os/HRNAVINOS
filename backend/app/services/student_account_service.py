@@ -275,6 +275,7 @@ class StudentAccountService:
             if opened and batch and student.terms
             else [],
             profile=student.profile,
+            photo_url=user.avatar_url,
         )
 
     async def open_recording(self, user: User, session_id: uuid.UUID) -> str:
@@ -322,6 +323,19 @@ class StudentAccountService:
             StudentDocument(label=label, url=url, file_name=(file.filename or "")[:255] or None, uploaded_at=utcnow()),
         ]
         await student.set({"profile.documents": [document.model_dump() for document in documents]})
+        return await self.view(user)
+
+    async def set_photo(self, user: User, file: UploadFile) -> StudentAccountResponse:
+        """The student's profile picture: an image, kept on their login so the
+        portal's header shows it too. A new one replaces the old."""
+        await self.student_for(user)
+        url = await StorageService().save_image(file, subdir="students/photos")
+        await user.set({"avatar_url": url})
+        return await self.view(user)
+
+    async def remove_photo(self, user: User) -> StudentAccountResponse:
+        await self.student_for(user)
+        await user.set({"avatar_url": None})
         return await self.view(user)
 
     async def remove_document(self, user: User, index: int) -> StudentAccountResponse:

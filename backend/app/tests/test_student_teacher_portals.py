@@ -390,5 +390,23 @@ async def test_student_fills_in_their_profile(demo, uploads):
     assert removed.json()["profile"]["documents"] == []
     assert (await demo.delete(f"{MY}/student/profile/documents/0", headers=student)).status_code == 404
 
+    # The profile picture: an image only, saved under its type's extension.
+    assert page["photo_url"] is None
+    photo = await demo.post(
+        f"{MY}/student/profile/photo", headers=student, files={"file": ("me.html", PNG, "image/png")}
+    )
+    assert photo.status_code == 200, photo.text
+    assert photo.json()["photo_url"].startswith("/uploads/students/photos/")
+    assert photo.json()["photo_url"].endswith(".png")
+    assert (await demo.get(f"{MY}/student", headers=student)).json()["photo_url"] == photo.json()["photo_url"]
+    not_an_image = await demo.post(
+        f"{MY}/student/profile/photo", headers=student, files={"file": ("me.pdf", b"%PDF-1.4", "application/pdf")}
+    )
+    assert not_an_image.status_code == 400
+    cleared = await demo.delete(f"{MY}/student/profile/photo", headers=student)
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["photo_url"] is None
+
     teacher = await login(demo, TEACHER)
+    assert (await demo.delete(f"{MY}/student/profile/photo", headers=teacher)).status_code == 403
     assert (await demo.put(f"{MY}/student/profile", headers=teacher, json={})).status_code == 403

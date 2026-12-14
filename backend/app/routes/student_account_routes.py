@@ -86,6 +86,17 @@ async def save_profile(payload: StudentProfileUpdate, user: User = Depends(stude
     return await StudentAccountService().save_profile(user, payload)
 
 
+@router.post("/student/profile/photo", response_model=StudentAccountResponse)
+async def upload_photo(file: UploadFile = File(), user: User = Depends(student_only)) -> StudentAccountResponse:
+    """The student's profile picture: a JPEG, PNG, WEBP or GIF image."""
+    return await StudentAccountService().set_photo(user, file)
+
+
+@router.delete("/student/profile/photo", response_model=StudentAccountResponse)
+async def remove_photo(user: User = Depends(student_only)) -> StudentAccountResponse:
+    return await StudentAccountService().remove_photo(user)
+
+
 @router.post("/student/profile/documents", response_model=StudentAccountResponse)
 async def upload_document(
     label: str = Form(max_length=100),

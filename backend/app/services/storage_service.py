@@ -44,6 +44,7 @@ class StorageService:
             default_extension=".jpg",
             label="Image",
             allowed_label="JPEG, PNG, WEBP, or GIF images",
+            extensions=DOCUMENT_EXTENSIONS,
         )
 
     async def save_document(self, file: UploadFile, *, subdir: str) -> str:

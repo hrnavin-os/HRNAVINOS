@@ -63,6 +63,18 @@ export const myPortalService = {
     })
     return data
   },
+  uploadPhoto: async (file) => {
+    const form = new FormData()
+    form.append('file', file)
+    const { data } = await apiClient.post('/my/student/profile/photo', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data
+  },
+  removePhoto: async () => {
+    const { data } = await apiClient.delete('/my/student/profile/photo')
+    return data
+  },
   removeDocument: async (index) => {
     const { data } = await apiClient.delete(`/my/student/profile/documents/${index}`)
     return data
