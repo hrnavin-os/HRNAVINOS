@@ -35,6 +35,13 @@ class AuthService:
         self, *, email: str, password: str, ip_address: str | None, user_agent: str | None
     ) -> TokenResponse:
         user = await self.users.get_by_email(email)
+        if user is None:
+            # A student at Batch Confirmation signing in before anybody opened
+            # the Student Portal: their login is made now, from their lead.
+            from app.services.student_login_service import StudentLoginService
+
+            await StudentLoginService.provision_for(email)
+            user = await self.users.get_by_email(email)
 
         # A member of staff recorded without a login has no password to check.
         if not user or not user.password_hash or not verify_password(password, user.password_hash):
@@ -63,7 +70,22 @@ class AuthService:
             )
             raise UnauthorizedError("This account has been deactivated.")
 
-        tokens = await self._issue_tokens(user, ip_address=ip_address, user_agent=user_agent)
+        from app.services.student_login_service import LOST_MESSAGE, is_login_closed
+
+        if await is_login_closed(user):
+            await self.login_history.create(
+                LoginHistory(
+                    user_id=user.id,
+                    email_attempted=email,
+                    success=False,
+                    failure_reason="Student marked Lost",
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                )
+            )
+            raise UnauthorizedError(LOST_MESSAGE)
+
+        tokens =await self._issue_tokens(user, ip_address=ip_address, user_agent=user_agent)
 
         user.last_login_at = datetime.now(timezone.utc)
         await user.save()
@@ -102,6 +124,12 @@ class AuthService:
         user = await self.users.get_by_id(stored.user_id)
         if not user or not user.is_active:
             raise UnauthorizedError("User no longer active.")
+
+        from app.services.student_login_service import LOST_MESSAGE, is_login_closed
+
+        if await is_login_closed(user):
+            await self.refresh_tokens.revoke(stored)
+            raise UnauthorizedError(LOST_MESSAGE)
 
         # Rotate: revoke the old refresh token and issue a brand new pair.
         await self.refresh_tokens.revoke(stored)

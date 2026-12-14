@@ -19,7 +19,7 @@ from decimal import Decimal
 
 from fastapi import UploadFile
 
-from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError
+from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError
 from app.models.batch import Batch
 from app.models.class_session import ClassSession
 from app.models.enums import InstallmentPaymentMode, LeadSource, LeadStatus, PaymentPlanOption
@@ -57,6 +57,7 @@ from app.services.payment_ledger import GST_RATE, gst_on
 from app.services.attendance_board_service import AttendanceBoardService
 from app.services.student_payment_service import StudentPaymentService
 from app.services.student_portal_service import StudentPortalService
+from app.services.student_login_service import LOST_MESSAGE, is_lost
 
 PLAN_FOR_OPTION = {
     "full": PaymentPlanOption.SINGLE_SHOT,
@@ -144,6 +145,10 @@ class StudentAccountService:
         student = await Student.find_one({"user_id": user.id, "is_deleted": False})
         if student is None:
             raise NotFoundError("No student record is linked to this login. Please contact the institute.")
+        # Marked Lost while signed in: the session ends on the next request,
+        # not when its token runs out.
+        if await is_lost(student):
+            raise UnauthorizedError(LOST_MESSAGE)
         return student
 
     # ---------- Courses ----------

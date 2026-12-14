@@ -1,0 +1,111 @@
+"""Student Portal logins: a student at Batch Confirmation signs in with their
+email as the user ID and their mobile number as the password."""
+from app.core.security import hash_password
+from app.models.enums import LeadStatus
+from app.models.lead import Lead
+from app.models.role import Role
+from app.models.student import Student
+from app.models.user import User
+
+LOGIN = "/api/v1/auth/login"
+
+
+async def make_lead(name, phone, email, *, status=LeadStatus.BATCH_CONFIRMATION, **fields) -> Lead:
+    lead = Lead(name=name, phone=phone, email=email, status=status, **fields)
+    await lead.insert()
+    return lead
+
+
+async def sign_in(client, email, password):
+    return await client.post(LOGIN, json={"email": email, "password": password})
+
+
+async def test_a_student_at_batch_confirmation_signs_in_with_email_and_mobile(seeded):
+    client = seeded
+    lead = await make_lead("Arun Kumar", "+91 98765 43210", "Arun@Mail.com")
+
+    # Nobody has opened the Student Portal: the first sign-in makes the login.
+    assert (await sign_in(client, "arun@mail.com", "1234567890")).status_code == 401
+    response = await sign_in(client, "arun@mail.com", "9876543210")
+    assert response.status_code == 200, response.text
+
+    user = await User.find_one({"email": "arun@mail.com"})
+    role = await Role.get(user.role_id)
+    assert role.name == "Student"
+    assert (user.first_name, user.last_name) == ("Arun", "Kumar")
+    student = await Student.find_one({"lead_id": lead.id})
+    assert student.user_id == user.id
+
+    # And the portal opens on that student.
+    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    me = await client.get("/api/v1/my/student", headers=headers)
+    assert me.status_code == 200, me.text
+    assert me.json()["email"] == "arun@mail.com"
+
+    # Signing in again uses the same login.
+    assert (await sign_in(client, "ARUN@mail.com", "9876543210")).status_code == 200
+    assert await User.find({"email": "arun@mail.com"}).count() == 1
+
+
+async def test_only_students_at_batch_confirmation_get_a_login(seeded):
+    client = seeded
+    for status in (LeadStatus.NEW_LEAD, LeadStatus.TOKEN_AMOUNT, LeadStatus.FINANCIAL_APPROVAL, LeadStatus.LOST):
+        email = f"{status.value}@mail.com"
+        await make_lead(status.value, "9000000001", email, status=status)
+        assert (await sign_in(client, email, "9000000001")).status_code == 401
+    # Not reviewed yet, or deleted.
+    await make_lead("Unreviewed", "9000000002", "unreviewed@mail.com", reviewed=False)
+    await make_lead("Deleted", "9000000003", "deleted@mail.com", is_deleted=True)
+    assert (await sign_in(client, "unreviewed@mail.com", "9000000002")).status_code == 401
+    assert (await sign_in(client, "deleted@mail.com", "9000000003")).status_code == 401
+    assert await User.find({"email": {"$regex": "@mail.com$"}}).count() == 0
+
+
+async def test_opening_the_portal_makes_the_logins(seeded, auth_headers):
+    client = seeded
+    await make_lead("Bala", "9000000011", "bala@mail.com")
+    # No email: nothing to sign in with, so no login.
+    await make_lead("Chitra", "9000000012", None)
+
+    assert (await client.get("/api/v1/student-portal/batches", headers=auth_headers)).status_code == 200
+
+    assert await User.find_one({"email": "bala@mail.com"}) is not None
+    assert await Student.find({"user_id": {"$ne": None}}).count() == 1
+    assert (await sign_in(client, "bala@mail.com", "9000000011")).status_code == 200
+
+
+async def test_a_staff_login_on_the_same_email_is_left_alone(seeded):
+    client = seeded
+    hr = await Role.find_one({"name": "HR Coordinator"})
+    await User(
+        email="staff@mail.com", first_name="S", password_hash=hash_password("Passw0rd!23"), role_id=hr.id
+    ).insert()
+    lead = await make_lead("Staff Person", "9000000021", "staff@mail.com")
+
+    assert (await sign_in(client, "staff@mail.com", "9000000021")).status_code == 401
+    assert (await sign_in(client, "staff@mail.com", "Passw0rd!23")).status_code == 200
+    student = await Student.find_one({"lead_id": lead.id})
+    assert student is None or student.user_id is None
+
+
+async def test_a_student_marked_lost_cannot_sign_in(seeded, auth_headers):
+    client = seeded
+    lead = await make_lead("Devi", "9000000031", "devi@mail.com")
+    signed_in = await sign_in(client, "devi@mail.com", "9000000031")
+    assert signed_in.status_code == 200, signed_in.text
+    tokens = signed_in.json()
+
+    lead.status = LeadStatus.LOST
+    await lead.save()
+
+    refused = await sign_in(client, "devi@mail.com", "9000000031")
+    assert refused.status_code == 401
+    assert "closed" in refused.text.lower()
+    # The open session ends too: the portal and a token refresh both refuse.
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    assert (await client.get("/api/v1/my/student", headers=headers)).status_code == 401
+    refreshed = await client.post("/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
+    assert refreshed.status_code == 401
+
+    # Staff never get blocked by this, whatever their leads say.
+    assert (await client.get("/api/v1/leads", headers=auth_headers)).status_code == 200

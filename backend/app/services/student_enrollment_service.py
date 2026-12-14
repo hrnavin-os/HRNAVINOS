@@ -34,6 +34,7 @@ from app.services.audit_service import AuditService
 from app.services.batch_confirmation_service import BatchConfirmationService
 from app.services.class_attendance_service import local_today
 from app.services.student_code_service import StudentCodeService
+from app.services.student_login_service import StudentLoginService
 
 NO_BATCH = "No batch yet"
 
@@ -128,6 +129,7 @@ class StudentEnrollmentService:
 
         await self._drop_leavers(at_stage)
         await self._issue_codes(leads, label_of)
+        await StudentLoginService().ensure_logins(leads)
 
     async def _issue_codes(self, leads: list[Lead], label_of: dict[uuid.UUID, str]) -> None:
         """Gives each enrolled student without a Student ID one, from the batch

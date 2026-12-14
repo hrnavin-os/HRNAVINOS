@@ -12,7 +12,7 @@ from app.models.notification import Notification
 from app.models.student import Student
 from app.models.user import User
 from app.services.student_account_service import DEFAULT_PORTAL_QR_CODE
-from app.tests.test_student_teacher_portals import AGREE, COORDINATOR, FINANCE, MY, STUDENT, login
+from app.tests.test_student_teacher_portals import AGREE, COORDINATOR, FINANCE, MY, PASSWORD, STUDENT, login
 
 
 @pytest.fixture
@@ -182,10 +182,10 @@ async def test_a_section_scoped_finance_role_sees_portal_payments(demo, uploads)
     assert lead_id in {item["id"] for item in listed.json()["items"]}
 
 
-async def test_a_new_order_after_a_lost_lead_goes_to_finance(demo, uploads):
-    """A student enrolled from a lead keeps it as `lead_id`. When that lead is
-    marked Lost they may buy again; the new order's payment must go to the new
-    lead and on to Finance - not onto the Lost one, where Finance never looks."""
+async def test_a_student_marked_lost_loses_the_portal(demo, uploads):
+    """A student whose lead is marked Lost can no longer use the Student
+    Portal: their open session ends and they cannot sign in again, until
+    staff move the lead out of Lost."""
     from app.tests.test_student_teacher_portals import SCREENSHOT
 
     student = await login(demo, STUDENT)
@@ -203,24 +203,15 @@ async def test_a_new_order_after_a_lost_lead_goes_to_finance(demo, uploads):
     await record.save()
     old.status = LeadStatus.LOST
     await old.save()
-    old_payments = len(old.installments)
 
-    page = (await demo.get(f"{MY}/student", headers=student)).json()
-    assert page["can_buy"] is True
-    assert (await demo.post(f"{MY}/student/purchase", headers=student, json=order)).status_code == 200
-    page = (await demo.get(f"{MY}/student", headers=student)).json()
-    assert page["next_payment"] is not None
-    paid = await demo.post(f"{MY}/student/payments", headers=student, data={"mode": "upi"}, files=SCREENSHOT)
-    assert paid.status_code == 200, paid.text
+    # The open session ends on its next request, and signing in again is refused.
+    assert (await demo.get(f"{MY}/student", headers=student)).status_code == 401
+    refused = await demo.post("/api/v1/auth/login", json={"email": STUDENT, "password": PASSWORD})
+    assert refused.status_code == 401
+    assert "closed" in refused.text.lower()
 
-    record = await Student.find_one({"email": STUDENT})
-    new = await Lead.get(record.purchase_lead_id)
-    assert new.id != old.id
-    assert new.status == LeadStatus.FINANCIAL_APPROVAL
-    assert [e.submitted_by_student for e in new.installments if e.kind == "payment"] == [True]
-    # Nothing more on the Lost lead.
-    assert len((await Lead.get(old.id)).installments) == old_payments
-
-    finance = await login(demo, FINANCE)
-    awaiting = await demo.get("/api/v1/leads", params={"awaiting_finance": "true", "page_size": 100}, headers=finance)
-    assert str(new.id) in {item["id"] for item in awaiting.json()["items"]}
+    # Moved back out of Lost: the portal opens again.
+    old.status = LeadStatus.BATCH_CONFIRMATION
+    await old.save()
+    student = await login(demo, STUDENT)
+    assert (await demo.get(f"{MY}/student", headers=student)).status_code == 200
