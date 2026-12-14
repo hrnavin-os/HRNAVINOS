@@ -5,8 +5,8 @@ import { Award, BookOpen, Compass, Receipt, UserRound } from 'lucide-react'
  * and the page titles; the Home page shows each as a colour card.
  *
  * Card colours follow a playful learning-app look: the brand blue leads, the
- * rest are a coral, a yellow, a green and a violet. White text on the yellow
- * would be unreadable, so that card carries dark text instead.
+ * rest are a coral, a yellow, a green and a violet. Every card carries white
+ * text, the yellow one included.
  */
 export const STUDENT_SECTIONS = [
   {
@@ -49,9 +49,9 @@ export const STUDENT_SECTIONS = [
     subtitle: 'Every payment, its approvals and its invoice.',
     card: {
       bg: 'bg-[#f7bd3c]',
-      text: 'text-[#3b2a05]',
-      muted: 'text-[#3b2a05]/75',
-      tile: 'bg-white/35',
+      text: 'text-white',
+      muted: 'text-white/90',
+      tile: 'bg-white/20',
       arrow: 'text-[#c98a00]',
       shadow: 'shadow-[#f7bd3c]/80',
     },
