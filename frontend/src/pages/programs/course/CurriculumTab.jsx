@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FIELD, FIELD_LABEL, Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
 import { formatDuration, formatTotalDuration, mediaUrl, parseDuration } from '@/constants/courseVideo'
@@ -36,6 +37,22 @@ function IconButton({ label, onClick, disabled, danger, children }) {
       }`}
     >
       {children}
+    </button>
+  )
+}
+
+/** A red "Delete" button: icon and word, the word hidden on narrow screens. */
+function DeleteButton({ label, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 hover:text-red-700"
+    >
+      <Trash2 className="h-4 w-4" aria-hidden="true" />
+      <span className="hidden sm:inline">Delete</span>
     </button>
   )
 }
@@ -273,15 +290,58 @@ export function CurriculumTab({ programId, draft, onChange, onBusy, openLesson, 
     })
   }
 
-  function removeModule(module) {
-    if (module.lessons.length && !window.confirm(`Delete "${module.title || 'this module'}" and its ${module.lessons.length} lesson(s)?`)) return
-    setModules((list) => list.filter((entry) => entry._key !== module._key))
+  // What the confirm popup is asking about: { kind: 'module', module } or
+  // { kind: 'lesson', module, lesson }. Nothing is deleted until it is confirmed.
+  const [pendingRemove, setPendingRemove] = useState(null)
+  const closeConfirm = useCallback(() => setPendingRemove(null), [])
+
+  function confirmRemove() {
+    const target = pendingRemove
+    setPendingRemove(null)
+    if (!target) return
+    if (target.kind === 'module') {
+      setModules((list) => list.filter((entry) => entry._key !== target.module._key))
+      return
+    }
+    if (openLesson === target.lesson._key) onOpenLesson(null)
+    setModule(target.module._key, (current) => ({
+      lessons: current.lessons.filter((entry) => entry._key !== target.lesson._key),
+    }))
   }
 
-  function removeLesson(module, lesson) {
-    if (!window.confirm(`Delete the lesson "${lesson.title || 'Untitled'}"? Students' progress on it is lost.`)) return
-    setModule(module._key, (current) => ({ lessons: current.lessons.filter((entry) => entry._key !== lesson._key) }))
-  }
+  const confirmCopy = (() => {
+    if (!pendingRemove) return {}
+    if (pendingRemove.kind === 'module') {
+      const { module } = pendingRemove
+      const count = module.lessons.length
+      return {
+        title: 'Delete module?',
+        message: (
+          <>
+            <p>
+              <span className="font-medium text-slate-800">“{module.title || 'Untitled module'}”</span>
+              {count ? ` and its ${count} lesson${count === 1 ? '' : 's'} will be deleted.` : ' will be deleted.'}
+            </p>
+            <p className="mt-2 text-xs text-slate-500">Takes effect when you click Save Changes.</p>
+          </>
+        ),
+        confirmLabel: 'Delete module',
+      }
+    }
+    return {
+      title: 'Delete lesson?',
+      message: (
+        <>
+          <p>
+            <span className="font-medium text-slate-800">“{pendingRemove.lesson.title || 'Untitled lesson'}”</span> will be
+            deleted, and students’ progress on it is lost.
+          </p>
+          <p className="mt-2 text-xs text-slate-500">Takes effect when you click Save Changes.</p>
+        </>
+      ),
+      confirmLabel: 'Delete lesson',
+    }
+  })()
 
   const toggle = (key) =>
     setCollapsed((current) => {
@@ -368,9 +428,7 @@ export function CurriculumTab({ programId, draft, onChange, onBusy, openLesson, 
               >
                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </IconButton>
-              <IconButton label="Delete module" danger onClick={() => removeModule(module)}>
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </IconButton>
+              <DeleteButton label="Delete module" onClick={() => setPendingRemove({ kind: 'module', module })} />
             </div>
 
             {!isCollapsed && (
@@ -415,9 +473,10 @@ export function CurriculumTab({ programId, draft, onChange, onBusy, openLesson, 
                           <IconButton label={open ? 'Close lesson' : 'Edit lesson'} onClick={() => onOpenLesson(open ? null : lesson._key)}>
                             <Pencil className="h-4 w-4" aria-hidden="true" />
                           </IconButton>
-                          <IconButton label="Delete lesson" danger onClick={() => removeLesson(module, lesson)}>
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </IconButton>
+                          <DeleteButton
+                            label="Delete lesson"
+                            onClick={() => setPendingRemove({ kind: 'lesson', module, lesson })}
+                          />
                         </div>
                         {open && (
                           <LessonEditor
@@ -442,6 +501,15 @@ export function CurriculumTab({ programId, draft, onChange, onBusy, openLesson, 
           </section>
         )
       })}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingRemove)}
+        title={confirmCopy.title}
+        message={confirmCopy.message}
+        confirmLabel={confirmCopy.confirmLabel}
+        onConfirm={confirmRemove}
+        onCancel={closeConfirm}
+      />
     </div>
   )
 }

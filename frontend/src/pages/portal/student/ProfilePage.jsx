@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Camera, ExternalLink, FileText, IdCard, Loader2, Mail, Pencil, Phone, Trash2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { Input } from '@/components/ui/Input'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
@@ -421,6 +422,7 @@ function ProfilePhoto({ photoUrl, initials, name }) {
   const onSuccess = (page) => queryClient.setQueryData(MY_STUDENT_QUERY_KEY, page)
   const upload = useMutation({ mutationFn: myPortalService.uploadPhoto, onSuccess })
   const remove = useMutation({ mutationFn: myPortalService.removePhoto, onSuccess })
+  const [confirm, confirmDialog] = useConfirm()
   const busy = upload.isPending || remove.isPending
   const error = upload.error ?? remove.error
 
@@ -474,17 +476,23 @@ function ProfilePhoto({ photoUrl, initials, name }) {
         <button
           type="button"
           disabled={busy}
-          onClick={() => {
-            if (window.confirm('Remove your profile photo?')) {
+          onClick={async () => {
+            const confirmed = await confirm({
+              title: 'Delete profile photo?',
+              message: <p>Your profile photo will be deleted. You can upload a new one at any time.</p>,
+              confirmLabel: 'Delete photo',
+            })
+            if (confirmed) {
               upload.reset()
               remove.mutate()
             }
           }}
           className="mt-2 w-24 text-center text-xs font-medium text-slate-500 hover:text-red-600 disabled:opacity-50"
         >
-          Remove photo
+          Delete photo
         </button>
       )}
+      {confirmDialog}
       {error && <p className="mt-2 max-w-56 text-xs text-red-600">{getApiErrorMessage(error)}</p>}
     </div>
   )
@@ -499,6 +507,7 @@ function DocumentsAndLinks({ profile, editing, onEdit, linksForm }) {
   const onSuccess = (page) => queryClient.setQueryData(MY_STUDENT_QUERY_KEY, page)
   const upload = useMutation({ mutationFn: myPortalService.uploadDocument, onSuccess })
   const remove = useMutation({ mutationFn: myPortalService.removeDocument, onSuccess })
+  const [confirm, confirmDialog] = useConfirm()
 
   const documents = profile.documents ?? []
   const links = LINK_FIELDS.filter((field) => profile.links?.[field.name])
@@ -539,14 +548,24 @@ function DocumentsAndLinks({ profile, editing, onEdit, linksForm }) {
                   <button
                     type="button"
                     className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                    title="Remove"
+                    title="Delete"
                     disabled={busy}
-                    onClick={() => {
-                      if (window.confirm(`Remove ${document.label}?`)) remove.mutate(index)
+                    onClick={async () => {
+                      const confirmed = await confirm({
+                        title: 'Delete document?',
+                        message: (
+                          <p>
+                            <span className="font-medium text-slate-800">{document.label}</span>
+                            {document.file_name ? ` (${document.file_name})` : ''} will be deleted from your profile.
+                          </p>
+                        ),
+                        confirmLabel: 'Delete document',
+                      })
+                      if (confirmed) remove.mutate(index)
                     }}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    <span className="sr-only">Remove {document.label}</span>
+                    <span className="sr-only">Delete {document.label}</span>
                   </button>
                 </li>
               ))}
@@ -604,6 +623,7 @@ function DocumentsAndLinks({ profile, editing, onEdit, linksForm }) {
           )}
         </div>
       </div>
+      {confirmDialog}
     </Card>
   )
 }
