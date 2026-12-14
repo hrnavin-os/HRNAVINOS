@@ -22,6 +22,7 @@ from pymongo.errors import DuplicateKeyError
 from app.core.security import hash_password, verify_password
 from app.models.enums import LeadStatus
 from app.models.lead import Lead
+from app.models.role import Role
 from app.models.student import Student
 from app.models.user import User
 from app.repositories.role_repository import RoleRepository
@@ -51,8 +52,13 @@ async def is_lost(student: Student | None) -> bool:
     return bool(leads) and all(lead.status == LeadStatus.LOST for lead in leads)
 
 
-async def is_student_login(user: User) -> bool:
-    """Whether this login belongs to a student record."""
+async def is_student_account(user: User) -> bool:
+    """Whether this is a student's login: one with the Student role, or one a
+    student record is linked to. Never a member of staff's."""
+    if user.role_id is not None:
+        role = await Role.get(user.role_id)
+        if role is not None and role.name == STUDENT_ROLE:
+            return True
     return await Student.find_one({"user_id": user.id, "is_deleted": False}) is not None
 
 
@@ -220,6 +226,26 @@ class StudentLoginService:
         if await self.roles.get_by_name(STUDENT_ROLE) is None:
             return "There is no Student role. Create it to make student logins."
         return "Not made yet. It is made the next time the student signs in."
+
+    @staticmethod
+    async def mobile_opens(user: User, email: str, password: str) -> bool:
+        """Whether this password is the mobile number on the student's lead at
+        Batch Confirmation - in any shape, +91, spaces or a leading 0 - for a
+        student's own login. The leads are found by the email signed in with
+        and by the student record linked to the login."""
+        typed = normalize_phone(password)
+        if not typed or len(typed) != 10 or not await is_student_account(user):
+            return False
+        at_stage = {"is_deleted": False, "reviewed": {"$ne": False}, "status": LeadStatus.BATCH_CONFIRMATION}
+        leads = await Lead.find(
+            {**at_stage, "email": {"$regex": rf"^\s*{re.escape(email.strip())}\s*$", "$options": "i"}}
+        ).to_list()
+        student = await Student.find_one({"user_id": user.id, "is_deleted": False})
+        if student is not None and student.lead_id is not None:
+            lead = await Lead.find_one({**at_stage, "_id": student.lead_id})
+            if lead is not None:
+                leads.append(lead)
+        return any(normalize_phone(lead.phone) == typed for lead in leads)
 
     @staticmethod
     async def provision_for(email: str) -> None:

@@ -35,20 +35,25 @@ class AuthService:
         self, *, email: str, password: str, ip_address: str | None, user_agent: str | None
     ) -> TokenResponse:
         user = await self.users.get_by_email(email)
-        from app.services.student_login_service import StudentLoginService, is_student_login
+        password_ok = bool(user and user.password_hash and verify_password(password, user.password_hash))
+        if not password_ok:
+            from app.services.student_login_service import StudentLoginService, is_student_account
 
-        if user is None or (
-            not (user.password_hash and verify_password(password, user.password_hash))
-            and await is_student_login(user)
-        ):
-            # A student at Batch Confirmation signing in before anybody opened
-            # the Student Portal, or after staff corrected their email or mobile
-            # number on the lead: their login is made or brought up to date now.
-            await StudentLoginService.provision_for(email)
-            user = await self.users.get_by_email(email)
+            if user is None or await is_student_account(user):
+                # A student at Batch Confirmation signing in before anybody
+                # opened the Student Portal, or after staff corrected their
+                # email or mobile number on the lead: their login is made or
+                # brought up to date now.
+                await StudentLoginService.provision_for(email)
+                user = await self.users.get_by_email(email)
+            # A student's mobile number on their Batch Confirmation lead always
+            # opens their own Student login, however the account was made.
+            password_ok = bool(user and user.password_hash and verify_password(password, user.password_hash)) or bool(
+                user and await StudentLoginService.mobile_opens(user, email, password)
+            )
 
         # A member of staff recorded without a login has no password to check.
-        if not user or not user.password_hash or not verify_password(password, user.password_hash):
+        if not user or not password_ok:
             await self.login_history.create(
                 LoginHistory(
                     user_id=user.id if user else None,

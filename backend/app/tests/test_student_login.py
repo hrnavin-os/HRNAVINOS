@@ -127,7 +127,7 @@ async def test_the_login_follows_the_leads_email_and_mobile(seeded):
     assert await User.find({"email": {"$regex": "^praveenraja"}}).count() == 1
 
 
-async def test_a_password_the_student_chose_is_kept(seeded):
+async def test_a_password_the_student_chose_works_beside_the_mobile(seeded):
     client = seeded
     lead = await make_lead("Kavi", "9000000041", "kavi@mail.com")
     assert (await sign_in(client, "kavi@mail.com", "9000000041")).status_code == 200
@@ -137,8 +137,11 @@ async def test_a_password_the_student_chose_is_kept(seeded):
 
     lead.phone = "9000000042"
     await lead.save()
-    assert (await sign_in(client, "kavi@mail.com", "9000000042")).status_code == 401
+    # Their own password is kept, and the mobile number on the lead now - not
+    # the old one - still opens it.
     assert (await sign_in(client, "kavi@mail.com", "MyOwnPass!1")).status_code == 200
+    assert (await sign_in(client, "kavi@mail.com", "9000000042")).status_code == 200
+    assert (await sign_in(client, "kavi@mail.com", "9000000041")).status_code == 401
 
 
 async def test_staff_see_the_students_portal_login_or_why_there_is_none(seeded, auth_headers):
@@ -163,3 +166,35 @@ async def test_staff_see_the_students_portal_login_or_why_there_is_none(seeded, 
     assert blocked_login["state"] == "none"
     assert "HR Coordinator" in blocked_login["note"]
     assert "no email" in (await login_of(no_email))["note"]
+
+
+async def test_a_student_account_made_on_the_users_page_opens_with_the_mobile(seeded):
+    client = seeded
+    # Made by hand on the Users page before, with a password nobody told the student.
+    student_role = await Role.find_one({"name": "Student"})
+    await User(
+        email="praveenraja2221@gmail.com", first_name="Praveen",
+        password_hash=hash_password("SomethingElse!9"), role_id=student_role.id,
+    ).insert()
+    await make_lead("Praveen Raja", "9790245676", "Praveenraja2221@gmail.com")
+
+    for typed in ("9790245676", "09790245676", "+91 97902 45676"):
+        response = await sign_in(client, "praveenraja2221@gmail.com", typed)
+        assert response.status_code == 200, (typed, response.text)
+    # The password it was made with still works, and nothing else does.
+    assert (await sign_in(client, "praveenraja2221@gmail.com", "SomethingElse!9")).status_code == 200
+    assert (await sign_in(client, "praveenraja2221@gmail.com", "9790245677")).status_code == 401
+    assert (await sign_in(client, "praveenraja2221@gmail.com", "45676")).status_code == 401
+
+    # And the portal opens on the student: the account was linked to them.
+    headers = {"Authorization": f"Bearer {(await sign_in(client, 'praveenraja2221@gmail.com', '9790245676')).json()['access_token']}"}
+    assert (await client.get("/api/v1/my/student", headers=headers)).status_code == 200
+
+
+async def test_a_mobile_number_never_opens_a_staff_account(seeded):
+    client = seeded
+    hr = await Role.find_one({"name": "HR Coordinator"})
+    await User(email="hr.person@mail.com", first_name="H", password_hash=hash_password("Passw0rd!23"), role_id=hr.id).insert()
+    await make_lead("HR Person", "9000000061", "hr.person@mail.com")
+    assert (await sign_in(client, "hr.person@mail.com", "9000000061")).status_code == 401
+    assert (await sign_in(client, "hr.person@mail.com", "Passw0rd!23")).status_code == 200
