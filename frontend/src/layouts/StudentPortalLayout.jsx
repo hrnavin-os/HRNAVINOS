@@ -131,7 +131,9 @@ export function StudentPortalLayout() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pb-36 pt-8 sm:px-6">
-        {current?.title && (
+        {/* A section's own page only: a page inside it, such as one course,
+            has a heading of its own. */}
+        {current?.title && location.pathname.replace(/\/$/, '') === current.to && (
           <div className="mb-7">
             <h1 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">{current.title}</h1>
             <p className="mt-1.5 max-w-2xl text-sm text-slate-500">{current.subtitle}</p>

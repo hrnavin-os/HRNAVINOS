@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, CalendarCheck, Check, CreditCard, GraduationCap, ShieldCheck, Wallet } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarCheck, Check, CreditCard, GraduationCap, ShieldCheck, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
@@ -8,12 +8,12 @@ import { PaymentModal } from '@/components/studentAccount/PaymentModal'
 import {
   CourseIcon,
   CourseStatusBadge,
+  CourseThumbnail,
   EmptyState,
-  PLAN_LABELS,
-  ProgressRing,
+  ProgressBar,
   SearchBox,
-  courseLook,
 } from '@/components/studentAccount/CourseCardParts'
+import { coursePath } from '@/constants/courseVideo'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { formatExactCurrency } from '@/utils/formatters'
@@ -65,18 +65,6 @@ function Journey({ status }) {
         )
       })}
     </ol>
-  )
-}
-
-function Stat({ icon: Icon, label, value }) {
-  return (
-    <div className="flex items-center gap-2.5 rounded-2xl bg-slate-50/70 px-3.5 py-2.5">
-      <Icon className="h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
-        <p className="truncate text-sm font-bold text-slate-800">{value}</p>
-      </div>
-    </div>
   )
 }
 
@@ -157,57 +145,59 @@ export function MyCoursesPage() {
 
   return (
     <div>
+      {page.next_payment && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-amber-200 bg-amber-50/70 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <Wallet className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+            <p className="text-sm text-amber-900">
+              <span className="font-semibold">{page.next_payment.label}</span> is due:{' '}
+              {formatExactCurrency(page.next_payment.total)}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Button className="h-10 px-5" onClick={() => setPaying(true)}>
+              Pay now
+            </Button>
+            <Link to="/my/student/orders" className={`${OUTLINE_LINK} h-10`}>
+              View orders
+            </Link>
+          </div>
+        </div>
+      )}
       {enrolled.length > 2 && <SearchBox value={search} onChange={setSearch} />}
-      <div className="space-y-5">
-        {courses.map((course) => {
-          const look = courseLook(index(course.course_code))
-          return (
-            <article
-              key={course.course_code ?? course.title}
-              className="flex flex-col overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm md:flex-row"
-            >
-              <div
-                className={`flex items-center justify-between gap-4 bg-linear-to-br p-6 md:w-60 md:flex-col md:justify-center ${look.wash}`}
-              >
-                <CourseIcon index={index(course.course_code)} size="h-14 w-14" />
-                <div className="rounded-full bg-white/70 p-1.5">
-                  <ProgressRing value={course.progress} label="Course progress" />
-                </div>
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {courses.map((course) => (
+          <Link
+            key={course.course_code ?? course.title}
+            to={coursePath(course)}
+            className="group flex flex-col overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-xl hover:shadow-brand-900/5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200"
+          >
+            <CourseThumbnail index={index(course.course_code)} />
+            <div className="flex flex-1 flex-col p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <CourseStatusBadge status={course.approval_status} />
+                {course.batch_name && <span className="text-xs font-semibold text-slate-400">{course.batch_name}</span>}
               </div>
-              <div className="flex flex-1 flex-col p-6">
-                <div className="flex flex-wrap items-center gap-2">
-                  <CourseStatusBadge status={course.approval_status} />
-                  {course.batch_name && <span className="text-xs font-semibold text-slate-400">{course.batch_name}</span>}
-                </div>
-                <h2 className="font-display mt-2 text-xl font-extrabold text-slate-900">
-                  {course.program_name ?? course.title}
-                </h2>
-                <p className="mt-0.5 text-sm text-slate-500">with {course.teacher_name ?? 'HRNAVINOS'}</p>
-
-                <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
-                  <Stat
-                    icon={CalendarCheck}
-                    label="Classes"
-                    value={course.classes_total > 0 ? `${course.classes_held} of ${course.classes_total}` : 'Starting soon'}
-                  />
-                  <Stat icon={Wallet} label="Plan" value={PLAN_LABELS[course.payment_plan] ?? '—'} />
-                  <Stat icon={ShieldCheck} label="Fee verified" value={`${Number(Number(course.paid_percent).toFixed(2))}%`} />
-                </div>
-
-                <div className="mt-auto flex flex-wrap gap-3 pt-6">
-                  {page.next_payment && (
-                    <Button className="h-11 px-6" onClick={() => setPaying(true)}>
-                      Pay {formatExactCurrency(page.next_payment.total)}
-                    </Button>
-                  )}
-                  <Link to="/my/student/orders" className={OUTLINE_LINK}>
-                    View orders
-                  </Link>
-                </div>
+              <h2 className="font-display mt-2 text-lg font-extrabold leading-snug text-slate-900 group-hover:text-brand-700">
+                {course.program_name ?? course.title}
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-500">with {course.teacher_name ?? 'HRNAVINOS'}</p>
+              <div className="mt-4">
+                <ProgressBar value={course.progress} label="Course progress" />
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+                  <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  {course.classes_total > 0
+                    ? `${course.classes_held} of ${course.classes_total} classes held`
+                    : 'Classes starting soon'}
+                </p>
               </div>
-            </article>
-          )
-        })}
+              <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-bold text-brand-600 group-hover:text-brand-700">
+                {Number(course.progress) > 0 ? 'Continue learning' : 'Start learning'}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </span>
+            </div>
+          </Link>
+        ))}
       </div>
       {!courses.length && <p className="py-12 text-center text-sm text-slate-500">No courses match your search.</p>}
       {payModal}

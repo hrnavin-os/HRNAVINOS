@@ -13,12 +13,13 @@ From there everything is the existing flow:
 Finance's first approval moves the lead to Batch Confirmation, and the
 enrolment sync links it to this student by email.
 """
+import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 
 from fastapi import UploadFile
 
-from app.exceptions.base import BadRequestError, NotFoundError
+from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError
 from app.models.batch import Batch
 from app.models.class_session import ClassSession
 from app.models.enums import InstallmentPaymentMode, LeadSource, LeadStatus, PaymentPlanOption
@@ -251,6 +252,8 @@ class StudentAccountService:
         courses = await self.courses()
         holds = self._holds_course(lead)
         terms = await AttendanceBoardService().get_document()
+        my_courses = [await self._my_course(lead, summary, batch, courses)] if holds else []
+        opened = any(course.approval_status == "approved" for course in my_courses)
         return StudentAccountResponse(
             id=student.id,
             name=student.full_name,
@@ -264,12 +267,26 @@ class StudentAccountService:
             terms_title=terms.title,
             terms_body=terms.body,
             courses=courses,
-            my_courses=[await self._my_course(lead, summary, batch, courses)] if holds else [],
+            my_courses=my_courses,
             can_buy=not holds,
             payments=summary,
             next_payment=await self._next_payment(lead, summary),
+            classes=await StudentPortalService().classes_for(student, batch)
+            if opened and batch and student.terms
+            else [],
             profile=student.profile,
         )
+
+    async def open_recording(self, user: User, session_id: uuid.UUID) -> str:
+        """A class recording, from the course page. Like the classes list it
+        is there only once the course is approved: the gate is here, not in
+        the page, which could be bypassed."""
+        student = await self.student_for(user)
+        lead = await self.payments.lead_of(student)
+        summary = await self.payments.summary(student, lead) if self._holds_course(lead) else None
+        if self.approval_status(summary) != "approved":
+            raise ForbiddenError("Your course opens once Finance and the HR Coordinator approve your payment.")
+        return await StudentPortalService().open_recording_for(student, session_id)
 
     # ---------- My Profile ----------
 

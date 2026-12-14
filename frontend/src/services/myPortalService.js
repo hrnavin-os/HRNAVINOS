@@ -38,6 +38,12 @@ export const myPortalService = {
     })
     return data
   },
+  // A class recording of the student's batch, from the course page. The link
+  // is handed out (and counted as opened) only once the course is approved.
+  openRecording: async (sessionId) => {
+    const { data } = await apiClient.post(`/my/student/classes/${sessionId}/recording`)
+    return data.url
+  },
   invoicePdf: async (index) => {
     const response = await apiClient.get(`/my/student/payments/${index}/invoice.pdf`, { responseType: 'blob' })
     return blobDownload(response, 'invoice.pdf')

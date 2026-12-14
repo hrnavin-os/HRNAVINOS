@@ -16,6 +16,7 @@ import { StudentPortalLayout } from '@/layouts/StudentPortalLayout'
 import { HomePage as StudentHomePage } from '@/pages/portal/student/HomePage'
 import { DiscoverPage } from '@/pages/portal/student/DiscoverPage'
 import { MyCoursesPage } from '@/pages/portal/student/MyCoursesPage'
+import { CoursePage } from '@/pages/portal/student/CoursePage'
 import { ProfilePage } from '@/pages/portal/student/ProfilePage'
 import { CertificatePage } from '@/pages/portal/student/CertificatePage'
 import { OrdersPage } from '@/pages/portal/student/OrdersPage'
@@ -72,6 +73,7 @@ export function AppRoutes() {
           <Route path="home" element={<StudentHomePage />} />
           <Route path="discover" element={<DiscoverPage />} />
           <Route path="courses" element={<MyCoursesPage />} />
+          <Route path="courses/:code" element={<CoursePage />} />
           <Route path="certificate" element={<CertificatePage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="profile" element={<ProfilePage />} />

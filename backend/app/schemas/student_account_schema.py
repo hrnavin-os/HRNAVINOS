@@ -20,7 +20,7 @@ from app.models.student import (
     StudentProfessional,
     StudentProfile,
 )
-from app.schemas.student_portal_schema import StudentPaymentSummary, StudentPaymentType
+from app.schemas.student_portal_schema import PublicClass, StudentPaymentSummary, StudentPaymentType
 
 # "full" buys the course on its single-shot plan, "two_shot" on its two
 # halves a month apart, "emi" on its weekly EMI plan.
@@ -118,6 +118,9 @@ class StudentAccountResponse(BaseModel):
     can_buy: bool
     payments: StudentPaymentSummary | None
     next_payment: NextPayment | None
+    # Their batch's classes, the lessons of the course page. Empty until the
+    # bought course is approved by both Finance and the HR Coordinator.
+    classes: list[PublicClass] = []
     # What the student has filled in on My Profile.
     profile: StudentProfile = StudentProfile()
 

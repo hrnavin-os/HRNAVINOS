@@ -5,6 +5,8 @@ whole of what a Student or Tutor login is for, they answer only for the
 caller's own record, and adding codes would put new boxes in every other
 role's editor (Super Admin included) for pages no staff member opens.
 """
+import uuid
+
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import Response
 
@@ -17,6 +19,7 @@ from app.schemas.student_account_schema import (
     StudentProfileUpdate,
     TeacherPortalResponse,
 )
+from app.schemas.student_portal_schema import RecordingLinkResponse
 from app.services.student_account_service import StudentAccountService
 from app.services.teacher_portal_service import TeacherPortalService
 
@@ -68,6 +71,12 @@ async def download_invoice(index: int, user: User = Depends(student_only)) -> Re
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.post("/student/classes/{session_id}/recording", response_model=RecordingLinkResponse)
+async def open_recording(session_id: uuid.UUID, user: User = Depends(student_only)) -> RecordingLinkResponse:
+    """A class recording of the student's batch, counted as opened."""
+    return RecordingLinkResponse(url=await StudentAccountService().open_recording(user, session_id))
 
 
 @router.put("/student/profile", response_model=StudentAccountResponse)

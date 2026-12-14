@@ -1,4 +1,4 @@
-import { BrainCircuit, Briefcase, Search, Users } from 'lucide-react'
+import { BrainCircuit, Briefcase, Play, Search, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 
 // Where a bought course stands (MyCourse.approval_status on the server).
@@ -17,10 +17,11 @@ export function CourseStatusBadge({ status }) {
 
 // One look per course, picked by its position in the catalogue so a course
 // keeps the same colour on every page of the portal.
+// `cover` is the darker wash behind a course's video thumbnail.
 export const COURSE_LOOKS = [
-  { icon: Briefcase, tile: 'bg-amber-100 text-amber-700', wash: 'from-amber-100 to-slate-50' },
-  { icon: Users, tile: 'bg-rose-100 text-rose-700', wash: 'from-rose-100 to-slate-50' },
-  { icon: BrainCircuit, tile: 'bg-teal-100 text-teal-700', wash: 'from-teal-100 to-emerald-50' },
+  { icon: Briefcase, tile: 'bg-amber-100 text-amber-700', wash: 'from-amber-100 to-slate-50', cover: 'from-amber-500 via-orange-600 to-orange-800' },
+  { icon: Users, tile: 'bg-rose-100 text-rose-700', wash: 'from-rose-100 to-slate-50', cover: 'from-rose-500 via-pink-600 to-fuchsia-800' },
+  { icon: BrainCircuit, tile: 'bg-teal-100 text-teal-700', wash: 'from-teal-100 to-emerald-50', cover: 'from-teal-500 via-emerald-600 to-cyan-800' },
 ]
 
 export function courseLook(index = 0) {
@@ -35,6 +36,44 @@ export function CourseIcon({ index = 0, size = 'h-12 w-12' }) {
     <span className={`flex shrink-0 items-center justify-center rounded-2xl ${size} ${look.tile}`}>
       <Icon className="h-1/2 w-1/2" strokeWidth={2} aria-hidden="true" />
     </span>
+  )
+}
+
+/**
+ * A course's video thumbnail: its colour, its icon large and faded, its title
+ * and a play button. Drawn rather than an image, so every course has one.
+ * `large` is the size the course page's player shows it at.
+ */
+export function CourseThumbnail({ index = 0, title, caption = 'Course introduction', large = false }) {
+  const look = courseLook(index)
+  const Icon = look.icon
+  return (
+    <div className={`relative aspect-video w-full overflow-hidden bg-linear-to-br ${look.cover}`}>
+      <span aria-hidden="true" className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
+      <span aria-hidden="true" className="absolute -bottom-20 -left-12 h-52 w-52 rounded-full bg-black/10" />
+      <Icon
+        aria-hidden="true"
+        strokeWidth={1.25}
+        className={`absolute text-white/15 ${large ? '-right-4 bottom-0 h-64 w-64' : '-right-3 -bottom-3 h-36 w-36'}`}
+      />
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span
+          className={`flex items-center justify-center rounded-full bg-white/95 text-slate-900 shadow-xl ring-8 ring-white/25 transition-transform group-hover:scale-110 ${
+            large ? 'h-20 w-20' : 'h-14 w-14'
+          }`}
+        >
+          <Play className={`${large ? 'h-8 w-8' : 'h-6 w-6'} translate-x-0.5 fill-current`} aria-hidden="true" />
+        </span>
+      </span>
+      <div className={`absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent ${large ? 'p-6 pt-16' : 'p-4 pt-10'}`}>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75">{caption}</p>
+        {title && (
+          <p className={`font-display mt-0.5 line-clamp-2 font-extrabold text-white ${large ? 'text-2xl' : 'text-base'}`}>
+            {title}
+          </p>
+        )}
+      </div>
+    </div>
   )
 }
 
