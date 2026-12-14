@@ -99,9 +99,9 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
 
   return (
     <article
-      className={`relative flex flex-col rounded-[28px] p-6 sm:p-7 xl:p-6 ${
+      className={`relative flex flex-col rounded-[28px] p-5 sm:p-6 xl:p-5 ${
         featured
-          ? 'bg-slate-900 text-white shadow-[0_30px_60px_-30px_rgba(37,99,235,.45)] ring-2 ring-brand-500 xl:-mt-4 xl:mb-4'
+          ? 'bg-slate-900 text-white shadow-[0_30px_60px_-30px_rgba(37,99,235,.45)] ring-2 ring-brand-500'
           : 'border border-slate-200 bg-white shadow-sm'
       }`}
     >
@@ -113,29 +113,29 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <CourseIcon index={index} />
+        <CourseIcon index={index} size="h-10 w-10" />
         {mine && <CourseStatusBadge status={mine.approval_status} />}
       </div>
-      <h2 className={`font-display mt-5 text-xl font-extrabold leading-snug ${featured ? 'text-white' : 'text-slate-900'}`}>
+      <h2 className={`font-display mt-3 text-lg font-extrabold leading-snug ${featured ? 'text-white' : 'text-slate-900'}`}>
         {course.title}
       </h2>
-      <p className={`mt-1 text-xs font-medium ${featured ? 'text-slate-400' : 'text-slate-500'}`}>A course by HRNAVINOS</p>
+      <p className={`mt-0.5 text-xs font-medium ${featured ? 'text-slate-400' : 'text-slate-500'}`}>A course by HRNAVINOS</p>
 
       {selected && (
         <>
-          <div className="mt-6 flex flex-wrap items-end gap-x-1.5">
-            <span className={`font-display text-4xl font-extrabold tabular-nums xl:text-3xl ${featured ? 'text-white' : 'text-slate-900'}`}>
+          <div className="mt-4 flex flex-wrap items-end gap-x-1.5">
+            <span className={`font-display text-3xl font-extrabold tabular-nums xl:text-[28px] ${featured ? 'text-white' : 'text-slate-900'}`}>
               {selected.price}
             </span>
-            <span className={`mb-1.5 text-sm font-semibold ${featured ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`mb-1 text-xs font-semibold ${featured ? 'text-slate-400' : 'text-slate-500'}`}>
               {selected.unit}
             </span>
           </div>
-          <p className={`mt-1 min-h-10 text-xs ${featured ? 'text-slate-400' : 'text-slate-500'}`}>{selected.note}</p>
+          <p className={`mt-0.5 min-h-8 text-xs ${featured ? 'text-slate-400' : 'text-slate-500'}`}>{selected.note}</p>
 
           {options.length > 1 && (
             <div
-              className={`mt-4 grid gap-1 rounded-full p-1 ${featured ? 'bg-white/10' : 'bg-slate-100'}`}
+              className={`mt-3 grid gap-1 rounded-full p-1 ${featured ? 'bg-white/10' : 'bg-slate-100'}`}
               style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
               role="radiogroup"
               aria-label="How to pay"
@@ -149,7 +149,7 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
                     role="radio"
                     aria-checked={active}
                     onClick={() => setChoice(option.key)}
-                    className={`h-8 rounded-full text-xs font-bold transition-colors ${
+                    className={`h-7 rounded-full text-xs font-bold transition-colors ${
                       active
                         ? 'bg-brand-500 text-white shadow-sm'
                         : featured
@@ -166,12 +166,12 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
         </>
       )}
 
-      <div className={`my-6 h-px ${featured ? 'bg-white/10' : 'bg-slate-200'}`} />
+      <div className={`my-4 h-px ${featured ? 'bg-white/10' : 'bg-slate-200'}`} />
 
       <p className={`text-xs font-bold uppercase tracking-wider ${featured ? 'text-brand-300' : 'text-brand-600'}`}>
         What you get:
       </p>
-      <ul className="mt-3 space-y-2.5 text-sm">
+      <ul className="mt-2 space-y-1.5 text-sm">
         {course.programs.map((program) => (
           <li key={program.value} className="flex gap-2.5">
             <Check className={`mt-0.5 h-4 w-4 shrink-0 ${featured ? 'text-brand-300' : 'text-brand-500'}`} strokeWidth={3} />
@@ -186,24 +186,24 @@ function PlanCard({ course, index, featured, mine, page, onBuy, onPay }) {
         </li>
       </ul>
 
-      <div className="mt-auto pt-7">
+      <div className="mt-auto pt-5">
         {mine ? (
           mine.approval_status === 'approved' ? (
-            <Button className="h-12 w-full" onClick={() => navigate('/my/student/courses')}>
+            <Button className="h-10 w-full" onClick={() => navigate('/my/student/courses')}>
               Go to course
             </Button>
           ) : mine.approval_status === 'payment_due' && page.next_payment ? (
-            <Button className="h-12 w-full" onClick={onPay}>
+            <Button className="h-10 w-full" onClick={onPay}>
               Pay {formatExactCurrency(page.next_payment.total)}
             </Button>
           ) : (
-            <Button variant="secondary" className="h-12 w-full" onClick={() => navigate('/my/student/orders')}>
+            <Button variant="secondary" className="h-10 w-full" onClick={() => navigate('/my/student/orders')}>
               View order
             </Button>
           )
         ) : (
           <Button
-            className="h-12 w-full"
+            className="h-10 w-full"
             variant={page.can_buy ? 'primary' : 'secondary'}
             disabled={!page.can_buy}
             onClick={() => onBuy(selected?.key)}
@@ -253,7 +253,7 @@ export function DiscoverPage() {
       )}
 
       {courses.length ? (
-        <div className="grid items-start gap-6 pt-2 md:grid-cols-2 xl:grid-cols-4 xl:gap-5">
+        <div className="grid gap-5 pt-3 md:grid-cols-2 xl:grid-cols-4">
           {courses.map((course) => (
             <PlanCard
               key={course.key}
