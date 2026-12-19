@@ -1,10 +1,10 @@
-"""The Certification Course or Value-Added Program a student picks.
+"""The Certification Course and Value-Added Program a student picks.
 
 The price summary sells four plans. Only Recruitment comes with neither;
-Recruitment + Generalist + Internship comes with both. The two in between,
-Recruitment + Internship and Recruitment + Generalist, come with one of the
-two *of the student's choice*: the Certification Course (both certification
-courses) or the Value-Added Program (both value-added programs). The student
+Recruitment + Generalist + Internship comes with every Certification Course
+and every Value-Added Program. The two in between, Recruitment + Internship
+and Recruitment + Generalist, come with one of each *of the student's
+choice*: one Certification Course and one Value-Added Program. The student
 makes that choice on their first visit to the Student portal, before
 anything else on it opens.
 
@@ -58,9 +58,9 @@ VALUE_ADDED_PROGRAMS: dict[str, tuple[str, str]] = {
     ),
 }
 
-# The two options, by the code stored on the student: (title, description,
-# the courses it includes).
-TRACKS: dict[str, tuple[str, str, dict[str, tuple[str, str]]]] = {
+# The two lists the student picks one course from, by the field the pick is
+# stored in: (title, description, the courses on it).
+LISTS: dict[str, tuple[str, str, dict[str, tuple[str, str]]]] = {
     "certification": (
         "Certification Course",
         "Industry-focused courses with certification",
@@ -73,7 +73,7 @@ TRACKS: dict[str, tuple[str, str, dict[str, tuple[str, str]]]] = {
     ),
 }
 
-# The pricing categories whose students pick one of the two.
+# The pricing categories whose students pick one of each.
 CHOOSE_ONE_CATEGORIES = frozenset({"internship_or_generalist"})
 
 
@@ -102,15 +102,17 @@ def _options() -> list[ProgramChoiceOption]:
             code=code,
             title=title,
             description=text,
-            includes=[ProgramChoiceCourse(title=t, description=d) for t, d in courses.values()],
+            includes=[
+                ProgramChoiceCourse(code=course, title=t, description=d) for course, (t, d) in courses.items()
+            ],
         )
-        for code, (title, text, courses) in TRACKS.items()
+        for code, (title, text, courses) in LISTS.items()
     ]
 
 
 def summary(choices: StudentProgramChoices) -> dict[str, str | None]:
-    """What the student picked, for the audit log: the option, or under the
-    earlier rule one course from each list."""
+    """What the student picked, for the audit log: one course from each list,
+    or a whole option for a pick made under the one-of-the-two rule."""
     if choices.track:
         return {"track": choices.track_title}
     return {"certification": choices.certification_title, "value_added": choices.value_added_title}
@@ -146,14 +148,18 @@ class ProgramChoiceService:
             raise BadRequestError("Your course does not come with a choice of programs.")
         if student.program_choices is not None:
             raise ConflictError("You have already chosen your programs. Please contact the institute to change them.")
-        track = TRACKS.get(data.track)
-        if track is None:
-            raise BadRequestError("Choose the Certification Course or the Value-Added Program.")
-        title, _, courses = track
+        certification = CERTIFICATION_COURSES.get(data.certification)
+        value_added = VALUE_ADDED_PROGRAMS.get(data.value_added)
+        if certification is None:
+            raise BadRequestError("Choose one of the Certification Courses offered.")
+        if value_added is None:
+            raise BadRequestError("Choose one of the Value-Added Programs offered.")
         choices = StudentProgramChoices(
-            track=data.track,
-            track_title=title,
-            includes=[course_title for course_title, _ in courses.values()],
+            certification=data.certification,
+            certification_title=certification[0],
+            value_added=data.value_added,
+            value_added_title=value_added[0],
+            includes=[certification[0], value_added[0]],
             chosen_at=utcnow(),
         )
         await student.set({"program_choices": choices})

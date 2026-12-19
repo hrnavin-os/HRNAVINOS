@@ -44,22 +44,22 @@ class StudentTerms(BaseModel):
 
 class StudentProgramChoices(BaseModel):
     """What a student on Recruitment + Internship or Recruitment + Generalist
-    picked on their first visit to the Student portal: the Certification
-    Course or the Value-Added Program, one of the two. See
-    app/services/program_choices.py.
+    picked on their first visit to the Student portal: one Certification
+    Course and one Value-Added Program. See app/services/program_choices.py.
 
     Locked once made: only staff can clear it, and the student is then asked
     again. The titles are kept as they read when the student chose, so the
     record still says what they picked if a title is later reworded.
 
-    The certification and value_added fields are from the earlier rule, when
-    the student picked one course from each list. They are kept so a pick
-    made then still reads; a new pick fills track instead.
+    The track fields are from the earlier rule, when the student picked a
+    whole option (every Certification Course, or every Value-Added Program)
+    instead of one course from each list. They are kept so a pick made then
+    still reads; a new pick fills certification and value_added.
     """
 
     track: str | None = Field(default=None, max_length=64)
     track_title: str | None = Field(default=None, max_length=200)
-    # The titles of the courses the chosen option includes.
+    # The titles of every course the pick comes with.
     includes: list[str] = Field(default_factory=list)
     certification: str | None = Field(default=None, max_length=64)
     certification_title: str | None = Field(default=None, max_length=200)

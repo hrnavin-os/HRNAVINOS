@@ -144,13 +144,14 @@ class LessonProgressUpdate(BaseModel):
 
 
 class ProgramChoiceCourse(BaseModel):
+    code: str
     title: str
     description: str
 
 
 class ProgramChoiceOption(BaseModel):
-    """One of the two options: the Certification Course or the Value-Added
-    Program, with the courses it includes."""
+    """One of the two lists, the Certification Courses or the Value-Added
+    Programs, with the courses on it. The student picks one from each."""
 
     code: str
     title: str
@@ -159,8 +160,8 @@ class ProgramChoiceOption(BaseModel):
 
 
 class ProgramChoiceState(BaseModel):
-    """The choice between the Certification Course and the Value-Added
-    Program, on a plan that comes with one (see app/services/program_choices.py)."""
+    """The Certification Course and Value-Added Program choice, on a plan
+    that comes with one of each (see app/services/program_choices.py)."""
 
     # Still to be made: the portal shows the choice before anything else.
     pending: bool
@@ -169,7 +170,8 @@ class ProgramChoiceState(BaseModel):
 
 
 class ProgramChoiceRequest(BaseModel):
-    track: str = Field(min_length=1, max_length=64)
+    certification: str = Field(min_length=1, max_length=64)
+    value_added: str = Field(min_length=1, max_length=64)
 
 
 class StudentAccountResponse(BaseModel):
@@ -202,7 +204,7 @@ class StudentAccountResponse(BaseModel):
     profile: StudentProfile = StudentProfile()
     # Their profile picture, served from /uploads; None until they add one.
     photo_url: str | None = None
-    # None unless their plan comes with a Certification Course or
+    # None unless their plan comes with a Certification Course and
     # Value-Added Program of their choice.
     program_choice: ProgramChoiceState | None = None
 

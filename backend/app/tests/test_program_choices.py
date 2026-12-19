@@ -1,5 +1,5 @@
-"""The Certification Course or Value-Added Program a student picks on their
-first visit to the Student portal, on a plan that comes with one of the two."""
+"""The Certification Course and Value-Added Program a student picks on their
+first visit to the Student portal, on a plan that comes with one of each."""
 import pytest
 
 from app.models.student import Student
@@ -11,7 +11,7 @@ CATEGORY_OF = {
     "recruitment_generalist": "internship_or_generalist",
     "recruitment_generalist_internship": "generalist_internship",
 }
-PICK = {"track": "certification"}
+PICK = {"certification": "ai_in_recruitment", "value_added": "experienced_career_support"}
 
 
 async def buy(client, headers: dict, program: str) -> dict:
@@ -46,34 +46,42 @@ async def test_a_plan_with_a_choice_asks_once(demo, auth_headers, program):
         "Experienced Professional Career Support",
     ]
 
-    # Only the two options offered.
-    for bad in ({"track": "ai_in_recruitment"}, {"track": "nope"}, {}):
+    # One course from each list, and only the courses offered.
+    assert [c["code"] for c in choice["options"][0]["includes"]] == ["ai_in_recruitment", "strategic_hr_analytics"]
+    for bad in (
+        {"certification": "ai_in_recruitment"},
+        {"certification": "specialized_communication", "value_added": "experienced_career_support"},
+        {"certification": "ai_in_recruitment", "value_added": "strategic_hr_analytics"},
+        {"track": "certification"},
+        {},
+    ):
         assert (await demo.post(f"{MY}/student/program-choices", headers=student, json=bad)).status_code in (400, 422)
 
     chosen = await demo.post(f"{MY}/student/program-choices", headers=student, json=PICK)
     assert chosen.status_code == 200, chosen.text
     choice = chosen.json()["program_choice"]
     assert choice["pending"] is False
-    assert choice["chosen"]["track_title"] == "Certification Course"
-    assert choice["chosen"]["includes"] == ["AI in Recruitment", "Strategic HR Analytics"]
+    assert choice["chosen"]["certification_title"] == "AI in Recruitment"
+    assert choice["chosen"]["value_added_title"] == "Experienced Professional Career Support"
+    assert choice["chosen"]["track"] is None
 
     # Locked: the student cannot change it.
     again = await demo.post(
         f"{MY}/student/program-choices",
         headers=student,
-        json={"track": "value_added"},
+        json={"certification": "strategic_hr_analytics", "value_added": "specialized_communication"},
     )
     assert again.status_code == 409
     record = await Student.find_one({"email": STUDENT})
-    assert record.program_choices.track == "certification"
+    assert record.program_choices.certification == "ai_in_recruitment"
 
     # Staff see it on the lead and on the Students page.
     lead_id = record.purchase_lead_id
     on_lead = (await demo.get(f"/api/v1/leads/{lead_id}/program-choices", headers=auth_headers)).json()
     assert on_lead["asks"] is True
-    assert on_lead["chosen"]["track"] == "certification"
+    assert on_lead["chosen"]["value_added"] == "experienced_career_support"
     on_student = (await demo.get(f"/api/v1/students/{record.id}", headers=auth_headers)).json()
-    assert on_student["program_choices"]["track_title"] == "Certification Course"
+    assert on_student["program_choices"]["certification_title"] == "AI in Recruitment"
 
     # Reset from the lead: the portal asks again.
     reset = await demo.delete(f"/api/v1/leads/{lead_id}/program-choices", headers=auth_headers)
