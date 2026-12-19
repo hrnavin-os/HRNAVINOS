@@ -19,7 +19,7 @@ function Choice({ label, value }) {
 }
 
 /**
- * The Certification Course and Value-Added Program the lead's student picked
+ * The Certification Course or Value-Added Program the lead's student picked
  * in the Student portal. Shown only on a plan that comes with that choice
  * (Recruitment + Internship, Recruitment + Generalist), or when an earlier
  * pick is still on record. Reset clears it, so the portal asks again.
@@ -59,15 +59,23 @@ export function LeadProgramChoicesPanel({ leadId, canReset }) {
     >
       {chosen ? (
         <>
-          <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
-            <Choice label="Certification Course" value={chosen.certification_title} />
-            <Choice label="Value-Added Program" value={chosen.value_added_title} />
-          </dl>
+          {chosen.track ? (
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
+              <Choice label="Chosen" value={chosen.track_title} />
+              <Choice label="Includes" value={chosen.includes.join(', ')} />
+            </dl>
+          ) : (
+            // A pick made under the earlier rule: one course from each list.
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
+              <Choice label="Certification Course" value={chosen.certification_title} />
+              <Choice label="Value-Added Program" value={chosen.value_added_title} />
+            </dl>
+          )}
           <p className="mt-2.5 text-xs text-slate-500">Chosen by the student on {formatDateTime(chosen.chosen_at)}.</p>
         </>
       ) : (
         <p className="text-sm text-slate-600">
-          Not chosen yet. The student picks 1 Certification Course and 1 Value-Added Program when they next open the
+          Not chosen yet. The student picks the Certification Course or the Value-Added Program when they next open the
           Student Portal.
         </p>
       )}
@@ -79,7 +87,7 @@ export function LeadProgramChoicesPanel({ leadId, canReset }) {
       <ConfirmDialog
         isOpen={confirming}
         title="Reset programs of choice?"
-        message="This clears the student's Certification Course and Value-Added Program. They will be asked to choose again the next time they open the Student Portal."
+        message="This clears the student's choice of program. They will be asked to choose again the next time they open the Student Portal."
         confirmLabel={reset.isPending ? 'Resetting…' : 'Reset'}
         onConfirm={() => reset.mutate()}
         onCancel={() => setConfirming(false)}

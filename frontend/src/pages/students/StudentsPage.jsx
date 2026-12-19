@@ -14,8 +14,8 @@ import { getApiErrorMessage } from '@/services/apiClient'
 
 const STATUS_TONES = { active: 'green', on_hold: 'amber', completed: 'blue', dropped: 'red' }
 
-// The Certification Course and Value-Added Program the student picked in the
-// Student portal, on a plan that comes with one of each. Reset clears it, so
+// The Certification Course or Value-Added Program the student picked in the
+// Student portal, on a plan that comes with one of the two. Reset clears it, so
 // the portal asks them again.
 function ProgramChoicesCell({ row }) {
   const { hasPermission } = useAuth()
@@ -36,12 +36,21 @@ function ProgramChoicesCell({ row }) {
   return (
     <div className="flex items-start gap-2">
       <div className="min-w-0 text-xs leading-relaxed">
-        <p className="text-slate-800">
-          <span className="text-slate-400">Certification:</span> {chosen.certification_title}
-        </p>
-        <p className="text-slate-800">
-          <span className="text-slate-400">Value-added:</span> {chosen.value_added_title}
-        </p>
+        {chosen.track ? (
+          <>
+            <p className="font-medium text-slate-800">{chosen.track_title}</p>
+            <p className="text-slate-500">{chosen.includes.join(', ')}</p>
+          </>
+        ) : (
+          <>
+            <p className="text-slate-800">
+              <span className="text-slate-400">Certification:</span> {chosen.certification_title}
+            </p>
+            <p className="text-slate-800">
+              <span className="text-slate-400">Value-added:</span> {chosen.value_added_title}
+            </p>
+          </>
+        )}
         {reset.isError && <p className="text-red-600">{getApiErrorMessage(reset.error)}</p>}
       </div>
       {hasPermission(PERMISSIONS.STUDENTS_UPDATE) && (
@@ -58,7 +67,7 @@ function ProgramChoicesCell({ row }) {
       <ConfirmDialog
         isOpen={confirming}
         title="Reset programs of choice?"
-        message={`This clears ${row.first_name}'s Certification Course and Value-Added Program. They will be asked to choose again the next time they open the Student Portal.`}
+        message={`This clears ${row.first_name}'s choice of program. They will be asked to choose again the next time they open the Student Portal.`}
         confirmLabel={reset.isPending ? 'Resetting…' : 'Reset'}
         onConfirm={() => reset.mutate()}
         onCancel={() => setConfirming(false)}

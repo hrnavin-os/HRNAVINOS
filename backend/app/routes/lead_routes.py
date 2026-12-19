@@ -439,7 +439,7 @@ async def get_lead_program_choices(
     lead_id: uuid.UUID,
     actor: User = Depends(RequirePermissions(Permissions.LEADS_VIEW)),
 ) -> LeadProgramChoices:
-    """The Certification Course and Value-Added Program the student on this
+    """The Certification Course or Value-Added Program the student on this
     lead picked in the Student portal, when their plan comes with a choice.
     Fetched through LeadService.get so the section scope applies."""
     lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))

@@ -54,13 +54,10 @@ export const myPortalService = {
     return blobDownload(response, 'invoice.pdf')
   },
 
-  // The one Certification Course and one Value-Added Program a plan with a
-  // choice comes with. Once only. Returns the page.
-  chooseProgramChoices: async ({ certification, valueAdded }) => {
-    const { data } = await apiClient.post('/my/student/program-choices', {
-      certification,
-      value_added: valueAdded,
-    })
+  // The Certification Course or the Value-Added Program, one of the two, that
+  // a plan with a choice comes with. Once only. Returns the page.
+  chooseProgramChoice: async (track) => {
+    const { data } = await apiClient.post('/my/student/program-choices', { track })
     return data
   },
 

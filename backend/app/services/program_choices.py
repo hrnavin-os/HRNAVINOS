@@ -1,11 +1,12 @@
-"""The Certification Course and Value-Added Program a student picks.
+"""The Certification Course or Value-Added Program a student picks.
 
 The price summary sells four plans. Only Recruitment comes with neither;
-Recruitment + Generalist + Internship comes with both Certification Courses
-and both Value-Added Programs. The two in between, Recruitment + Internship
-and Recruitment + Generalist, come with one of each *of the student's
-choice*, and the student makes that choice on their first visit to the
-Student portal, before anything else on it opens.
+Recruitment + Generalist + Internship comes with both. The two in between,
+Recruitment + Internship and Recruitment + Generalist, come with one of the
+two *of the student's choice*: the Certification Course (both certification
+courses) or the Value-Added Program (both value-added programs). The student
+makes that choice on their first visit to the Student portal, before
+anything else on it opens.
 
 Which plans ask is decided by the pricing category the student's program is
 in, not by the program itself: the two that ask share the
@@ -26,7 +27,12 @@ from app.models.lead import Lead
 from app.models.program import Program
 from app.models.student import Student, StudentProgramChoices
 from app.repositories.program_repository import ProgramRepository
-from app.schemas.student_account_schema import ProgramChoiceOption, ProgramChoiceRequest, ProgramChoiceState
+from app.schemas.student_account_schema import (
+    ProgramChoiceCourse,
+    ProgramChoiceOption,
+    ProgramChoiceRequest,
+    ProgramChoiceState,
+)
 from app.schemas.student_portal_schema import LeadProgramChoices
 from app.services.audit_service import AuditService
 
@@ -52,7 +58,22 @@ VALUE_ADDED_PROGRAMS: dict[str, tuple[str, str]] = {
     ),
 }
 
-# The pricing categories whose students pick one of each.
+# The two options, by the code stored on the student: (title, description,
+# the courses it includes).
+TRACKS: dict[str, tuple[str, str, dict[str, tuple[str, str]]]] = {
+    "certification": (
+        "Certification Course",
+        "Industry-focused courses with certification",
+        CERTIFICATION_COURSES,
+    ),
+    "value_added": (
+        "Value-Added Program",
+        "Skill-building and career-growth support",
+        VALUE_ADDED_PROGRAMS,
+    ),
+}
+
+# The pricing categories whose students pick one of the two.
 CHOOSE_ONE_CATEGORIES = frozenset({"internship_or_generalist"})
 
 
@@ -75,8 +96,24 @@ def asks_for_choice(program: Program | None) -> bool:
     return program is not None and program.category in CHOOSE_ONE_CATEGORIES
 
 
-def _options(catalog: dict[str, tuple[str, str]]) -> list[ProgramChoiceOption]:
-    return [ProgramChoiceOption(code=code, title=title, description=text) for code, (title, text) in catalog.items()]
+def _options() -> list[ProgramChoiceOption]:
+    return [
+        ProgramChoiceOption(
+            code=code,
+            title=title,
+            description=text,
+            includes=[ProgramChoiceCourse(title=t, description=d) for t, d in courses.values()],
+        )
+        for code, (title, text, courses) in TRACKS.items()
+    ]
+
+
+def summary(choices: StudentProgramChoices) -> dict[str, str | None]:
+    """What the student picked, for the audit log: the option, or under the
+    earlier rule one course from each list."""
+    if choices.track:
+        return {"track": choices.track_title}
+    return {"certification": choices.certification_title, "value_added": choices.value_added_title}
 
 
 class ProgramChoiceService:
@@ -98,8 +135,7 @@ class ProgramChoiceService:
             return None
         return ProgramChoiceState(
             pending=student.program_choices is None,
-            certification_options=_options(CERTIFICATION_COURSES),
-            value_added_options=_options(VALUE_ADDED_PROGRAMS),
+            options=_options(),
             chosen=student.program_choices,
         )
 
@@ -110,17 +146,14 @@ class ProgramChoiceService:
             raise BadRequestError("Your course does not come with a choice of programs.")
         if student.program_choices is not None:
             raise ConflictError("You have already chosen your programs. Please contact the institute to change them.")
-        certification = CERTIFICATION_COURSES.get(data.certification)
-        value_added = VALUE_ADDED_PROGRAMS.get(data.value_added)
-        if certification is None:
-            raise BadRequestError("Choose one of the Certification Courses offered.")
-        if value_added is None:
-            raise BadRequestError("Choose one of the Value-Added Programs offered.")
+        track = TRACKS.get(data.track)
+        if track is None:
+            raise BadRequestError("Choose the Certification Course or the Value-Added Program.")
+        title, _, courses = track
         choices = StudentProgramChoices(
-            certification=data.certification,
-            certification_title=certification[0],
-            value_added=data.value_added,
-            value_added_title=value_added[0],
+            track=data.track,
+            track_title=title,
+            includes=[course_title for course_title, _ in courses.values()],
             chosen_at=utcnow(),
         )
         await student.set({"program_choices": choices})
@@ -153,10 +186,5 @@ class ProgramChoiceService:
             action="UPDATE",
             entity_type="Student",
             entity_id=str(student.id),
-            changes={
-                "program_choices_cleared": {
-                    "certification": previous.certification_title,
-                    "value_added": previous.value_added_title,
-                }
-            },
+            changes={"program_choices_cleared": summary(previous)},
         )

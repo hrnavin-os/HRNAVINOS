@@ -61,7 +61,7 @@ async def reset_program_choices(
     student_id: uuid.UUID,
     actor: User = Depends(RequirePermissions(Permissions.STUDENTS_UPDATE)),
 ) -> StudentResponse:
-    """Clears the Certification Course and Value-Added Program the student
+    """Clears the Certification Course or Value-Added Program the student
     picked, so the Student portal asks them again at their next visit."""
     student = await StudentService().get(student_id)
     await ProgramChoiceService().reset(student, actor_id=actor.id)

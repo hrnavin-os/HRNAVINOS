@@ -91,9 +91,10 @@ async def lesson_progress(
 
 @router.post("/student/program-choices", response_model=StudentAccountResponse)
 async def choose_programs(payload: ProgramChoiceRequest, user: User = Depends(student_only)) -> StudentAccountResponse:
-    """The one Certification Course and one Value-Added Program a student on
-    Recruitment + Internship or Recruitment + Generalist picks on their first
-    visit. Once only: staff clear it to let them pick again."""
+    """The Certification Course or the Value-Added Program, one of the two,
+    that a student on Recruitment + Internship or Recruitment + Generalist
+    picks on their first visit. Once only: staff clear it to let them pick
+    again."""
     return await StudentAccountService().choose_programs(user, payload)
 
 

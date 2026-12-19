@@ -6,100 +6,94 @@ import { MY_STUDENT_QUERY_KEY } from '@/hooks/useMyStudent'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { myPortalService } from '@/services/myPortalService'
 
-// One icon per option the server offers (app/services/program_choices.py);
-// an option added there later falls back to the group's own icon.
-const ICONS = {
-  ai_in_recruitment: Cpu,
-  strategic_hr_analytics: BarChart3,
-  specialized_communication: MessageSquareText,
-  experienced_career_support: TrendingUp,
+// One icon per option and per course the server offers
+// (app/services/program_choices.py); anything added there later falls back
+// to a generic icon.
+const OPTION_ICONS = { certification: Award, value_added: Sparkles }
+const COURSE_ICONS = {
+  'AI in Recruitment': Cpu,
+  'Strategic HR Analytics': BarChart3,
+  'Specialized Communication Program': MessageSquareText,
+  'Experienced Professional Career Support': TrendingUp,
 }
 
-function OptionCard({ name, option, checked, onPick, fallbackIcon }) {
-  const Icon = ICONS[option.code] ?? fallbackIcon
+function OptionCard({ option, checked, onPick }) {
+  const Icon = OPTION_ICONS[option.code] ?? Award
   return (
     <label
-      className={`relative flex cursor-pointer items-center gap-4 rounded-2xl border-2 p-4 transition-colors focus-within:ring-4 focus-within:ring-brand-200 ${
-        checked ? 'border-brand-600 bg-brand-50' : 'border-transparent bg-slate-100/80 hover:border-brand-200 hover:bg-brand-50/60'
+      className={`relative flex cursor-pointer flex-col overflow-hidden rounded-3xl border-2 bg-white shadow-[0_18px_40px_-28px] shadow-brand-900/40 transition focus-within:ring-4 focus-within:ring-brand-200 ${
+        checked ? 'border-brand-600 ring-4 ring-brand-100' : 'border-slate-200 hover:border-brand-300'
       }`}
     >
       <input
         type="radio"
-        name={name}
+        name="program_choice"
         value={option.code}
         checked={checked}
         onChange={() => onPick(option.code)}
         className="sr-only"
       />
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white">
-        <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+      <span className="flex items-center gap-4 bg-linear-to-r from-brand-700 to-indigo-800 px-5 py-4 text-white">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-brand-700">
+          <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="font-display block text-lg font-bold leading-tight">{option.title}</span>
+          <span className="block text-xs text-white/80">{option.description}</span>
+        </span>
+        <span
+          aria-hidden="true"
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${
+            checked ? 'border-white bg-white text-brand-700' : 'border-white/60'
+          }`}
+        >
+          {checked && <Check className="h-4 w-4" strokeWidth={3} />}
+        </span>
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-brand-800">{option.title}</span>
-        <span className="mt-0.5 block text-sm text-slate-600">{option.description}</span>
-      </span>
-      <span
-        aria-hidden="true"
-        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
-          checked ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white'
-        }`}
-      >
-        {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+      <span className="block flex-1 p-4 sm:p-5">
+        <span className="mb-3 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Includes</span>
+        <span className="block space-y-3">
+          {option.includes.map((course) => {
+            const CourseIcon = COURSE_ICONS[course.title] ?? Icon
+            return (
+              <span
+                key={course.title}
+                className={`flex items-center gap-4 rounded-2xl p-4 ${checked ? 'bg-brand-50' : 'bg-slate-100/80'}`}
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white">
+                  <CourseIcon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-brand-800">{course.title}</span>
+                  <span className="mt-0.5 block text-sm text-slate-600">{course.description}</span>
+                </span>
+              </span>
+            )
+          })}
+        </span>
       </span>
     </label>
   )
 }
 
-function ChoiceGroup({ name, title, subtitle, icon, options, value, onPick }) {
-  return (
-    <fieldset className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_18px_40px_-28px] shadow-brand-900/40">
-      <legend className="sr-only">{title}: choose one</legend>
-      <div className="flex items-center gap-4 bg-linear-to-r from-brand-700 to-indigo-800 px-5 py-4 text-white">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-lg font-extrabold text-brand-700">
-          1
-        </span>
-        <div>
-          <p className="font-display text-lg font-bold leading-tight">{title}</p>
-          <p className="text-xs text-white/80">{subtitle}</p>
-        </div>
-      </div>
-      <div className="space-y-3 p-4 sm:p-5">
-        {options.map((option) => (
-          <OptionCard
-            key={option.code}
-            name={name}
-            option={option}
-            checked={value === option.code}
-            onPick={onPick}
-            fallbackIcon={icon}
-          />
-        ))}
-      </div>
-    </fieldset>
-  )
-}
-
 /**
  * Shown in place of the whole Student portal to a student whose course
- * (Recruitment + Internship, or Recruitment + Generalist) comes with one
- * Certification Course and one Value-Added Program of their choice, until
- * they pick. The pick is final; staff can clear it from the CRM.
+ * (Recruitment + Internship, or Recruitment + Generalist) comes with the
+ * Certification Course or the Value-Added Program of their choice, until
+ * they pick one of the two. The pick is final; staff can clear it from the CRM.
  */
 export function ProgramChoiceGate({ choice }) {
   const queryClient = useQueryClient()
-  const [certification, setCertification] = useState(null)
-  const [valueAdded, setValueAdded] = useState(null)
+  const [track, setTrack] = useState(null)
 
   const save = useMutation({
-    mutationFn: myPortalService.chooseProgramChoices,
+    mutationFn: myPortalService.chooseProgramChoice,
     onSuccess: (page) => queryClient.setQueryData(MY_STUDENT_QUERY_KEY, page),
   })
 
-  const ready = certification && valueAdded
-
   function submit(event) {
     event.preventDefault()
-    if (ready) save.mutate({ certification, valueAdded })
+    if (track) save.mutate(track)
   }
 
   return (
@@ -109,33 +103,21 @@ export function ProgramChoiceGate({ choice }) {
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           One step before you start
         </p>
-        <h1 className="font-display mt-3 text-2xl font-extrabold text-slate-900 sm:text-3xl">Choose your programs</h1>
+        <h1 className="font-display mt-3 text-2xl font-extrabold text-slate-900 sm:text-3xl">Choose your program</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
-          Your course comes with 1 Certification Course and 1 Value-Added Program of your choice. Pick one from each
-          list to open your portal.
+          Your course comes with a Certification Course or a Value-Added Program, whichever you choose. Pick one of
+          the two to open your portal.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChoiceGroup
-          name="certification"
-          title="Certification Course"
-          subtitle="Industry-focused courses with certification"
-          icon={Award}
-          options={choice.certification_options}
-          value={certification}
-          onPick={setCertification}
-        />
-        <ChoiceGroup
-          name="value_added"
-          title="Value-Added Program"
-          subtitle="Skill-building and career-growth support"
-          icon={Sparkles}
-          options={choice.value_added_options}
-          value={valueAdded}
-          onPick={setValueAdded}
-        />
-      </div>
+      <fieldset>
+        <legend className="sr-only">Certification Course or Value-Added Program: choose one</legend>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {choice.options.map((option) => (
+            <OptionCard key={option.code} option={option} checked={track === option.code} onPick={setTrack} />
+          ))}
+        </div>
+      </fieldset>
 
       <div className="mt-6 space-y-3">
         <ErrorMessage message={save.isError ? getApiErrorMessage(save.error) : null} />
@@ -146,7 +128,7 @@ export function ProgramChoiceGate({ choice }) {
           </p>
           <button
             type="submit"
-            disabled={!ready || save.isPending}
+            disabled={!track || save.isPending}
             className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand-600 px-6 text-sm font-semibold text-white shadow-[0_10px_24px_-10px] shadow-brand-600 transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {save.isPending ? 'Saving…' : 'Confirm and continue'}

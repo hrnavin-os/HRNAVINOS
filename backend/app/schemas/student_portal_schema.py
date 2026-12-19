@@ -251,7 +251,7 @@ class PortalLoginStatus(BaseModel):
 
 
 class LeadProgramChoices(BaseModel):
-    """The Certification Course and Value-Added Program choice of the
+    """The Certification Course or Value-Added Program choice of the
     student on a lead, as staff see it in the lead's detail view."""
 
     student_id: uuid.UUID | None = None

@@ -95,7 +95,7 @@ export const leadService = {
     const { data } = await apiClient.get(`/leads/${id}/induction`)
     return data
   },
-  // The Certification Course and Value-Added Program the lead's student
+  // The Certification Course or Value-Added Program the lead's student
   // picked in the Student portal; reset clears it so they are asked again.
   getProgramChoices: async (id) => {
     const { data } = await apiClient.get(`/leads/${id}/program-choices`)

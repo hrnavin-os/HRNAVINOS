@@ -336,7 +336,7 @@ class StudentAccountService:
         )
 
     async def choose_programs(self, user: User, data: ProgramChoiceRequest) -> StudentAccountResponse:
-        """The Certification Course and Value-Added Program a student on a
+        """The Certification Course or Value-Added Program a student on a
         plan that comes with one of each picks, before the portal opens."""
         student = await self.student_for(user)
         await ProgramChoiceService().choose(student, await self.payments.lead_of(student), data)

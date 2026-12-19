@@ -43,19 +43,28 @@ class StudentTerms(BaseModel):
 
 
 class StudentProgramChoices(BaseModel):
-    """The Certification Course and Value-Added Program a student on
-    Recruitment + Internship or Recruitment + Generalist picked on their
-    first visit to the Student portal. See app/services/program_choices.py.
+    """What a student on Recruitment + Internship or Recruitment + Generalist
+    picked on their first visit to the Student portal: the Certification
+    Course or the Value-Added Program, one of the two. See
+    app/services/program_choices.py.
 
     Locked once made: only staff can clear it, and the student is then asked
     again. The titles are kept as they read when the student chose, so the
     record still says what they picked if a title is later reworded.
+
+    The certification and value_added fields are from the earlier rule, when
+    the student picked one course from each list. They are kept so a pick
+    made then still reads; a new pick fills track instead.
     """
 
-    certification: str = Field(max_length=64)
-    certification_title: str = Field(max_length=200)
-    value_added: str = Field(max_length=64)
-    value_added_title: str = Field(max_length=200)
+    track: str | None = Field(default=None, max_length=64)
+    track_title: str | None = Field(default=None, max_length=200)
+    # The titles of the courses the chosen option includes.
+    includes: list[str] = Field(default_factory=list)
+    certification: str | None = Field(default=None, max_length=64)
+    certification_title: str | None = Field(default=None, max_length=200)
+    value_added: str | None = Field(default=None, max_length=64)
+    value_added_title: str | None = Field(default=None, max_length=200)
     chosen_at: datetime
 
 
@@ -199,7 +208,7 @@ class Student(BaseDocument):
     # stops counting; its id here is harmless.
     completed_lessons: list[uuid.UUID] = Field(default_factory=list)
 
-    # The Certification Course and Value-Added Program they picked, on a plan
+    # The Certification Course or Value-Added Program they picked, on a plan
     # that comes with one of each. None until they pick, or after staff clear
     # it. See app/services/program_choices.py.
     program_choices: StudentProgramChoices | None = None

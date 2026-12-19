@@ -125,7 +125,7 @@ export function StudentPortalLayout() {
 
   const current = STUDENT_SECTIONS.find((item) => location.pathname.startsWith(item.to))
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Student'
-  // A course that comes with a Certification Course and a Value-Added Program
+  // A course that comes with a Certification Course or a Value-Added Program
   // of the student's choice: until they pick, the choice is the whole portal.
   const choice = student.data?.program_choice
   const gated = Boolean(choice?.pending)
