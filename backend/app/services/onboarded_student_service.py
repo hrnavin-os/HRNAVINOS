@@ -102,7 +102,7 @@ class OnboardedStudentService:
         in_batch = await Lead.find({**base, "status": LeadStatus.BATCH_CONFIRMATION.value}).count()
         return OnboardedStudentStats(total=total, in_batch=in_batch, awaiting_batch=total - in_batch)
 
-    async def list(
+    async def list_page(
         self,
         *,
         page: int,

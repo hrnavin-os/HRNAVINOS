@@ -32,7 +32,7 @@ async def list_onboarded_students(
     stage: Literal["all", "in_batch", "awaiting_batch"] = "all",
     actor: User = Depends(_view),
 ) -> PaginatedResponse[OnboardedStudentRow]:
-    return await OnboardedStudentService().list(
+    return await OnboardedStudentService().list_page(
         page=page, page_size=page_size, search=search, stage=stage, section=await get_actor_scope(actor)
     )
 
