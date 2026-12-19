@@ -1654,7 +1654,7 @@ function CredentialsTab({ lead }) {
   const username = login?.email ?? (lead.email ?? '').trim().toLowerCase()
   const password = mobilePassword(lead.phone)
   const passwordChanged = login?.state === 'active' && login.password_is_mobile === false
-  const url = `${window.location.origin}/login`
+  const url = `${window.location.origin}/studentlogin`
 
   const message = [
     `Hi ${lead.name}, here are your HRNAVINOS Student Portal login details:`,

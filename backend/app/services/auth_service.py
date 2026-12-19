@@ -32,7 +32,13 @@ class AuthService:
         self.audit = AuditService()
 
     async def authenticate(
-        self, *, email: str, password: str, ip_address: str | None, user_agent: str | None
+        self,
+        *,
+        email: str,
+        password: str,
+        ip_address: str | None,
+        user_agent: str | None,
+        portal: str | None = None,
     ) -> TokenResponse:
         user = await self.users.get_by_email(email)
         password_ok = bool(user and user.password_hash and verify_password(password, user.password_hash))
@@ -79,7 +85,26 @@ class AuthService:
             )
             raise UnauthorizedError("This account has been deactivated.")
 
-        from app.services.student_login_service import LOST_MESSAGE, is_login_closed
+        from app.services.student_login_service import (
+            LOST_MESSAGE,
+            STAFF_ON_STUDENT_PAGE,
+            is_login_closed,
+            is_student_account,
+        )
+
+        # The Student login page signs in students only.
+        if portal == "student" and not await is_student_account(user):
+            await self.login_history.create(
+                LoginHistory(
+                    user_id=user.id,
+                    email_attempted=email,
+                    success=False,
+                    failure_reason="Staff login on the Student page",
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                )
+            )
+            raise UnauthorizedError(STAFF_ON_STUDENT_PAGE)
 
         if await is_login_closed(user):
             await self.login_history.create(

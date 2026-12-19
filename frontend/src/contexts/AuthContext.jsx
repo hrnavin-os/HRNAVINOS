@@ -28,8 +28,8 @@ export function AuthProvider({ children }) {
     loadCurrentUser()
   }, [loadCurrentUser])
 
-  const login = useCallback(async (email, password) => {
-    await authService.login(email, password)
+  const login = useCallback(async (email, password, options) => {
+    await authService.login(email, password, options)
     const currentUser = await authService.fetchCurrentUser()
     setUser(currentUser)
     return currentUser

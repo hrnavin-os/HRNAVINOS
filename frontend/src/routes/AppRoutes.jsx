@@ -4,6 +4,7 @@ import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { PortalLayout } from '@/layouts/PortalLayout'
 import { ProtectedRoute } from '@/routes/ProtectedRoute'
 import { LoginPage } from '@/pages/auth/LoginPage'
+import { StudentLoginPage } from '@/pages/auth/StudentLoginPage'
 import { HomeRoute } from '@/routes/HomeRoute'
 import { LeadsPage } from '@/pages/leads/LeadsPage'
 import { StatisticsPage } from '@/pages/statistics/StatisticsPage'
@@ -50,6 +51,8 @@ export function AppRoutes() {
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
       </Route>
+      {/* The Student Portal's own sign-in: the address on a lead's Credentials tab. */}
+      <Route path="/studentlogin" element={<StudentLoginPage />} />
 
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
       <Route path="/foundation-form" element={<FoundationFormPage />} />

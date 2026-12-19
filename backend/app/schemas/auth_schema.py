@@ -1,5 +1,6 @@
 """Request/response DTOs for the Authentication module."""
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -7,6 +8,9 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1)
+    # "student" from the Student login page (/studentlogin), which signs in
+    # students only. Left out by the staff page, which takes any login.
+    portal: Literal["student"] | None = None
 
 
 class TokenResponse(BaseModel):

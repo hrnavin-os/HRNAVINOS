@@ -126,7 +126,7 @@ export function StudentPortalLayout() {
 
   async function signOut() {
     await logout()
-    navigate('/login', { replace: true })
+    navigate('/studentlogin', { replace: true })
   }
 
   return (

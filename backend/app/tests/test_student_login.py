@@ -198,3 +198,85 @@ async def test_a_mobile_number_never_opens_a_staff_account(seeded):
     await make_lead("HR Person", "9000000061", "hr.person@mail.com")
     assert (await sign_in(client, "hr.person@mail.com", "9000000061")).status_code == 401
     assert (await sign_in(client, "hr.person@mail.com", "Passw0rd!23")).status_code == 200
+
+
+# ---------- Onboarded leads, and the Student login page ----------
+
+STUDENT_LOGIN = {"portal": "student"}
+
+
+async def test_an_onboarded_student_signs_in_before_batch_confirmation(seeded, auth_headers):
+    client = seeded
+    lead = await make_lead(
+        "Buvana N", "+91 63855 26308", "Buvana@Mail.com", status=LeadStatus.TOKEN_AMOUNT,
+        payment_call_remarks="onboarded",
+    )
+
+    # The Student login page, with the mobile number as the password.
+    response = await client.post(
+        LOGIN, json={"email": "buvana@mail.com", "password": "6385526308", **STUDENT_LOGIN}
+    )
+    assert response.status_code == 200, response.text
+    user = await User.find_one({"email": "buvana@mail.com"})
+    student = await Student.find_one({"user_id": user.id})
+    # Made as a course bought from the portal is: no batch, the lead as its order.
+    assert (student.lead_id, student.purchase_lead_id, student.batch_id) == (None, lead.id, None)
+
+    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    me = await client.get("/api/v1/my/student", headers=headers)
+    assert me.status_code == 200, me.text
+
+    # Staff see it as active on the lead's Credentials tab.
+    tab = await client.get(f"/api/v1/leads/{lead.id}/portal-login", headers=auth_headers)
+    assert tab.status_code == 200, tab.text
+    assert tab.json()["state"] == "active"
+    assert tab.json()["password_is_mobile"] is True
+
+    # At Batch Confirmation the enrolment sync takes up the same student and login.
+    lead.status = LeadStatus.BATCH_CONFIRMATION
+    await lead.save()
+    assert (await client.get("/api/v1/student-portal/batches", headers=auth_headers)).status_code == 200
+    enrolled = await Student.get(student.id)
+    assert enrolled.lead_id == lead.id and enrolled.user_id == user.id
+    assert await Student.find({"email": "buvana@mail.com"}).count() == 1
+    assert await User.find({"email": "buvana@mail.com"}).count() == 1
+    assert (await sign_in(client, "buvana@mail.com", "6385526308")).status_code == 200
+
+
+async def test_the_credentials_tab_makes_the_login_for_an_onboarded_lead(seeded, auth_headers):
+    client = seeded
+    lead = await make_lead(
+        "Shabir", "9633212380", "shabir@mail.com", status=LeadStatus.FINANCIAL_APPROVAL,
+        payment_call_remarks="onboarded",
+    )
+    tab = await client.get(f"/api/v1/leads/{lead.id}/portal-login", headers=auth_headers)
+    assert tab.status_code == 200, tab.text
+    assert tab.json() == {"state": "active", "email": "shabir@mail.com", "password_is_mobile": True, "note": None}
+
+
+async def test_onboarded_logins_need_a_live_lead_with_the_remark(seeded, auth_headers):
+    client = seeded
+    # Not Onboarded, or Onboarded but marked Lost: no login.
+    plain = await make_lead("Plain", "9000000061", "plain@mail.com", status=LeadStatus.TOKEN_AMOUNT)
+    await make_lead(
+        "Quit", "9000000062", "quit@mail.com", status=LeadStatus.LOST, payment_call_remarks="onboarded"
+    )
+    assert (await sign_in(client, "plain@mail.com", "9000000061")).status_code == 401
+    assert (await sign_in(client, "quit@mail.com", "9000000062")).status_code == 401
+    assert await User.find_one({"email": {"$in": ["plain@mail.com", "quit@mail.com"]}}) is None
+
+    tab = await client.get(f"/api/v1/leads/{plain.id}/portal-login", headers=auth_headers)
+    assert tab.json()["state"] == "none"
+    assert "Onboarded" in tab.json()["note"]
+
+
+async def test_the_student_login_page_refuses_staff(seeded):
+    from app.config.settings import settings
+
+    client = seeded
+    staff = {"email": settings.FIRST_SUPERUSER_EMAIL, "password": settings.FIRST_SUPERUSER_PASSWORD}
+    response = await client.post(LOGIN, json={**staff, **STUDENT_LOGIN})
+    assert response.status_code == 401
+    assert "for students" in response.text
+    # The staff page still takes it.
+    assert (await client.post(LOGIN, json=staff)).status_code == 200

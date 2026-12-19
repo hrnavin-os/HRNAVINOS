@@ -15,7 +15,6 @@ from app.models.enums import (
     PaymentMethod,
     PaymentPlanOption,
 )
-from app.models.student import Student
 from app.models.user import User
 from app.permissions.permission_codes import Permissions
 from app.permissions.role_definitions import PAYMENT_DELETE_ROLES
@@ -427,17 +426,11 @@ async def get_lead_portal_login(
     password is still the mobile number.
 
     Fetched through LeadService.get first so a Section Admin can't read
-    another section's student by guessing a lead id. A lead with no student
-    yet has no login: one is made when it reaches Batch Confirmation.
+    another section's student by guessing a lead id. The login is made for an
+    Onboarded lead here if it has none yet, as at Batch Confirmation.
     """
     lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
-    student = await Student.find_one({"lead_id": lead.id, "is_deleted": False})
-    if student is None:
-        return PortalLoginStatus(
-            state="none",
-            note="Not active yet. The login is made when the lead reaches Batch Confirmation.",
-        )
-    return await StudentLoginService().status(student)
+    return await StudentLoginService().status_for_lead(lead)
 
 
 @router.get("/{lead_id}", response_model=LeadResponse)

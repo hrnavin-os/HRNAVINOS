@@ -44,7 +44,8 @@ apiClient.interceptors.response.use(
       } catch (refreshError) {
         refreshPromise = null
         tokenStorage.clear()
-        window.location.assign('/login')
+        // A student whose session ran out goes back to the Student login.
+        window.location.assign(window.location.pathname.startsWith('/my/student') ? '/studentlogin' : '/login')
         return Promise.reject(refreshError)
       }
     }
