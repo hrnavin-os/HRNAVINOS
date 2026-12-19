@@ -14,6 +14,7 @@ import {
   Link2,
   Lock,
   Mail,
+  MessageCircle,
   MessageSquare,
   Milestone,
   Pencil,
@@ -1576,6 +1577,14 @@ function mobilePassword(phone) {
   return digits ? digits.slice(-10) : ''
 }
 
+// wa.me wants digits only with a country code; a stored Indian number is the
+// bare ten digits.
+function whatsappNumber(phone) {
+  const digits = String(phone ?? '').replace(/\D/g, '')
+  if (!digits) return null
+  return digits.length === 10 ? `91${digits}` : digits
+}
+
 function CopyButton({ value, label }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef(null)
@@ -1658,6 +1667,7 @@ function CredentialsTab({ lead }) {
   const password = mobilePassword(lead.phone)
   const passwordChanged = login?.state === 'active' && login.password_is_mobile === false
   const url = `${window.location.origin}/studentlogin`
+  const waNumber = whatsappNumber(lead.phone)
 
   const message = [
     `Hi ${lead.name}, here are your HRNAVINOS Student Portal login details:`,
@@ -1719,14 +1729,29 @@ function CredentialsTab({ lead }) {
         icon={KeyRound}
         tone="emerald"
         action={
-          <Button type="button" variant="secondary" className="h-7 px-2.5 text-xs" onClick={copyAll}>
-            {copiedAll ? (
-              <Check className="h-4 w-4 text-emerald-600" strokeWidth={2.5} aria-hidden="true" />
-            ) : (
-              <Copy className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            {waNumber && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-7 px-2.5 text-xs"
+                onClick={() =>
+                  window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
+                }
+              >
+                <MessageCircle className="h-4 w-4 text-green-600" strokeWidth={2} aria-hidden="true" />
+                Send on WhatsApp
+              </Button>
             )}
-            {copiedAll ? 'Copied' : 'Copy all'}
-          </Button>
+            <Button type="button" variant="secondary" className="h-7 px-2.5 text-xs" onClick={copyAll}>
+              {copiedAll ? (
+                <Check className="h-4 w-4 text-emerald-600" strokeWidth={2.5} aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              )}
+              {copiedAll ? 'Copied' : 'Copy all'}
+            </Button>
+          </div>
         }
       >
         <div className="divide-y divide-slate-100">
