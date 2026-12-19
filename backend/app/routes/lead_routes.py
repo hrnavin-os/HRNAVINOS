@@ -15,6 +15,7 @@ from app.models.enums import (
     PaymentMethod,
     PaymentPlanOption,
 )
+from app.models.student import Student
 from app.models.user import User
 from app.permissions.permission_codes import Permissions
 from app.permissions.role_definitions import PAYMENT_DELETE_ROLES
@@ -39,6 +40,7 @@ from app.schemas.lead_schema import (
     LeadUpdate,
     LeadWhatsAppCountsResponse,
 )
+from app.schemas.student_portal_schema import PortalLoginStatus
 from app.schemas.notification_schema import (
     NonPaymentReportRequest,
     PaymentReminderRequest,
@@ -46,6 +48,7 @@ from app.schemas.notification_schema import (
 )
 from app.services.induction_entry_service import InductionEntryService
 from app.services.lead_service import LeadService
+from app.services.student_login_service import StudentLoginService
 from app.utils.foundation_groups import MAX_FOUNDATION_GROUP
 
 router = APIRouter(prefix="/leads", tags=["Lead Management"])
@@ -412,6 +415,29 @@ async def get_lead_induction(
     # here, and the board deliberately excludes those.
     entry = await service.entries.get_by_id(lead.induction_entry_id)
     return await service.to_response(entry) if entry else None
+
+
+@router.get("/{lead_id}/portal-login", response_model=PortalLoginStatus)
+async def get_lead_portal_login(
+    lead_id: uuid.UUID,
+    actor: User = Depends(RequirePermissions(Permissions.LEADS_VIEW)),
+) -> PortalLoginStatus:
+    """The Student Portal login of the student enrolled from this lead, for
+    the detail view's Credentials tab: whether it works yet, and whether the
+    password is still the mobile number.
+
+    Fetched through LeadService.get first so a Section Admin can't read
+    another section's student by guessing a lead id. A lead with no student
+    yet has no login: one is made when it reaches Batch Confirmation.
+    """
+    lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
+    student = await Student.find_one({"lead_id": lead.id, "is_deleted": False})
+    if student is None:
+        return PortalLoginStatus(
+            state="none",
+            note="Not active yet. The login is made when the lead reaches Batch Confirmation.",
+        )
+    return await StudentLoginService().status(student)
 
 
 @router.get("/{lead_id}", response_model=LeadResponse)

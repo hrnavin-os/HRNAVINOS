@@ -95,6 +95,12 @@ export const leadService = {
     const { data } = await apiClient.get(`/leads/${id}/induction`)
     return data
   },
+  // The Student Portal login of the student enrolled from this lead, for the
+  // detail view's Credentials tab: { state, email, password_is_mobile, note }.
+  getPortalLogin: async (id) => {
+    const { data } = await apiClient.get(`/leads/${id}/portal-login`)
+    return data
+  },
   getPendingReview: async () => {
     const { data } = await apiClient.get('/leads/pending-review')
     return data

@@ -6,8 +6,11 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
+  ExternalLink,
   ImagePlus,
   Info,
+  KeyRound,
   Link2,
   Lock,
   Mail,
@@ -192,6 +195,10 @@ const TABS = [
   { key: 'payment', label: 'Payment Details', icon: Wallet },
   { key: 'followup', label: 'Follow-up', icon: CalendarClock },
   { key: 'timeline', label: 'Timeline', icon: Clock },
+  // The student's Student Portal sign-in, for staff to pass on. Only on a
+  // Foundation lead whose payment remark is Onboarded - before that there is
+  // nobody to hand a login to.
+  { key: 'credentials', label: 'Credentials', icon: KeyRound, onboardedOnly: true },
 ]
 
 function toDateTimeInputValue(value) {
@@ -1559,6 +1566,186 @@ function InductionTab({ leadId }) {
   )
 }
 
+// The password a student's login is made with: the mobile number's last 10
+// digits, without +91, spaces or a leading 0 - the backend's normalize_phone.
+function mobilePassword(phone) {
+  const digits = (phone ?? '').replace(/\D/g, '')
+  return digits ? digits.slice(-10) : ''
+}
+
+function CopyButton({ value, label }) {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setCopied(false), 2000)
+    } catch {
+      window.prompt(`Copy the ${label.toLowerCase()}:`, value)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      disabled={!value}
+      title={copied ? 'Copied' : `Copy ${label.toLowerCase()}`}
+      aria-label={copied ? 'Copied' : `Copy ${label.toLowerCase()}`}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-brand-300 hover:text-brand-600 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      {copied ? (
+        <Check className="h-4 w-4 text-emerald-600" strokeWidth={2.5} aria-hidden="true" />
+      ) : (
+        <Copy className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+      )}
+    </button>
+  )
+}
+
+function CredentialRow({ label, value, mono = false, hint = null, href = null }) {
+  return (
+    <div className="flex items-center gap-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{label}</p>
+        {value ? (
+          href ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className={`inline-flex items-center gap-1 break-all text-sm font-semibold text-brand-600 hover:underline ${mono ? 'font-mono' : ''}`}
+            >
+              {value}
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+            </a>
+          ) : (
+            <p className={`break-all text-sm font-semibold text-slate-900 ${mono ? 'font-mono' : ''}`}>{value}</p>
+          )
+        ) : (
+          <p className="text-sm text-slate-400">Not on the lead</p>
+        )}
+        {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+      </div>
+      <CopyButton value={value} label={label} />
+    </div>
+  )
+}
+
+// What an Onboarded student signs in to the Student Portal with: their email
+// and their mobile number, at the shared login page. Read from the lead as it
+// stands, since that is what the login is made from (and kept in step with);
+// the status line says whether the login exists yet - it is only made at Batch
+// Confirmation - so staff don't send credentials that don't work yet unawares.
+function CredentialsTab({ lead }) {
+  const loginQuery = useQuery({
+    queryKey: ['lead-portal-login', lead.id, lead.status, lead.email, lead.phone],
+    queryFn: () => leadService.getPortalLogin(lead.id),
+  })
+  const [copiedAll, setCopiedAll] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const login = loginQuery.data
+  const username = login?.email ?? (lead.email ?? '').trim().toLowerCase()
+  const password = mobilePassword(lead.phone)
+  const passwordChanged = login?.state === 'active' && login.password_is_mobile === false
+  const url = `${window.location.origin}/login`
+
+  const message = [
+    `Hi ${lead.name}, here are your HRNAVINOS Student Portal login details:`,
+    '',
+    `Student name: ${lead.name}`,
+    `Username: ${username || '-'}`,
+    `Password: ${passwordChanged ? 'the password you set' : password || '-'}`,
+    `Login here: ${url}`,
+  ].join('\n')
+
+  async function copyAll() {
+    try {
+      await navigator.clipboard.writeText(message)
+      setCopiedAll(true)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setCopiedAll(false), 2000)
+    } catch {
+      window.prompt('Copy the login details:', message)
+    }
+  }
+
+  let status
+  if (loginQuery.isLoading) {
+    status = null
+  } else if (loginQuery.error) {
+    status = { tone: 'rose', text: getApiErrorMessage(loginQuery.error) }
+  } else if (login?.state === 'active') {
+    status = { tone: 'emerald', text: 'Login active. The student can sign in now.' }
+  } else if (login?.state === 'closed') {
+    status = { tone: 'rose', text: 'Login closed: the student was marked Quit.' }
+  } else {
+    status = { tone: 'amber', text: login?.note ?? 'Login not active yet.' }
+  }
+  const STATUS_CLASSES = {
+    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+    amber: 'border-amber-200 bg-amber-50 text-amber-900',
+    rose: 'border-rose-200 bg-rose-50 text-rose-900',
+  }
+
+  return (
+    <div className="space-y-3">
+      {loginQuery.isLoading ? (
+        <LoadingSpinner />
+      ) : (
+        status && (
+          <div className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${STATUS_CLASSES[status.tone]}`}>
+            {status.tone === 'emerald' ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+            ) : (
+              <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+            )}
+            <p className="min-w-0">{status.text}</p>
+          </div>
+        )
+      )}
+
+      <DetailPanel
+        title="Student Portal login"
+        icon={KeyRound}
+        tone="emerald"
+        action={
+          <Button type="button" variant="secondary" className="h-7 px-2.5 text-xs" onClick={copyAll}>
+            {copiedAll ? (
+              <Check className="h-4 w-4 text-emerald-600" strokeWidth={2.5} aria-hidden="true" />
+            ) : (
+              <Copy className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            )}
+            {copiedAll ? 'Copied' : 'Copy all'}
+          </Button>
+        }
+      >
+        <div className="divide-y divide-slate-100">
+          <CredentialRow label="Student name" value={lead.name} />
+          <CredentialRow label="Username" value={username} mono hint="Their email address" />
+          <CredentialRow
+            label="Password"
+            value={password}
+            mono
+            hint={
+              passwordChanged
+                ? 'The student has set a password of their own, so this mobile number no longer opens it.'
+                : 'Their mobile number, 10 digits'
+            }
+          />
+          <CredentialRow label="Student URL" value={url} mono href={url} />
+        </div>
+      </DetailPanel>
+    </div>
+  )
+}
+
 function TimelineTab({ leadId }) {
   const timelineQuery = useQuery({ queryKey: ['lead-timeline', leadId], queryFn: () => leadService.getTimeline(leadId) })
 
@@ -1826,7 +2013,10 @@ export function LeadDetailModal({ lead, onClose }) {
   // Payment errors show on the card that raised them rather than up here.
   const activeError = stageMutation.error || followUpMutation.error
   const stageInfo = LEAD_STAGE_BY_VALUE[liveLead.status]
-  const visibleTabs = TABS.filter((tab) => !tab.matchedOnly || liveLead.induction_matched)
+  const isOnboarded = liveLead.payment_call_remarks === 'onboarded'
+  const visibleTabs = TABS.filter(
+    (tab) => (!tab.matchedOnly || liveLead.induction_matched) && (!tab.onboardedOnly || isOnboarded),
+  )
 
   const header = (
     <div className="flex min-w-0 items-center gap-3">
@@ -1914,6 +2104,7 @@ export function LeadDetailModal({ lead, onClose }) {
           />
         )}
         {activeTab === 'timeline' && <TimelineTab leadId={lead.id} />}
+        {activeTab === 'credentials' && isOnboarded && <CredentialsTab lead={liveLead} />}
 
         {pendingStage && (
           <div
