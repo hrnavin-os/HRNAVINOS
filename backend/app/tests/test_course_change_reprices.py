@@ -39,8 +39,8 @@ async def test_changing_the_course_reprices_the_plan(client, auth_headers):
     assert body["program_interest"] == "only_recruitment"
     assert body["payment_plan"] == "two_shot"
     # Nothing paid yet, so the whole of the new fee is the balance.
-    assert [(i["kind"], Decimal(str(i["amount"]))) for i in body["installments"]] == [("balance", Decimal("10000"))]
-    assert "₹10,000" in body["payment_expected"]
+    assert [(i["kind"], Decimal(str(i["amount"]))) for i in body["installments"]] == [("balance", Decimal("15000"))]
+    assert "₹15,000" in body["payment_expected"]
 
 
 async def test_a_payment_keeps_what_was_received(client, auth_headers):
@@ -64,8 +64,8 @@ async def test_a_payment_keeps_what_was_received(client, auth_headers):
     first, balance = response.json()["installments"]
     assert Decimal(str(first["amount"])) == Decimal("7500")
     assert first["paid"] is True and first["transaction_id"] == "TXN-1"
-    # Only what is still owed moves: the new ₹10,000 less the ₹7,500 received.
-    assert balance["kind"] == "balance" and Decimal(str(balance["amount"])) == Decimal("2500")
+    # Only what is still owed moves: the new ₹15,000 less the ₹7,500 received.
+    assert balance["kind"] == "balance" and Decimal(str(balance["amount"])) == Decimal("7500")
 
 
 async def test_a_course_that_is_not_a_program_leaves_the_fees_alone(client, auth_headers):
@@ -77,4 +77,4 @@ async def test_a_course_that_is_not_a_program_leaves_the_fees_alone(client, auth
     body = response.json()
     assert body["course_interest"] == "Data Science"
     assert body["program_interest"] == "recruitment_generalist"
-    assert [Decimal(str(i["amount"])) for i in body["installments"]] == [Decimal("15000")]
+    assert [Decimal(str(i["amount"])) for i in body["installments"]] == [Decimal("20000")]

@@ -44,76 +44,76 @@ CATEGORY_BY_PROGRAM: dict[ProgramInterest, str] = {
 PRICING: dict[str, dict] = {
     "only_recruitment": {
         "label": "Only Recruitment",
-        "training_fee": "₹10,000",
+        "training_fee": "₹15,000",
         "after_placement_fee": "₹10,000",
         "plans": {
             PaymentPlanOption.SINGLE_SHOT: {
                 "label": "Single shot",
-                "summary": "₹10,000",
-                "after_placement": "₹7,500",
-                "amounts": [10000],
-            },
-            PaymentPlanOption.TWO_SHOT: {
-                "label": "Two shot payment",
-                "summary": "₹10,000 (₹5,000 Per Month)",
-                "after_placement": "₹8,500",
-                "amounts": [5000, 5000],
-            },
-            PaymentPlanOption.EMI_6_WEEKS: {
-                "label": "EMI - 6 Weeks",
-                "summary": "₹1,500 Per week & 4th Week Alone ₹2,000",
-                "after_placement": "₹10,000",
-                "amounts": [1500, 1500, 1500, 2000, 1500, 1500],
-            },
-        },
-    },
-    "internship_or_generalist": {
-        "label": "HR Recruitment + Internship (OR) HR Recruitment + HR Generalist",
-        "training_fee": "₹15,000",
-        "after_placement_fee": "₹5,000",
-        "plans": {
-            PaymentPlanOption.SINGLE_SHOT: {
-                "label": "Single shot",
                 "summary": "₹15,000",
-                "after_placement": "₹2,500",
+                "after_placement": "₹7,500",
                 "amounts": [15000],
             },
             PaymentPlanOption.TWO_SHOT: {
                 "label": "Two shot payment",
                 "summary": "₹15,000 (₹7,500 Per Month)",
-                "after_placement": "₹3,500",
+                "after_placement": "₹8,500",
                 "amounts": [7500, 7500],
             },
             PaymentPlanOption.EMI_6_WEEKS: {
                 "label": "EMI - 6 Weeks",
                 "summary": "₹2,500 Per Week",
-                "after_placement": "₹5,000",
+                "after_placement": "₹10,000",
                 "amounts": [2500, 2500, 2500, 2500, 2500, 2500],
+            },
+        },
+    },
+    "internship_or_generalist": {
+        "label": "HR Recruitment + Internship (OR) HR Recruitment + HR Generalist",
+        "training_fee": "₹20,000",
+        "after_placement_fee": "₹5,000",
+        "plans": {
+            PaymentPlanOption.SINGLE_SHOT: {
+                "label": "Single shot",
+                "summary": "₹20,000",
+                "after_placement": "₹2,500",
+                "amounts": [20000],
+            },
+            PaymentPlanOption.TWO_SHOT: {
+                "label": "Two shot payment",
+                "summary": "₹20,000 (₹10,000 Per Month)",
+                "after_placement": "₹3,500",
+                "amounts": [10000, 10000],
+            },
+            PaymentPlanOption.EMI_6_WEEKS: {
+                "label": "EMI - 6 Weeks",
+                "summary": "₹3,300 Per Week & 6th week ₹3,500",
+                "after_placement": "₹5,000",
+                "amounts": [3300, 3300, 3300, 3300, 3300, 3500],
             },
         },
     },
     "generalist_internship": {
         "label": "HR Recruitment + HR Generalist + Internship Program",
-        "training_fee": "₹20,000",
+        "training_fee": "₹25,000",
         "after_placement_fee": "NIL",
         "plans": {
             PaymentPlanOption.SINGLE_SHOT: {
                 "label": "Single shot",
-                "summary": "₹17,500",
+                "summary": "₹22,500",
                 "after_placement": "NIL",
-                "amounts": [17500],
+                "amounts": [22500],
             },
             PaymentPlanOption.TWO_SHOT: {
                 "label": "Two shot payment",
-                "summary": "₹18,500 (₹9,250 Per Month)",
+                "summary": "₹23,500 (₹11,750 Per Month)",
                 "after_placement": "NIL",
-                "amounts": [9250, 9250],
+                "amounts": [11750, 11750],
             },
             PaymentPlanOption.EMI_6_WEEKS: {
                 "label": "EMI - 6 Weeks",
-                "summary": "₹3,300 Per Week & 6th week ₹3,000",
+                "summary": "₹4,200 Per Week & 6th week ₹4,000",
                 "after_placement": "NIL",
-                "amounts": [3300, 3300, 3300, 3300, 3300, 3000],
+                "amounts": [4200, 4200, 4200, 4200, 4200, 4000],
             },
         },
     },

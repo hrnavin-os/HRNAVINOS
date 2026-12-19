@@ -40,7 +40,7 @@ async def test_insights_count_the_funnel_and_the_money(client, auth_headers, upl
     await client.get("/api/v1/leads/course-catalog", headers=auth_headers)  # seeds programs
     paying = await lead(
         client, auth_headers, "Sha Prasanna", "7395818457",
-        program_interest="recruitment_internship", payment_plan="single_shot",
+        program_interest="only_recruitment", payment_plan="single_shot",
     )
     quitter = await lead(client, auth_headers, "Mathuri", "8838177018", course_interest="HR Recruitment")
     await client.put(f"/api/v1/leads/{quitter}", headers=auth_headers, json={"status": "lost", "lost_reason": "Joined elsewhere"})
@@ -71,4 +71,4 @@ async def test_insights_count_the_funnel_and_the_money(client, auth_headers, upl
     # Recording the payment sent the lead to Finance.
     assert stages["financial_approval"] == 1 and stages["lost"] == 1
     assert body["recent_leads"][0]["name"] in {"Sha Prasanna", "Mathuri"}
-    assert {row["course"] for row in body["top_courses"]} == {"Recruitment + Internship", "HR Recruitment"}
+    assert {row["course"] for row in body["top_courses"]} == {"Only Recruitment", "HR Recruitment"}
