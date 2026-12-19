@@ -2,7 +2,6 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
-  ArrowUpRight,
   Award,
   BookOpenCheck,
   Briefcase,
@@ -17,11 +16,9 @@ import {
   Video,
   Wallet,
 } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { PaymentModal } from '@/components/studentAccount/PaymentModal'
-import { CourseStatusBadge, ProgressBar, courseLook } from '@/components/studentAccount/CourseCardParts'
 import { coursePath } from '@/constants/courseVideo'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyStudent } from '@/hooks/useMyStudent'
@@ -133,7 +130,7 @@ function GlowRing({ value, size = 148 }) {
  * The welcome: a dark "aurora" banner, the greeting on the left and a glass
  * panel on the right with the course's progress and the next class.
  */
-function Hero({ name, page, course, approved, nextClass, today }) {
+function Hero({ name, page, course, approved, nextClass, today, canPay, onPay }) {
   const date = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
     new Date(),
   )
@@ -197,6 +194,25 @@ function Hero({ name, page, course, approved, nextClass, today }) {
               <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-white/20">
                 {page.batch_name}
               </span>
+            )}
+            {!course && (
+              <Link
+                to="/my/student/courses"
+                className="ml-1 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-brand-50"
+              >
+                <Compass className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                Explore courses
+              </Link>
+            )}
+            {course && !approved && canPay && (
+              <button
+                type="button"
+                onClick={onPay}
+                className="ml-1 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-brand-50"
+              >
+                <Wallet className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                Pay now
+              </button>
             )}
             {approved && (
               <Link
@@ -362,119 +378,6 @@ function Journey({ course, approved, content }) {
   )
 }
 
-/** The course: a coloured cover with its name, then the lessons and classes. */
-function CourseCard({ course, content, onPay, canPay }) {
-  if (!course) {
-    return (
-      <section className={`${CARD} flex flex-col items-center py-12 text-center`}>
-        <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-linear-to-br from-brand-500 to-indigo-500 text-white shadow-lg shadow-brand-500/30">
-          <Compass className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
-        </span>
-        <p className="font-display mt-5 text-lg font-bold text-slate-900">Start your learning journey</p>
-        <p className="mt-1 max-w-sm text-sm text-slate-500">Once you are enrolled in a course, your progress shows up here.</p>
-        <Link
-          to="/my/student/courses"
-          className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-brand-600 px-6 text-sm font-semibold text-white hover:bg-brand-700"
-        >
-          Explore courses
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      </section>
-    )
-  }
-
-  const look = courseLook(0)
-  const CoverIcon = look.icon
-  const approved = course.approval_status === 'approved'
-  const lessonsTotal = content?.lessons_total ?? 0
-  const lessonsDone = content?.lessons_completed ?? 0
-
-  return (
-    <section className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-sm">
-      <div className={`relative overflow-hidden bg-linear-to-br ${look.cover} px-6 pb-6 pt-5 text-white`}>
-        <span aria-hidden="true" className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
-        <CoverIcon aria-hidden="true" strokeWidth={1.25} className="absolute -bottom-6 right-4 h-32 w-32 text-white/15" />
-        <div className="relative flex items-center justify-between gap-3">
-          <span className="rounded-full bg-white/95 p-0.5">
-            <CourseStatusBadge status={course.approval_status} />
-          </span>
-          {approved && (
-            <Link
-              to={coursePath(course)}
-              className="inline-flex items-center gap-1 rounded-full bg-black/20 px-3 py-1.5 text-xs font-bold text-white backdrop-blur hover:bg-black/30"
-            >
-              Open course
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          )}
-        </div>
-        <h3 className="font-display relative mt-6 max-w-lg text-2xl font-extrabold leading-tight">
-          {course.program_name ?? course.title}
-        </h3>
-        <p className="relative mt-1 text-sm text-white/80">
-          with {course.teacher_name ?? 'HRNAVINOS'}
-          {course.batch_name ? ` · ${course.batch_name}` : ''}
-        </p>
-      </div>
-
-      <div className="p-5 sm:p-6">
-        {approved ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl bg-slate-50 p-4">
-              <p className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <BookOpenCheck className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                  Lessons completed
-                </span>
-                <span className="tabular-nums text-slate-700">
-                  {lessonsDone} / {lessonsTotal}
-                </span>
-              </p>
-              <ProgressBar value={ratio(lessonsDone, lessonsTotal)} label="Lessons completed" />
-            </div>
-            <div className="rounded-2xl bg-slate-50 p-4">
-              <p className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <Radio className="h-4 w-4 text-brand-500" aria-hidden="true" />
-                  Classes held
-                </span>
-                <span className="tabular-nums text-slate-700">
-                  {course.classes_held} / {course.classes_total}
-                </span>
-              </p>
-              <ProgressBar value={ratio(course.classes_held, course.classes_total)} label="Classes held" />
-            </div>
-          </div>
-        ) : (
-          <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-inset ring-amber-200/70">
-            {course.approval_status === 'payment_due'
-              ? 'Complete your payment and upload the screenshot. Your course opens once Finance and the HR Coordinator approve it.'
-              : 'Your payment is with Finance and the HR Coordinator. Your course opens here once both approve it.'}
-          </p>
-        )}
-
-        <div className="mt-5 flex flex-wrap gap-3">
-          {approved ? (
-            <Link
-              to={coursePath(course)}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-slate-900 px-6 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-brand-700"
-            >
-              <PlayCircle className="h-4 w-4" aria-hidden="true" />
-              {Number(course.progress) > 0 ? 'Continue learning' : 'Start learning'}
-            </Link>
-          ) : (
-            canPay && (
-              <Button className="h-11 rounded-full px-6" onClick={onPay}>
-                Pay now
-              </Button>
-            )
-          )}
-        </div>
-      </div>
-    </section>
-  )
-}
-
 /** The next classes as a timeline: a date block per class, today highlighted. */
 function UpcomingClasses({ upcoming, approved, today }) {
   return (
@@ -546,8 +449,8 @@ function UpcomingClasses({ upcoming, approved, today }) {
 
 /**
  * The Student portal's Home: a welcome banner with the course's progress and
- * the next class, the student's figures, their journey to placement, the
- * course and upcoming classes. Every section is reached from the menu bar
+ * the next class, the student's figures, their journey to placement and
+ * their upcoming classes. Every section is reached from the menu bar
  * along the bottom.
  */
 export function HomePage() {
@@ -575,7 +478,16 @@ export function HomePage() {
 
   return (
     <div className="space-y-6">
-      <Hero name={name} page={page} course={course} approved={approved} nextClass={upcoming[0]} today={today} />
+      <Hero
+        name={name}
+        page={page}
+        course={course}
+        approved={approved}
+        nextClass={upcoming[0]}
+        today={today}
+        canPay={canPay}
+        onPay={() => setPaying(true)}
+      />
 
       {course && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -620,10 +532,7 @@ export function HomePage() {
 
       {course && <Journey course={course} approved={approved} content={content} />}
 
-      <div {...rise(6)} className="student-rise grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <CourseCard course={course} content={content} canPay={canPay} onPay={() => setPaying(true)} />
-        </div>
+      <div {...rise(6)} className="student-rise">
         <UpcomingClasses upcoming={upcoming} approved={approved} today={today} />
       </div>
 
