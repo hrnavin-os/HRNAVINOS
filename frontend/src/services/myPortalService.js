@@ -54,6 +54,16 @@ export const myPortalService = {
     return blobDownload(response, 'invoice.pdf')
   },
 
+  // The one Certification Course and one Value-Added Program a plan with a
+  // choice comes with. Once only. Returns the page.
+  chooseProgramChoices: async ({ certification, valueAdded }) => {
+    const { data } = await apiClient.post('/my/student/program-choices', {
+      certification,
+      value_added: valueAdded,
+    })
+    return data
+  },
+
   // My Profile: every section the student types in. Documents go separately.
   saveProfile: async (profile) => {
     const { data } = await apiClient.put('/my/student/profile', profile)

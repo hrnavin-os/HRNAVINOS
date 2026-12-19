@@ -4,15 +4,10 @@ import {
   BookOpenCheck,
   CalendarClock,
   CalendarDays,
-  CheckCircle2,
-  Clock3,
   Compass,
-  Hourglass,
-  IndianRupee,
   PlayCircle,
   TrendingUp,
   Video,
-  Wallet,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
@@ -23,7 +18,6 @@ import { coursePath } from '@/constants/courseVideo'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { getApiErrorMessage } from '@/services/apiClient'
-import { formatExactCurrency } from '@/utils/formatters'
 
 const CARD = 'rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6'
 
@@ -119,7 +113,7 @@ function WelcomeBanner({ name, page }) {
             {greeting(new Date().getHours())}, {name}!
           </h1>
           <p className="mt-2 max-w-md text-sm text-white/85 sm:text-base">
-            Always stay updated in your student portal: your course, your classes and your fees, all in one place.
+            Always stay updated in your student portal: your course and your classes, all in one place.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {page.student_code && (
@@ -244,61 +238,6 @@ function CourseTracker({ course, content, onPay, canPay }) {
   )
 }
 
-function FinanceCard({ icon: Icon, label, value, tone, highlight = false }) {
-  return (
-    <div
-      className={`flex flex-col items-center rounded-3xl px-3 py-5 text-center ${
-        highlight ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-slate-50 ring-1 ring-slate-200/80'
-      }`}
-    >
-      <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${tone}`}>
-        <Icon className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
-      </span>
-      <p className="font-display mt-3 text-base font-extrabold tabular-nums text-slate-900 sm:text-lg">{value}</p>
-      <p className="text-xs font-semibold text-slate-500">{label}</p>
-    </div>
-  )
-}
-
-function Finance({ payments, nextPayment, onPay }) {
-  if (!payments) return null
-  return (
-    <section className={CARD}>
-      <SectionTitle link={{ to: '/my/student/orders', label: 'See all' }}>Finance</SectionTitle>
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        <FinanceCard icon={IndianRupee} label="Total payable" value={formatExactCurrency(payments.fee)} tone="bg-indigo-100 text-indigo-600" />
-        <FinanceCard
-          icon={CheckCircle2}
-          label="Total paid"
-          value={formatExactCurrency(payments.approved_amount)}
-          tone="bg-brand-600 text-white"
-          highlight
-        />
-        <FinanceCard icon={Hourglass} label="Pending" value={formatExactCurrency(payments.pending_amount)} tone="bg-amber-100 text-amber-600" />
-      </div>
-      {Number(payments.awaiting_amount) > 0 && (
-        <p className="mt-4 flex items-center gap-2 text-xs text-slate-500">
-          <Clock3 className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-          {formatExactCurrency(payments.awaiting_amount)} is waiting for approval.
-        </p>
-      )}
-      {nextPayment && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-3">
-          <p className="flex items-center gap-2 text-sm text-amber-900">
-            <Wallet className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-            <span>
-              <span className="font-semibold">{nextPayment.label}</span> is due: {formatExactCurrency(nextPayment.total)}
-            </span>
-          </p>
-          <Button className="h-9 px-4" onClick={onPay}>
-            Pay now
-          </Button>
-        </div>
-      )}
-    </section>
-  )
-}
-
 function UpcomingClasses({ classes, approved }) {
   const today = todayIso()
   const upcoming = classes.filter((item) => item.held_on >= today).slice(0, 4)
@@ -360,7 +299,7 @@ function UpcomingClasses({ classes, approved }) {
 
 /**
  * The Student portal's Home: a welcome banner, then a dashboard of the
- * student's course progress, figures, fees and upcoming classes. Every other
+ * student's course progress, figures and upcoming classes. Every other
  * section is reached from the menu bar along the bottom.
  */
 export function HomePage() {
@@ -380,15 +319,13 @@ export function HomePage() {
   const today = todayIso()
   const heldWithRecording = classes.filter((item) => item.held_on < today && item.has_recording)
   const watched = heldWithRecording.filter((item) => item.watched).length
-  const payments = page.payments
-  const paidPercent = payments && Number(payments.fee) > 0 ? (Number(payments.approved_amount) / Number(payments.fee)) * 100 : 0
 
   return (
     <div className="space-y-6">
       <WelcomeBanner name={name} page={page} />
 
       {course && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatTile
             icon={TrendingUp}
             tone="bg-brand-100 text-brand-600"
@@ -410,20 +347,12 @@ export function HomePage() {
             value={`${watched}/${heldWithRecording.length}`}
             hint="Of classes held"
           />
-          <StatTile
-            icon={Wallet}
-            tone="bg-amber-100 text-amber-600"
-            label="Fee paid"
-            value={`${Math.round(paidPercent)}%`}
-            hint={payments?.plan_label ?? 'Approved payments'}
-          />
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <CourseTracker course={course} content={content} canPay={Boolean(page.next_payment)} onPay={() => setPaying(true)} />
-          <Finance payments={payments} nextPayment={page.next_payment} onPay={() => setPaying(true)} />
         </div>
         <UpcomingClasses classes={classes} approved={approved} />
       </div>

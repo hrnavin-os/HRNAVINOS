@@ -41,6 +41,7 @@ from app.schemas.student_account_schema import (
     CourseProgram,
     MyCourse,
     NextPayment,
+    ProgramChoiceRequest,
     PurchaseRequest,
     StudentAccountResponse,
     StudentCourseContent,
@@ -54,6 +55,7 @@ from app.schemas.student_portal_schema import StudentPaymentSummary
 from app.services.class_attendance_service import local_today
 from app.services.lead_service import LeadService
 from app.services.payment_ledger import GST_RATE, gst_on
+from app.services.program_choices import ProgramChoiceService
 from app.services.attendance_board_service import AttendanceBoardService
 from app.services.student_payment_service import StudentPaymentService
 from app.services.student_portal_service import StudentPortalService
@@ -330,7 +332,15 @@ class StudentAccountService:
             course_content=self.course_content(program, student) if program else None,
             profile=student.profile,
             photo_url=user.avatar_url,
+            program_choice=await ProgramChoiceService().state(student, lead),
         )
+
+    async def choose_programs(self, user: User, data: ProgramChoiceRequest) -> StudentAccountResponse:
+        """The Certification Course and Value-Added Program a student on a
+        plan that comes with one of each picks, before the portal opens."""
+        student = await self.student_for(user)
+        await ProgramChoiceService().choose(student, await self.payments.lead_of(student), data)
+        return await self.view(user)
 
     async def open_recording(self, user: User, session_id: uuid.UUID) -> str:
         """A class recording, from the course page. Like the classes list it

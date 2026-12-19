@@ -62,6 +62,7 @@ import { formatCurrency, formatDate, formatDateTime, formatExactCurrency, titleC
 import { LeadAvatar } from '@/components/leads/LeadAvatar'
 import { RejoinChip } from '@/components/leads/RejoinChip'
 import { RejoinEditor } from '@/components/leads/RejoinEditor'
+import { LeadProgramChoicesPanel } from '@/components/leads/LeadProgramChoicesPanel'
 import { DetailPanel, InductionEntryDetail } from '@/components/leads/InductionEntryDetail'
 import { MEDIA_BASE_URL } from '@/constants/config'
 import { DateTimePicker, isFutureDateTime } from '@/components/ui/DateTimePicker'
@@ -1376,6 +1377,8 @@ function OverviewTab({
       </div>
 
       {canEditRejoin && <RejoinEditor lead={lead} onSaved={onLeadSaved} />}
+
+      <LeadProgramChoicesPanel leadId={lead.id} canReset={canEditRejoin} />
 
       {lead.payment_expected && <PaymentExpectedPanel value={lead.payment_expected} />}
 

@@ -42,6 +42,23 @@ class StudentTerms(BaseModel):
     ip: str | None = Field(default=None, max_length=64)
 
 
+class StudentProgramChoices(BaseModel):
+    """The Certification Course and Value-Added Program a student on
+    Recruitment + Internship or Recruitment + Generalist picked on their
+    first visit to the Student portal. See app/services/program_choices.py.
+
+    Locked once made: only staff can clear it, and the student is then asked
+    again. The titles are kept as they read when the student chose, so the
+    record still says what they picked if a title is later reworded.
+    """
+
+    certification: str = Field(max_length=64)
+    certification_title: str = Field(max_length=200)
+    value_added: str = Field(max_length=64)
+    value_added_title: str = Field(max_length=200)
+    chosen_at: datetime
+
+
 # ---------- The student's own profile ----------
 # Filled in by the student from My Profile in the Student portal. Every field
 # is optional: a student who has filled in nothing yet still has a profile,
@@ -181,6 +198,11 @@ class Student(BaseDocument):
     # complete (CourseLesson.id). A lesson removed from the course simply
     # stops counting; its id here is harmless.
     completed_lessons: list[uuid.UUID] = Field(default_factory=list)
+
+    # The Certification Course and Value-Added Program they picked, on a plan
+    # that comes with one of each. None until they pick, or after staff clear
+    # it. See app/services/program_choices.py.
+    program_choices: StudentProgramChoices | None = None
 
     class Settings:
         name = "students"

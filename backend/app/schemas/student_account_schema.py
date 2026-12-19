@@ -19,6 +19,7 @@ from app.models.student import (
     StudentPersonalInfo,
     StudentProfessional,
     StudentProfile,
+    StudentProgramChoices,
 )
 from app.schemas.student_portal_schema import PublicClass, StudentPaymentSummary, StudentPaymentType
 
@@ -142,6 +143,28 @@ class LessonProgressUpdate(BaseModel):
     completed: bool = True
 
 
+class ProgramChoiceOption(BaseModel):
+    code: str
+    title: str
+    description: str
+
+
+class ProgramChoiceState(BaseModel):
+    """The Certification Course and Value-Added Program choice, on a plan
+    that comes with one (see app/services/program_choices.py)."""
+
+    # Still to be made: the portal shows the choice before anything else.
+    pending: bool
+    certification_options: list[ProgramChoiceOption]
+    value_added_options: list[ProgramChoiceOption]
+    chosen: StudentProgramChoices | None = None
+
+
+class ProgramChoiceRequest(BaseModel):
+    certification: str = Field(min_length=1, max_length=64)
+    value_added: str = Field(min_length=1, max_length=64)
+
+
 class StudentAccountResponse(BaseModel):
     id: uuid.UUID
     name: str
@@ -172,6 +195,9 @@ class StudentAccountResponse(BaseModel):
     profile: StudentProfile = StudentProfile()
     # Their profile picture, served from /uploads; None until they add one.
     photo_url: str | None = None
+    # None unless their plan comes with a Certification Course and
+    # Value-Added Program of their choice.
+    program_choice: ProgramChoiceState | None = None
 
 
 class StudentProfileUpdate(BaseModel):

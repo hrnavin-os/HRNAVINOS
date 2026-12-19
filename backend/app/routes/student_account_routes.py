@@ -15,6 +15,7 @@ from app.models.enums import InstallmentPaymentMode
 from app.models.user import User
 from app.schemas.student_account_schema import (
     LessonProgressUpdate,
+    ProgramChoiceRequest,
     PurchaseRequest,
     StudentAccountResponse,
     StudentProfileUpdate,
@@ -86,6 +87,14 @@ async def lesson_progress(
 ) -> StudentAccountResponse:
     """Marks a recorded lesson of the student's course complete, or not."""
     return await StudentAccountService().set_lesson_completed(user, lesson_id, payload.completed)
+
+
+@router.post("/student/program-choices", response_model=StudentAccountResponse)
+async def choose_programs(payload: ProgramChoiceRequest, user: User = Depends(student_only)) -> StudentAccountResponse:
+    """The one Certification Course and one Value-Added Program a student on
+    Recruitment + Internship or Recruitment + Generalist picks on their first
+    visit. Once only: staff clear it to let them pick again."""
+    return await StudentAccountService().choose_programs(user, payload)
 
 
 @router.put("/student/profile", response_model=StudentAccountResponse)

@@ -5,6 +5,8 @@ import { MEDIA_BASE_URL } from '@/constants/config'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { STUDENT_SECTIONS } from '@/constants/studentSections'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { ProgramChoiceGate } from '@/components/studentPortal/ProgramChoiceGate'
 
 const HOME = '/my/student/home'
 
@@ -123,6 +125,10 @@ export function StudentPortalLayout() {
 
   const current = STUDENT_SECTIONS.find((item) => location.pathname.startsWith(item.to))
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Student'
+  // A course that comes with a Certification Course and a Value-Added Program
+  // of the student's choice: until they pick, the choice is the whole portal.
+  const choice = student.data?.program_choice
+  const gated = Boolean(choice?.pending)
 
   async function signOut() {
     await logout()
@@ -139,52 +145,64 @@ export function StudentPortalLayout() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pb-36 pt-8 sm:px-6">
-        {/* A section's own page only: a page inside it, such as one course,
-            has a heading of its own. */}
-        {current?.title && location.pathname.replace(/\/$/, '') === current.to && (
-          <div className="mb-7">
-            <h1 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">{current.title}</h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-slate-500">{current.subtitle}</p>
-          </div>
+        {/* Held until the page has loaded, so a student who still has to
+            choose doesn't see the portal flash up first. */}
+        {student.isLoading ? (
+          <LoadingSpinner />
+        ) : gated ? (
+          <ProgramChoiceGate choice={choice} />
+        ) : (
+          <>
+            {/* A section's own page only: a page inside it, such as one course,
+                has a heading of its own. */}
+            {current?.title && location.pathname.replace(/\/$/, '') === current.to && (
+              <div className="mb-7">
+                <h1 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">{current.title}</h1>
+                <p className="mt-1.5 max-w-2xl text-sm text-slate-500">{current.subtitle}</p>
+              </div>
+            )}
+            <Outlet />
+          </>
         )}
-        <Outlet />
       </main>
 
       {/* The menu: a floating blue pill, icons only, with a dot under the
           current section. The labels are in each
           button's accessible name and tooltip. */}
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-        aria-label="Student portal"
-      >
-        <div className="mx-auto flex h-16 max-w-md items-center justify-around rounded-full bg-brand-600 px-3 shadow-[0_16px_36px_-12px] shadow-brand-700/60">
-          {MENU.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              title={label}
-              aria-label={label}
-              className={({ isActive }) =>
-                `relative flex h-12 w-12 flex-col items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
-                  isActive ? 'text-white' : 'text-white/55 hover:text-white'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
-                  <span
-                    aria-hidden="true"
-                    className={`absolute bottom-1.5 h-1 w-1 rounded-full bg-white transition-opacity ${
-                      isActive ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-                </>
-              )}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
+      {!gated && (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          aria-label="Student portal"
+        >
+          <div className="mx-auto flex h-16 max-w-md items-center justify-around rounded-full bg-brand-600 px-3 shadow-[0_16px_36px_-12px] shadow-brand-700/60">
+            {MENU.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                title={label}
+                aria-label={label}
+                className={({ isActive }) =>
+                  `relative flex h-12 w-12 flex-col items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    isActive ? 'text-white' : 'text-white/55 hover:text-white'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
+                    <span
+                      aria-hidden="true"
+                      className={`absolute bottom-1.5 h-1 w-1 rounded-full bg-white transition-opacity ${
+                        isActive ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    />
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
     </div>
   )
 }

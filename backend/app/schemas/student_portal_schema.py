@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.models.class_session import AttendedVia, LivePresence, UnmatchedAttendee
 from app.models.enums import BatchStatus, InstallmentPaymentMode, PaymentPlanOption, StudentStatus
+from app.models.student import StudentProgramChoices
 
 # "19:00" or "7:30". A display string, not a time - see ClassSession.start_time.
 START_TIME_PATTERN = r"^([01]?\d|2[0-3]):[0-5]\d$"
@@ -247,6 +248,16 @@ class PortalLoginStatus(BaseModel):
     password_is_mobile: bool | None = None
     # Why there is no login, or anything else staff should know about it.
     note: str | None = None
+
+
+class LeadProgramChoices(BaseModel):
+    """The Certification Course and Value-Added Program choice of the
+    student on a lead, as staff see it in the lead's detail view."""
+
+    student_id: uuid.UUID | None = None
+    # Whether the lead's plan comes with a choice at all.
+    asks: bool = False
+    chosen: StudentProgramChoices | None = None
 
 
 class PortalStudentDetail(BaseModel):

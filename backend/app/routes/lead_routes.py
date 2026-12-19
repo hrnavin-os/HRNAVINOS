@@ -39,7 +39,7 @@ from app.schemas.lead_schema import (
     LeadUpdate,
     LeadWhatsAppCountsResponse,
 )
-from app.schemas.student_portal_schema import PortalLoginStatus
+from app.schemas.student_portal_schema import LeadProgramChoices, PortalLoginStatus
 from app.schemas.notification_schema import (
     NonPaymentReportRequest,
     PaymentReminderRequest,
@@ -47,6 +47,7 @@ from app.schemas.notification_schema import (
 )
 from app.services.induction_entry_service import InductionEntryService
 from app.services.lead_service import LeadService
+from app.services.program_choices import ProgramChoiceService
 from app.services.student_login_service import StudentLoginService
 from app.utils.foundation_groups import MAX_FOUNDATION_GROUP
 
@@ -431,6 +432,33 @@ async def get_lead_portal_login(
     """
     lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
     return await StudentLoginService().status_for_lead(lead)
+
+
+@router.get("/{lead_id}/program-choices", response_model=LeadProgramChoices)
+async def get_lead_program_choices(
+    lead_id: uuid.UUID,
+    actor: User = Depends(RequirePermissions(Permissions.LEADS_VIEW)),
+) -> LeadProgramChoices:
+    """The Certification Course and Value-Added Program the student on this
+    lead picked in the Student portal, when their plan comes with a choice.
+    Fetched through LeadService.get so the section scope applies."""
+    lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
+    return await ProgramChoiceService().for_lead(lead)
+
+
+@router.delete("/{lead_id}/program-choices", response_model=LeadProgramChoices)
+async def reset_lead_program_choices(
+    lead_id: uuid.UUID,
+    actor: User = Depends(RequirePermissions(Permissions.LEADS_UPDATE)),
+) -> LeadProgramChoices:
+    """Clears the student's pick, so the Student portal asks them again at
+    their next visit."""
+    service = ProgramChoiceService()
+    lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
+    student = await service.student_of(lead)
+    if student is not None:
+        await service.reset(student, actor_id=actor.id)
+    return await service.for_lead(lead)
 
 
 @router.get("/{lead_id}", response_model=LeadResponse)

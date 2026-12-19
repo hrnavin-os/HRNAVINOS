@@ -95,6 +95,16 @@ export const leadService = {
     const { data } = await apiClient.get(`/leads/${id}/induction`)
     return data
   },
+  // The Certification Course and Value-Added Program the lead's student
+  // picked in the Student portal; reset clears it so they are asked again.
+  getProgramChoices: async (id) => {
+    const { data } = await apiClient.get(`/leads/${id}/program-choices`)
+    return data
+  },
+  resetProgramChoices: async (id) => {
+    const { data } = await apiClient.delete(`/leads/${id}/program-choices`)
+    return data
+  },
   // The Student Portal login of the student enrolled from this lead, for the
   // detail view's Credentials tab: { state, email, password_is_mobile, note }.
   getPortalLogin: async (id) => {
