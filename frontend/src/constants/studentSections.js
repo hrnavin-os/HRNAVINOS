@@ -79,7 +79,7 @@ export const STUDENT_SECTIONS = [
     icon: UserRound,
     blurb: 'Your details, documents and links.',
     title: 'My profile',
-    subtitle: 'Keep your details, documents and links up to date for placement.',
+    subtitle: 'Keep your personal and education details up to date for placement.',
     card: {
       bg: 'bg-[#7c5cf2]',
       text: 'text-white',

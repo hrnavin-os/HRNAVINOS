@@ -8,7 +8,7 @@ import { STUDENT_SECTIONS } from '@/constants/studentSections'
 
 const HOME = '/my/student/home'
 
-// The menu bar: Home, then the five sections in the order the cards show them.
+// The menu bar: Home, then the five sections.
 const MENU = [{ to: HOME, label: 'Home', icon: House }, ...STUDENT_SECTIONS]
 
 function initialsOf(user, fallback) {
@@ -110,7 +110,7 @@ function ProfileMenu({ user, name, photoUrl, onLogout }) {
  * The Student portal's frame. Unlike the staff ERP and the Teacher portal it
  * has no side menu: a slim bar on top with the logo and the profile menu, and
  * a floating pill-shaped menu bar along the bottom on every screen size. Home
- * shows the five sections as colour cards. The `student-theme` class sets the
+ * is a dashboard of the student's course, fees and classes. The `student-theme` class sets the
  * portal's radii, type and ground (see styles/index.css), so the pages and
  * their modals take the portal's look.
  */
@@ -151,7 +151,7 @@ export function StudentPortalLayout() {
       </main>
 
       {/* The menu: a floating blue pill, icons only, with a dot under the
-          current section. The labels are on the Home cards and in each
+          current section. The labels are in each
           button's accessible name and tooltip. */}
       <nav
         className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
