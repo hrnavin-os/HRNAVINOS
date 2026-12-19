@@ -10,7 +10,6 @@ import {
   CalendarDays,
   Check,
   Compass,
-  IndianRupee,
   PlayCircle,
   Radio,
   Sparkles,
@@ -24,11 +23,9 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { PaymentModal } from '@/components/studentAccount/PaymentModal'
 import { CourseStatusBadge, ProgressBar, courseLook } from '@/components/studentAccount/CourseCardParts'
 import { coursePath } from '@/constants/courseVideo'
-import { STUDENT_SECTIONS } from '@/constants/studentSections'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { getApiErrorMessage } from '@/services/apiClient'
-import { formatCurrency, formatDate } from '@/utils/formatters'
 
 const CARD = 'rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6'
 
@@ -547,112 +544,11 @@ function UpcomingClasses({ upcoming, approved, today }) {
   )
 }
 
-/** How much of the fee is paid, what is being checked and what is still owed. */
-function FeesCard({ payments, nextPayment, showPay, onPay }) {
-  const fee = Number(payments.fee) || 0
-  const paid = Number(payments.approved_amount) || 0
-  const awaiting = Number(payments.awaiting_amount) || 0
-  const pending = Number(payments.pending_amount) || 0
-  const paidPercent = ratio(paid, fee)
-  const awaitingPercent = ratio(awaiting, fee)
-
-  return (
-    <section className={CARD}>
-      <SectionTitle eyebrow="Fees" link={{ to: '/my/student/orders', label: 'Orders' }}>
-        Payments
-      </SectionTitle>
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="font-display text-2xl font-extrabold tabular-nums text-slate-900">{formatCurrency(paid)}</p>
-        <p className="text-xs font-semibold text-slate-500">of {formatCurrency(fee)}</p>
-      </div>
-      <div
-        className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-100"
-        role="progressbar"
-        aria-valuenow={Math.round(paidPercent)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="Fee paid"
-      >
-        <div className="h-full bg-linear-to-r from-emerald-500 to-emerald-400" style={{ width: `${clamp(paidPercent)}%` }} />
-        <div className="h-full bg-amber-300" style={{ width: `${clamp(awaitingPercent)}%` }} />
-      </div>
-      <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-        {[
-          { label: 'Verified', value: paid, dot: 'bg-emerald-500' },
-          { label: 'Checking', value: awaiting, dot: 'bg-amber-400' },
-          { label: 'Pending', value: pending, dot: 'bg-rose-500' },
-        ].map((item) => (
-          <div key={item.label} className="rounded-2xl bg-slate-50 px-2 py-2.5">
-            <dt className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500">
-              <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} aria-hidden="true" />
-              {item.label}
-            </dt>
-            <dd className="mt-0.5 text-sm font-bold tabular-nums text-slate-800">{formatCurrency(item.value)}</dd>
-          </div>
-        ))}
-      </dl>
-      {nextPayment && (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-linear-to-r from-brand-50 to-indigo-50 p-3 ring-1 ring-inset ring-brand-100">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm">
-            <IndianRupee className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-slate-500">
-              Next · {nextPayment.label}
-              {pending > 0 && payments.balance_due_at ? ` · due ${formatDate(payments.balance_due_at)}` : ''}
-            </p>
-            <p className="text-sm font-bold tabular-nums text-slate-900">{formatCurrency(nextPayment.total)}</p>
-          </div>
-          {showPay && (
-            <Button className="h-9 rounded-full px-4 text-xs" onClick={onPay}>
-              Pay
-            </Button>
-          )}
-        </div>
-      )}
-    </section>
-  )
-}
-
-const QUICK_TONES = [
-  'from-brand-500 to-indigo-500',
-  'from-emerald-500 to-teal-500',
-  'from-amber-500 to-orange-500',
-  'from-fuchsia-500 to-rose-500',
-]
-
-/** Shortcuts to the portal's four sections. */
-function QuickLinks() {
-  return (
-    <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {STUDENT_SECTIONS.map(({ to, label, icon: Icon, subtitle }, index) => (
-        <Link
-          key={to}
-          to={to}
-          className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:-translate-y-1 hover:border-brand-200 hover:shadow-lg sm:p-5"
-        >
-          <span
-            className={`flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br text-white shadow-md ${QUICK_TONES[index % QUICK_TONES.length]}`}
-          >
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <ArrowUpRight
-            className="absolute right-4 top-4 h-5 w-5 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-600"
-            aria-hidden="true"
-          />
-          <p className="mt-4 text-sm font-bold text-slate-900">{label}</p>
-          <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{subtitle}</p>
-        </Link>
-      ))}
-    </section>
-  )
-}
-
 /**
  * The Student portal's Home: a welcome banner with the course's progress and
  * the next class, the student's figures, their journey to placement, the
- * course, upcoming classes, fees and shortcuts. Every section is also reached
- * from the menu bar along the bottom.
+ * course and upcoming classes. Every section is reached from the menu bar
+ * along the bottom.
  */
 export function HomePage() {
   const { user } = useAuth()
@@ -676,7 +572,6 @@ export function HomePage() {
   const lessonsDone = content?.lessons_completed ?? 0
   const progress = approved ? Number(course.progress) : 0
   const canPay = Boolean(page.next_payment)
-  const openPayment = () => setPaying(true)
 
   return (
     <div className="space-y-6">
@@ -727,24 +622,9 @@ export function HomePage() {
 
       <div {...rise(6)} className="student-rise grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <CourseCard course={course} content={content} canPay={canPay} onPay={openPayment} />
+          <CourseCard course={course} content={content} canPay={canPay} onPay={() => setPaying(true)} />
         </div>
-        <div className="space-y-6">
-          <UpcomingClasses upcoming={upcoming} approved={approved} today={today} />
-          {page.payments && Number(page.payments.fee) > 0 && (
-            <FeesCard
-              payments={page.payments}
-              nextPayment={page.next_payment}
-              // Before approval the course card carries the Pay button.
-              showPay={approved && canPay}
-              onPay={openPayment}
-            />
-          )}
-        </div>
-      </div>
-
-      <div {...rise(7)} className="student-rise">
-        <QuickLinks />
+        <UpcomingClasses upcoming={upcoming} approved={approved} today={today} />
       </div>
 
       {paying && <PaymentModal page={page} onClose={() => setPaying(false)} />}
