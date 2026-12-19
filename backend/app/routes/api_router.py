@@ -24,6 +24,7 @@ from app.routes import (
     lead_routes,
     lead_sheet_sync_routes,
     notification_routes,
+    onboarded_student_routes,
     payment_routes,
     permission_routes,
     placement_routes,
@@ -65,6 +66,7 @@ api_router.include_router(student_routes.router)
 api_router.include_router(student_portal_routes.router)
 api_router.include_router(student_link_routes.router)
 api_router.include_router(student_account_routes.router)
+api_router.include_router(onboarded_student_routes.router)
 api_router.include_router(program_routes.router)
 api_router.include_router(course_routes.router)
 api_router.include_router(batch_routes.router)

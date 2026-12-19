@@ -199,12 +199,18 @@ function Brand({ collapsed, onToggle }) {
 function SidebarNav({ collapsed, onExpandSidebar }) {
   const { user, hasPermission } = useAuth()
   const items = getVisibleNavItems({ user, hasPermission })
+  // Two entries can name the same group so that either one alone still gets
+  // its heading (Onboarded Students and Student Portal are held by different
+  // roles). When both show, the heading is printed once, over the first.
+  const headings = items.map((item, index) =>
+    item.group && items.slice(0, index).findLast((before) => before.group)?.group !== item.group ? item.group : null,
+  )
 
   return (
     <nav className={`sidebar-scroll flex-1 space-y-0.5 overflow-y-auto pt-4 pb-4 ${collapsed ? 'px-2' : 'px-3'}`}>
       {items.map((item, index) => (
         <div key={item.to ?? item.label}>
-          {item.group &&
+          {headings[index] &&
             (collapsed ? (
               // The heading text doesn't fit, but the break between sections
               // still carries meaning - a rule keeps the grouping visible.

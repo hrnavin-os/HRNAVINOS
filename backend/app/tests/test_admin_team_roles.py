@@ -60,6 +60,7 @@ async def test_each_admin_team_role_holds_exactly_its_menus(seeded):
         }
     assert await _codes(await _role("Attendance Coordinator")) == {
         "induction_attendance.view", "induction_attendance.mark", "induction_attendance.configure",
+        "onboarded_students.view",
     }
     assert await _codes(await _role("Operation Coordinator")) == {"lead_analytics.view", "finance_analytics.view"}
     # The old name for Admin Head is not seeded any more.

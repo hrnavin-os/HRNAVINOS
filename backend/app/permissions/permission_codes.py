@@ -205,6 +205,13 @@ class Permissions(StrEnum):
     STUDENT_PORTAL_MARK = "student_portal.mark"
     STUDENT_PORTAL_MANAGE = "student_portal.manage"
 
+    # ---------- Onboarded Students ----------
+    # The Attendance Coordinator's Students menu: every Foundation lead whose
+    # payment remark is Onboarded, with a read-only popup of the student's
+    # details, course, fees and how far their batch has got. View only - the
+    # fees stay with Finance and the Section Admins.
+    ONBOARDED_STUDENTS_VIEW = "onboarded_students.view"
+
 
 # The modules the role editor offers.
 #
@@ -237,6 +244,7 @@ OFFERED_MODULES: set[str] = {
     "programs",
     "induction_attendance",
     "student_portal",
+    "onboarded_students",
     "batch_confirmation",
     "whatsapp_links",
     "notifications",

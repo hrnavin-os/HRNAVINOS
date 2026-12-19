@@ -42,6 +42,13 @@ export const PERMISSION_MENUS = [
   { module: 'whatsapp_links', label: 'WhatsApp Links', actions: { view: 'View and set links' } },
   { module: 'notifications', label: 'Notifications', actions: { create: 'Send' } },
 
+  {
+    module: 'onboarded_students',
+    group: 'Students',
+    label: 'Onboarded Students',
+    hint: 'Every Onboarded student, with their details, course, fees and course progress. View only.',
+  },
+
   { module: 'payments', group: 'Finance', label: 'Finance', actions: { create: 'Record payments', verify: 'Verify payments' } },
 
   {

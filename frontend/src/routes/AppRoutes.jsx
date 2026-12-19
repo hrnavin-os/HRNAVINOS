@@ -13,6 +13,7 @@ import { FoundationFormPage } from '@/pages/public/FoundationFormPage'
 import { InductionFormPage } from '@/pages/public/InductionFormPage'
 import { StudentLinkPage } from '@/pages/public/StudentLinkPage'
 import { StudentPortalPage } from '@/pages/studentPortal/StudentPortalPage'
+import { OnboardedStudentsPage } from '@/pages/onboardedStudents/OnboardedStudentsPage'
 import { StudentPortalLayout } from '@/layouts/StudentPortalLayout'
 import { HomePage as StudentHomePage } from '@/pages/portal/student/HomePage'
 import { MyCoursesPage } from '@/pages/portal/student/MyCoursesPage'
@@ -153,6 +154,11 @@ export function AppRoutes() {
               their own section's students, which the API enforces. */}
           <Route element={<ProtectedRoute permission={PERMISSIONS.INDUCTION_ATTENDANCE_VIEW} />}>
             <Route path="/polls" element={<InductionAttendancePage key="polls" only="polls" />} />
+          </Route>
+          {/* The Attendance Coordinator's Students menu. Not blockScoped: the
+              API narrows a section-scoped role to its own section. */}
+          <Route element={<ProtectedRoute permission={PERMISSIONS.ONBOARDED_STUDENTS_VIEW} />}>
+            <Route path="/onboarded-students" element={<OnboardedStudentsPage />} />
           </Route>
           {/* blockScoped like its nav entry: a batch is drawn from every
               section, so it isn't a Section Admin's to run. */}

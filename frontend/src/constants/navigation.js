@@ -15,6 +15,7 @@ import {
   ListChecks,
   School,
   Sparkles,
+  UserCheck,
 } from 'lucide-react'
 import { PERMISSIONS } from '@/constants/permissions'
 import { EMPLOYEE_TABS } from '@/constants/employeeTabs'
@@ -187,6 +188,18 @@ export const NAV_ITEMS = [
     icon: MessageCircle,
   },
 
+  {
+    // The Attendance Coordinator's Students menu: every Onboarded student,
+    // with a read-only popup of their details, course, fees and course
+    // progress. Shares the Students heading with Student Portal below - the
+    // sidebar prints a heading once for consecutive entries in one group.
+    label: 'Onboarded Students',
+    shortLabel: 'Students',
+    to: '/onboarded-students',
+    permission: PERMISSIONS.ONBOARDED_STUDENTS_VIEW,
+    icon: UserCheck,
+    group: 'Students',
+  },
   {
     // The enrolled batches: their classes and recordings, each student's
     // terms signature and private link, attendance and the absentee calls.

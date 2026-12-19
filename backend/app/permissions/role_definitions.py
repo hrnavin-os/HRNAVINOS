@@ -103,6 +103,9 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
     # since chasing the signatures on it is this role's job.
     "Attendance Coordinator": [
         P.INDUCTION_ATTENDANCE_VIEW, P.INDUCTION_ATTENDANCE_MARK, P.INDUCTION_ATTENDANCE_CONFIGURE,
+        # The Students menu: the Onboarded students the board hands on, read
+        # only - details, course, fees and course progress.
+        P.ONBOARDED_STUDENTS_VIEW,
     ],
     # The Statistics board: Induction and Foundation are the lead analysis, and
     # its Finance tab the finance analysis - with the repayment chasing that
@@ -209,7 +212,7 @@ ADMIN_TEAM_DESIGNATIONS: list[dict] = [
     {
         "key": "attendance_coordinator",
         "name": "Attendance Coordinator",
-        "description": "Attendance: Terms & Conditions, Polls, Success Meet and Foundation Class.",
+        "description": "Attendance: Terms & Conditions, Polls, Success Meet and Foundation Class; and the Onboarded Students list.",
         "permission_codes": DEFAULT_ROLE_PERMISSIONS["Attendance Coordinator"],
         "section_scoped": False,
         "roles": ["Attendance Coordinator"],
