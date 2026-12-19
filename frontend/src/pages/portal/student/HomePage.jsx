@@ -99,15 +99,15 @@ function GlowRing({ value, size = 148 }) {
       aria-valuemax={100}
       aria-label="Course progress"
     >
-      <svg width={size} height={size} className="-rotate-90 drop-shadow-[0_0_18px_rgba(103,232,249,0.35)]">
+      <svg width={size} height={size} className="-rotate-90 drop-shadow-[0_0_14px_rgba(255,255,255,0.35)]">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#67e8f9" />
-            <stop offset="55%" stopColor="#a5b4fc" />
-            <stop offset="100%" stopColor="#f0abfc" />
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="55%" stopColor="#e0f2fe" />
+            <stop offset="100%" stopColor="#bae6fd" />
           </linearGradient>
         </defs>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} stroke="rgba(255,255,255,0.12)" />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} stroke="rgba(255,255,255,0.2)" />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -143,18 +143,18 @@ function Hero({ name, page, course, approved, nextClass, today }) {
   return (
     <section
       {...rise(0)}
-      className="student-rise relative isolate overflow-hidden rounded-[36px] bg-[#0b1033] px-6 py-8 text-white shadow-[0_30px_60px_-30px] shadow-indigo-900 sm:px-10 sm:py-10"
+      className="student-rise relative isolate overflow-hidden rounded-[36px] bg-linear-to-br from-brand-700 via-brand-600 to-indigo-500 px-6 py-8 text-white shadow-[0_30px_60px_-30px] shadow-brand-700 sm:px-10 sm:py-10"
     >
       {/* Aurora: three soft blobs drifting slowly, and a faint dot grid. */}
-      <span aria-hidden="true" className="student-drift absolute -left-24 -top-28 -z-10 h-80 w-80 rounded-full bg-brand-600/60 blur-3xl" />
+      <span aria-hidden="true" className="student-drift absolute -left-24 -top-28 -z-10 h-80 w-80 rounded-full bg-white/15 blur-3xl" />
       <span
         aria-hidden="true"
-        className="student-drift absolute -bottom-32 left-1/3 -z-10 h-80 w-96 rounded-full bg-fuchsia-500/35 blur-3xl"
+        className="student-drift absolute -bottom-32 left-1/3 -z-10 h-80 w-96 rounded-full bg-indigo-300/30 blur-3xl"
         style={{ animationDelay: '-6s' }}
       />
       <span
         aria-hidden="true"
-        className="student-drift absolute -right-20 top-0 -z-10 h-72 w-72 rounded-full bg-cyan-400/30 blur-3xl"
+        className="student-drift absolute -right-20 top-0 -z-10 h-72 w-72 rounded-full bg-sky-300/30 blur-3xl"
         style={{ animationDelay: '-12s' }}
       />
       <span
@@ -176,11 +176,11 @@ function Hero({ name, page, course, approved, nextClass, today }) {
           </p>
           <h1 className="font-display mt-5 text-3xl font-extrabold leading-[1.1] sm:text-5xl">
             {greeting(new Date().getHours())},{' '}
-            <span className="bg-linear-to-r from-cyan-300 via-indigo-200 to-fuchsia-300 bg-clip-text text-transparent">
+            <span className="bg-linear-to-r from-white to-sky-200 bg-clip-text text-transparent">
               {name}
             </span>
           </h1>
-          <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/70 sm:text-base">
+          <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/85 sm:text-base">
             {approved
               ? 'Every class you attend and every lesson you finish brings you one step closer to your placement.'
               : course
@@ -201,7 +201,7 @@ function Hero({ name, page, course, approved, nextClass, today }) {
             {approved && (
               <Link
                 to={coursePath(course)}
-                className="ml-1 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-cyan-50"
+                className="ml-1 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-brand-50"
               >
                 <PlayCircle className="h-4 w-4 text-brand-600" aria-hidden="true" />
                 {progress > 0 ? 'Continue learning' : 'Start learning'}
@@ -215,14 +215,14 @@ function Hero({ name, page, course, approved, nextClass, today }) {
             <div className="flex items-center gap-5">
               <GlowRing value={progress} size={128} />
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-200/90">Your course</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-200">Your course</p>
                 <p className="font-display mt-1 line-clamp-3 text-base font-extrabold leading-snug">
                   {course.program_name ?? course.title}
                 </p>
                 {course.teacher_name && <p className="mt-1 truncate text-xs text-white/60">with {course.teacher_name}</p>}
               </div>
             </div>
-            <div className="mt-5 flex items-center gap-3 rounded-2xl bg-black/20 p-3 ring-1 ring-inset ring-white/10">
+            <div className="mt-5 flex items-center gap-3 rounded-2xl bg-white/10 p-3 ring-1 ring-inset ring-white/15">
               <span
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                   isToday ? 'bg-emerald-400 text-emerald-950' : 'bg-white/10 text-white'
@@ -260,7 +260,7 @@ function Hero({ name, page, course, approved, nextClass, today }) {
 }
 
 const STAT_TONES = {
-  brand: { tile: 'bg-brand-600 text-white shadow-brand-600/40', bar: 'from-brand-500 to-cyan-400', glow: 'bg-brand-400/15' },
+  brand: { tile: 'bg-brand-600 text-white shadow-brand-600/40', bar: 'from-brand-600 to-brand-400', glow: 'bg-brand-400/15' },
   emerald: { tile: 'bg-emerald-500 text-white shadow-emerald-500/40', bar: 'from-emerald-500 to-lime-400', glow: 'bg-emerald-400/15' },
   rose: { tile: 'bg-rose-500 text-white shadow-rose-500/40', bar: 'from-rose-500 to-orange-400', glow: 'bg-rose-400/15' },
   amber: { tile: 'bg-amber-500 text-white shadow-amber-500/40', bar: 'from-amber-500 to-yellow-300', glow: 'bg-amber-400/20' },
