@@ -10,21 +10,26 @@ this adds is the student's side of it, and telling Finance and the
 coordinators it has arrived.
 """
 import logging
-from datetime import date
+import re
+from datetime import date, timedelta
 from decimal import Decimal
 
 from fastapi import UploadFile
 from pymongo import ReturnDocument
 
+from app.config.settings import settings
 from app.database.base import utcnow
 from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError
+from app.models.batch import Batch
 from app.models.enums import (
     InstallmentPaymentMode,
     LeadStatus,
     NotificationCategory,
     NotificationType,
     PaymentEntryKind,
+    PaymentPlanOption,
 )
+from app.models.induction_entry import parse_batch
 from app.models.lead import Lead, PaymentInstallment
 from app.models.notification import Notification
 from app.models.student import Student
@@ -35,8 +40,8 @@ from app.repositories.program_repository import ProgramRepository
 from app.repositories.settings_repository import SettingsRepository
 from app.schemas.student_portal_schema import StudentPaymentEntry, StudentPaymentSummary
 from app.services.class_attendance_service import local_today
-from app.services.foundation_form_pricing import get_plan_details
-from app.services.payment_invoice_pdf import InvoiceDetails, build_invoice_pdf
+from app.services.foundation_form_pricing import get_category, get_plan_details
+from app.services.payment_invoice_pdf import InvoiceDetails, InvoicePayment, build_invoice_pdf
 from app.services.lead_service import LeadService
 from app.services.payment_ledger import (
     GST_RATE,
@@ -51,11 +56,6 @@ from app.services.payment_ledger import (
 logger = logging.getLogger(__name__)
 
 PAYMENT_TYPE_LABELS = {"full": "Full Payment", "emi": "EMI Payment"}
-MODE_LABELS = {
-    InstallmentPaymentMode.CARD: "Card",
-    InstallmentPaymentMode.UPI: "UPI",
-    InstallmentPaymentMode.NETBANKING: "Net Banking",
-}
 
 # Where opening the notification takes each reader: Finance to Income
 # Approvals, where they verify it; a coordinator to the Student Portal, where
@@ -79,6 +79,48 @@ def _status(entry: PaymentInstallment) -> str:
 
 def _rupees(amount: Decimal) -> str:
     return f"₹{Decimal(amount):,.2f}".removesuffix(".00")
+
+
+# What the Course Fee Invoice prints for every student: the course is sold as
+# the HR Master Class (the program goes on the Training Fee line), taught online.
+INVOICE_COURSE_NAME = "HR Master Class"
+INVOICE_COURSE_MODE = "Online"
+# For the invoice's "contact us" note when Settings has no institute email.
+INVOICE_CONTACT_EMAIL = "hrlearnershub@gmail.com"
+
+PLAN_KINDS = {
+    PaymentPlanOption.SINGLE_SHOT: "single",
+    PaymentPlanOption.TWO_SHOT: "two",
+    PaymentPlanOption.EMI_6_WEEKS: "emi",
+}
+ROMAN = ("I", "II", "III", "IV", "V", "VI")
+
+
+def _ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def payment_description(plan: str | None, n: int) -> str:
+    """The Payment Details line for the student's nth payment, as their plan
+    names it: "HR Master Class Fees" for a single shot, "... I Month" and
+    "... II Month" for two shots, "... 1st Week" to "... 6th Week" for EMI.
+    A payment past the plan's count, or on another plan, is "... Payment n"."""
+    base = f"{INVOICE_COURSE_NAME} Fees"
+    if plan == PaymentPlanOption.SINGLE_SHOT and n == 1:
+        return base
+    if plan == PaymentPlanOption.TWO_SHOT and n <= 2:
+        return f"{base} {ROMAN[n - 1]} Month"
+    if plan == PaymentPlanOption.EMI_6_WEEKS and n <= 6:
+        return f"{base} {_ordinal(n)} Week"
+    return f"{base} - Payment {n}"
+
+
+def _amount_in(text: str | None) -> Decimal:
+    """The rupees in a price as the pricing config writes it - "₹15,000",
+    "₹2,500" - and 0 for "NIL" or anything without a figure."""
+    match = re.search(r"\d[\d,]*(?:\.\d+)?", text or "")
+    return Decimal(match.group(0).replace(",", "")) if match else Decimal(0)
 
 
 class StudentPaymentService:
@@ -335,19 +377,60 @@ class StudentPaymentService:
             changes={"label": entry.label, "amount": str(entry.collected())},
         )
 
-    async def _next_invoice_number(self, prefix: str) -> str:
+    async def _next_invoice_number(self, prefix: str, year: int, batch: str) -> str:
+        """"HRLH/2026/27001": the prefix from Settings, the year, the batch,
+        then a running number within that batch and year."""
+        series = f"{prefix or 'INV'}/{year}/{batch}"
         counters = Lead.get_motor_collection().database[INVOICE_COUNTER_COLLECTION]
         row = await counters.find_one_and_update(
-            {"_id": INVOICE_COUNTER_ID},
+            {"_id": f"{INVOICE_COUNTER_ID}:{series}"},
             {"$inc": {"seq": 1}},
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )
-        return f"{prefix or 'INV'}-P{int(row['seq']):06d}"
+        return f"{series}{int(row['seq']):03d}"
+
+    async def _fee_structure(self, lead: Lead, fee: Decimal) -> tuple[str | None, str | None, Decimal, Decimal]:
+        """(program, plan value, after-placement fee, total course fee) for the
+        Fees Structure. The total course fee is the program's full training
+        fee plus its full after-placement fee; what the plan takes off that is
+        the discount. A retired program or plan falls back to the fee alone."""
+        program = await self.programs.get_by_value(lead.program_interest) if lead.program_interest else None
+        name = program.name if program else lead.course_interest
+        if program is None or not lead.payment_plan:
+            return name, lead.payment_plan, Decimal(0), fee
+        try:
+            config = await self.config.get_or_create()
+            category = get_category(config, program.category)
+            plan = get_plan_details(config, program.category, lead.payment_plan)
+        except BadRequestError:
+            return name, lead.payment_plan, Decimal(0), fee
+        after_placement = _amount_in(plan.after_placement)
+        full = _amount_in(category.training_fee) + _amount_in(category.after_placement_fee)
+        return name, lead.payment_plan, after_placement, max(full, fee + after_placement)
+
+    @staticmethod
+    async def _batch_of(student: Student, lead: Lead) -> tuple[str | None, str | None]:
+        """(the batch as the invoice number carries it, "27", and as Batch No
+        & Duration shows it, "27 (September 2026 - November 2026)")."""
+        batch = await Batch.get(student.batch_id) if student.batch_id else None
+        name = batch.name if batch and not batch.is_deleted else lead.batch_number
+        if not name:
+            return None, None
+        number = parse_batch(name)
+        code = str(number) if number is not None else re.sub(r"[^A-Za-z0-9]", "", name).upper() or None
+        shown = code or name
+        if batch and batch.start_date and batch.end_date:
+            shown += f" ({batch.start_date:%B %Y} - {batch.end_date:%B %Y})"
+        elif batch and batch.start_date:
+            shown += f" (from {batch.start_date:%B %Y})"
+        return code, shown
 
     async def invoice_pdf(self, student: Student, index: int) -> tuple[str, bytes]:
         """(filename, PDF) of the invoice for one payment - only once both
-        Finance and a coordinator have approved it."""
+        Finance and a coordinator have approved it. It lists that payment and
+        every approved one before it, so the latest payment's invoice shows
+        everything paid so far."""
         lead = await self._lead_or_404(student)
         ledger = to_ledger(lead.installments)
         entry = self._received_entry(ledger, index)
@@ -355,8 +438,12 @@ class StudentPaymentService:
             raise ForbiddenError("The invoice is available once Finance and the coordinator have approved this payment.")
 
         app_settings = await SettingsRepository().get_or_create()
+        batch_code, batch_shown = await self._batch_of(student, lead)
+        ready_at = max(entry.finance_approved_at, entry.coordinator_approved_at)
         if not entry.invoice_number:
-            entry.invoice_number = await self._next_invoice_number(app_settings.invoice_prefix)
+            entry.invoice_number = await self._next_invoice_number(
+                app_settings.invoice_prefix, ready_at.year, batch_code or "0"
+            )
             if is_ledger(lead.installments):
                 # Written to this one entry only, so nothing else on the lead
                 # that changed meanwhile is overwritten.
@@ -368,30 +455,37 @@ class StudentPaymentService:
                 lead.installments = ledger
                 await lead.save()
 
-        course, plan_label, _ = await self._plan(lead)
-        amount = entry.collected()
-        gst = entry.gst_amount if entry.gst_amount is not None else Decimal(0)
+        fee = fee_of(ledger)
+        program, plan_value, after_placement, total_course_fee = await self._fee_structure(lead, fee)
+        # The fee alone, without GST, as the invoice's non-GST note says.
+        paid = [
+            e for i, e in enumerate(ledger)
+            if i <= index and e.kind in RECEIVED_KINDS and e.collected() > 0 and e.invoice_ready()
+        ]
         details = InvoiceDetails(
-            institute_name=app_settings.institute_name,
-            institute_address=app_settings.institute_address,
-            institute_email=app_settings.institute_email,
-            institute_phone=app_settings.institute_phone,
             invoice_number=entry.invoice_number,
-            issued_on=(entry.finance_approved_at or utcnow()).date(),
+            issued_on=(ready_at + timedelta(minutes=settings.MEET_UTC_OFFSET_MINUTES)).date(),
             student_name=student.full_name,
-            student_code=student.student_code,
-            student_email=student.email,
             student_phone=student.phone,
-            course=course,
-            plan=plan_label,
-            description=entry.label,
-            paid_on=entry.paid_at,
-            mode=MODE_LABELS.get(entry.mode, str(entry.mode)) if entry.mode else None,
-            transaction_id=entry.transaction_id,
-            amount=Decimal(amount),
-            gst_rate=Decimal(entry.gst_rate) if entry.gst_rate is not None else None,
-            gst_amount=Decimal(gst),
-            finance_approved_by=entry.finance_approved_by_name,
-            coordinator_approved_by=entry.coordinator_approved_by_name,
+            student_email=student.email,
+            batch=batch_shown,
+            course_name=INVOICE_COURSE_NAME,
+            course_mode=INVOICE_COURSE_MODE,
+            total_course_fee=total_course_fee,
+            plan_kind=PLAN_KINDS.get(plan_value),
+            discount=total_course_fee - fee - after_placement,
+            program=program,
+            training_fee=fee,
+            after_placement_fee=after_placement,
+            payments=[
+                InvoicePayment(
+                    description=payment_description(plan_value, n),
+                    paid_on=e.paid_at,
+                    amount=e.collected(),
+                )
+                for n, e in enumerate(paid, start=1)
+            ],
+            contact_email=app_settings.institute_email or INVOICE_CONTACT_EMAIL,
         )
-        return f"invoice-{entry.invoice_number}.pdf", build_invoice_pdf(details)
+        filename = re.sub(r"[^A-Za-z0-9_-]+", "-", entry.invoice_number)
+        return f"invoice-{filename}.pdf", build_invoice_pdf(details)

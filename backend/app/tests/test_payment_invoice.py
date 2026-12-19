@@ -1,5 +1,7 @@
 """A student's invoice for a payment: downloadable from their link only once
 both Finance and an HR Coordinator have approved that payment."""
+import re
+
 import pytest
 
 from app.tests.test_student_payments import PUBLIC, SCREENSHOT, lead_in_class, signed_link, student_of
@@ -54,7 +56,9 @@ async def test_invoice_needs_finance_and_coordinator_approval(client, auth_heade
     assert number
     await client.get(invoice_url)
     assert (await _latest(client, token))["invoice_number"] == number
-    assert number in first.headers["content-disposition"]
+    # "<prefix>/<year>/<batch><nnn>", with the slashes made dashes in the filename.
+    assert re.fullmatch(r"[^/]+/\d{4}/[A-Z0-9]+\d{3}", number), number
+    assert number.replace("/", "-") in first.headers["content-disposition"]
 
 
 async def test_coordinator_cannot_approve_twice_or_a_missing_payment(client, auth_headers, uploads):
@@ -69,3 +73,31 @@ async def test_coordinator_cannot_approve_twice_or_a_missing_payment(client, aut
     ]["entries"][0]["index"]
     assert (await client.post(f"{base}/{index}/coordinator-approve", headers=auth_headers)).status_code == 200
     assert (await client.post(f"{base}/{index}/coordinator-approve", headers=auth_headers)).status_code == 400
+
+
+def test_payment_lines_follow_the_plan():
+    from app.services.student_payment_service import payment_description
+
+    assert payment_description("single_shot", 1) == "HR Master Class Fees"
+    assert payment_description("two_shot", 1) == "HR Master Class Fees I Month"
+    assert payment_description("two_shot", 2) == "HR Master Class Fees II Month"
+    assert payment_description("emi_6_weeks", 1) == "HR Master Class Fees 1st Week"
+    assert payment_description("emi_6_weeks", 3) == "HR Master Class Fees 3rd Week"
+    assert payment_description("emi_6_weeks", 6) == "HR Master Class Fees 6th Week"
+    # Past the plan's count, or with no plan, they are simply numbered.
+    assert payment_description("single_shot", 2) == "HR Master Class Fees - Payment 2"
+    assert payment_description(None, 1) == "HR Master Class Fees - Payment 1"
+
+
+def test_prices_and_rupees_as_the_invoice_writes_them():
+    from decimal import Decimal
+
+    from app.services.payment_invoice_pdf import rupees
+    from app.services.student_payment_service import _amount_in
+
+    assert _amount_in("₹15,000") == Decimal(15000)
+    assert _amount_in("NIL") == 0
+    assert _amount_in(None) == 0
+    assert rupees(Decimal(2500)) == "₹ 2,500"
+    assert rupees(Decimal("125000.50")) == "₹ 1,25,000.50"
+    assert rupees(Decimal(0)) == "₹ 0"
