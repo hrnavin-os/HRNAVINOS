@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, IdCard, TrendingUp, Wallet } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
@@ -19,18 +20,6 @@ const PAYMENT_STATUS = {
   approved: { label: 'Approved', tone: 'green' },
   awaiting: { label: 'Being verified', tone: 'amber' },
   rejected: { label: 'Rejected', tone: 'red' },
-}
-
-function Section({ title, icon: Icon, children }) {
-  return (
-    <section className="rounded-lg border border-slate-200">
-      <h3 className="flex items-center gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm font-semibold text-slate-800">
-        <Icon className="h-4 w-4 text-brand-600" strokeWidth={2} aria-hidden="true" />
-        {title}
-      </h3>
-      <div className="p-4">{children}</div>
-    </section>
-  )
 }
 
 // A label over its value, in a two- or three-column grid. An empty value
@@ -180,9 +169,50 @@ function CourseProgress({ progress }) {
   )
 }
 
+const TABS = [
+  { key: 'basic', label: 'Basic Details', icon: IdCard },
+  { key: 'course', label: 'Course Details', icon: BookOpen },
+  { key: 'fees', label: 'Fees Details', icon: Wallet },
+  { key: 'progress', label: 'Course Progress', icon: TrendingUp },
+]
+
+function StudentTabs({ data }) {
+  const [tab, setTab] = useState('basic')
+  return (
+    <div className="space-y-4">
+      {/* The Lead detail popup's underlined tabs. Scrolls sideways rather than
+          wrapping on a phone, with the app's slim scrollbar. */}
+      <div className="table-scroll flex gap-1 overflow-x-auto border-b border-slate-200">
+        {TABS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setTab(item.key)}
+            aria-pressed={tab === item.key}
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 pb-2 text-sm font-semibold transition-colors ${
+              tab === item.key
+                ? 'border-b-2 border-brand-600 text-brand-600'
+                : 'border-b-2 border-transparent text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            <item.icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div>
+        {tab === 'basic' && <BasicDetails basic={data.basic} />}
+        {tab === 'course' && <CourseDetails course={data.course} />}
+        {tab === 'fees' && <FeeDetails fees={data.fees} />}
+        {tab === 'progress' && <CourseProgress progress={data.progress} />}
+      </div>
+    </div>
+  )
+}
+
 /**
- * One Onboarded student, read only: basic details, course details, fees and
- * course progress. `studentId` is the row's id (the Foundation lead's).
+ * One Onboarded student, read only, in tabs: basic details, course details,
+ * fees and course progress. `studentId` is the row's id (the Foundation lead's).
  */
 export function OnboardedStudentModal({ studentId, onClose }) {
   const { data, isLoading, error } = useQuery({
@@ -215,20 +245,8 @@ export function OnboardedStudentModal({ studentId, onClose }) {
       ) : error ? (
         <ErrorMessage message={getApiErrorMessage(error)} />
       ) : data ? (
-        <div className="space-y-4">
-          <Section title="Basic Details" icon={IdCard}>
-            <BasicDetails basic={data.basic} />
-          </Section>
-          <Section title="Course Details" icon={BookOpen}>
-            <CourseDetails course={data.course} />
-          </Section>
-          <Section title="Fees Details" icon={Wallet}>
-            <FeeDetails fees={data.fees} />
-          </Section>
-          <Section title="Course Progress" icon={TrendingUp}>
-            <CourseProgress progress={data.progress} />
-          </Section>
-        </div>
+        // Keyed by student, so opening another student starts back on Basic Details.
+        <StudentTabs key={studentId} data={data} />
       ) : null}
     </Modal>
   )
