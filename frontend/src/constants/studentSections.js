@@ -1,7 +1,7 @@
-import { Award, BookOpen, Compass, Receipt, UserRound } from 'lucide-react'
+import { Award, BookOpen, Receipt, UserRound } from 'lucide-react'
 
 /**
- * The Student portal's five sections. The layout uses them for the menu bar
+ * The Student portal's four sections. The layout uses them for the menu bar
  * and the page titles; the Home page shows each as a colour card.
  *
  * Card colours follow a playful learning-app look: the brand blue leads, the
@@ -10,21 +10,6 @@ import { Award, BookOpen, Compass, Receipt, UserRound } from 'lucide-react'
  * (4.5:1 contrast); a brighter yellow would not be.
  */
 export const STUDENT_SECTIONS = [
-  {
-    to: '/my/student/discover',
-    label: 'Discover',
-    icon: Compass,
-    blurb: 'Find a course and pay in full, in 2 shots or on EMI.',
-    // Discover opens with a banner of its own instead of a page title.
-    card: {
-      bg: 'bg-brand-600',
-      text: 'text-white',
-      muted: 'text-white/80',
-      tile: 'bg-white/20',
-      arrow: 'text-brand-600',
-      shadow: 'shadow-brand-600/70',
-    },
-  },
   {
     to: '/my/student/courses',
     label: 'My Courses',

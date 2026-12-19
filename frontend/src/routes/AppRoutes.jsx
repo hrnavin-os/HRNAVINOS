@@ -14,7 +14,6 @@ import { StudentLinkPage } from '@/pages/public/StudentLinkPage'
 import { StudentPortalPage } from '@/pages/studentPortal/StudentPortalPage'
 import { StudentPortalLayout } from '@/layouts/StudentPortalLayout'
 import { HomePage as StudentHomePage } from '@/pages/portal/student/HomePage'
-import { DiscoverPage } from '@/pages/portal/student/DiscoverPage'
 import { MyCoursesPage } from '@/pages/portal/student/MyCoursesPage'
 import { CoursePage } from '@/pages/portal/student/CoursePage'
 import { ProfilePage } from '@/pages/portal/student/ProfilePage'
@@ -71,7 +70,6 @@ export function AppRoutes() {
         <Route path="/my/student" element={<StudentPortalLayout />}>
           <Route index element={<Navigate to="home" replace />} />
           <Route path="home" element={<StudentHomePage />} />
-          <Route path="discover" element={<DiscoverPage />} />
           <Route path="courses" element={<MyCoursesPage />} />
           <Route path="courses/:code" element={<CoursePage />} />
           <Route path="certificate" element={<CertificatePage />} />

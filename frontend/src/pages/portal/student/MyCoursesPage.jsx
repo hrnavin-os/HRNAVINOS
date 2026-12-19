@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { ArrowRight, BookOpen, CalendarCheck, Check, CreditCard, GraduationCap, ShieldCheck, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
@@ -71,7 +71,6 @@ function Journey({ status }) {
 /** The courses this student has bought. */
 export function MyCoursesPage() {
   const query = useMyStudent()
-  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [paying, setPaying] = useState(false)
 
@@ -127,13 +126,8 @@ export function MyCoursesPage() {
       <EmptyState
         icon={BookOpen}
         title="You haven’t bought a course yet"
-        actions={
-          <Button className="h-11 px-6" onClick={() => navigate('/my/student/discover')}>
-            Discover courses
-          </Button>
-        }
       >
-        Browse the courses on offer and pay in full, in 2 shots or on EMI.
+        Once you are enrolled in a course, it shows up here with your classes.
       </EmptyState>
     )
   }

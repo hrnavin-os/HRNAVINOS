@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { CheckCircle2, Clock3, Download, Lock, Receipt, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -67,7 +66,6 @@ function InvoiceButton({ entry, onDownload, busy }) {
  * its invoice once both are in. */
 export function OrdersPage() {
   const query = useMyStudent()
-  const navigate = useNavigate()
   const [paying, setPaying] = useState(false)
   const invoice = useMutation({
     mutationFn: (entry) => myPortalService.invoicePdf(entry.index),
@@ -84,11 +82,6 @@ export function OrdersPage() {
       <EmptyState
         icon={Receipt}
         title="No orders yet"
-        actions={
-          <Button className="h-11 px-6" onClick={() => navigate('/my/student/discover')}>
-            Discover courses
-          </Button>
-        }
       >
         Courses you buy, and every payment for them, show up here.
       </EmptyState>

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight,
   BookOpenCheck,
   CalendarClock,
   CalendarDays,
@@ -166,15 +165,8 @@ function CourseTracker({ course, content, onPay, canPay }) {
         </span>
         <p className="font-display mt-4 text-lg font-bold text-slate-900">Start your learning journey</p>
         <p className="mt-1 max-w-sm text-sm text-slate-500">
-          Pick a course and pay in full, in 2 shots or on EMI. Your progress shows up here.
+          Once you are enrolled in a course, your progress shows up here.
         </p>
-        <Link
-          to="/my/student/discover"
-          className="mt-5 inline-flex h-11 items-center gap-2 rounded-md bg-brand-600 px-6 text-sm font-semibold text-white hover:bg-brand-700"
-        >
-          Discover courses
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
       </section>
     )
   }
