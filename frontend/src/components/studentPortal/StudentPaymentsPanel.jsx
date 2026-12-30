@@ -18,7 +18,7 @@ const STATUS = {
 function Figure({ label, value, tone = 'text-slate-900' }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="text-[11px] font-medium text-slate-500">{label}</p>
       <p className={`mt-0.5 text-sm font-semibold tabular-nums ${tone}`}>{value}</p>
     </div>
   )
@@ -31,9 +31,9 @@ function Figure({ label, value, tone = 'text-slate-900' }) {
  * the staff Student Portal, so both see the same figures.
  *
  * Actions are optional and passed in by whichever page shows it:
- * `onCoordinatorApprove(entry)` for a coordinator, `onDownloadInvoice(entry)`
+ * `onCoordinatorApprove(entry)` for an Operation Coordinator, `onDownloadInvoice(entry)`
  * for anyone who may download the invoice, which is offered once Finance and
- * a coordinator have both approved the payment. `busyIndex` is the entry an
+ * an Operation Coordinator have both approved the payment. `busyIndex` is the entry an
  * action is running on.
  */
 export function StudentPaymentsPanel({
@@ -134,11 +134,11 @@ export function StudentPaymentsPanel({
                       {entry.coordinator_approved_at ? (
                         <span className="inline-flex items-center gap-1 text-emerald-700">
                           <UserCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                          Coordinator approved
+                          Operation Coordinator approved
                           {entry.coordinator_approved_by_name && ` by ${entry.coordinator_approved_by_name}`}
                         </span>
                       ) : (
-                        <span className="text-amber-700">Awaiting coordinator approval</span>
+                        <span className="text-amber-700">Awaiting Operation Coordinator approval</span>
                       )}
                       {!entry.coordinator_approved_at && onCoordinatorApprove && (
                         <Button
@@ -164,7 +164,7 @@ export function StudentPaymentsPanel({
                       )}
                       {!entry.invoice_available && onDownloadInvoice && (
                         <span className="ml-auto text-slate-400">
-                          Invoice available after Finance &amp; coordinator approval
+                          Invoice available after Finance &amp; Operation Coordinator approval
                         </span>
                       )}
                     </div>

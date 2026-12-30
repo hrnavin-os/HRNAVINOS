@@ -8,6 +8,7 @@ from typing import List
 
 from fastapi import UploadFile
 
+from app.config.settings import settings
 from app.database.base import utcnow
 from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError
 from app.models.enums import (
@@ -319,6 +320,8 @@ class LeadService:
         batch: str | None = None,
         finance_approved: bool | None = None,
         awaiting_finance: bool = False,
+        finance_from: date | None = None,
+        finance_to: date | None = None,
     ) -> PaginatedResponse:
         # See LeadRepository.count_total for why this isn't a plain "reviewed": True.
         filters = {"reviewed": {"$ne": False}}
@@ -374,6 +377,20 @@ class LeadService:
             filters.setdefault("$and", []).append(AWAITING_FINANCE)
         if finance_approved:
             filters.setdefault("$and", []).append({"$nor": [BATCH_PAYMENT_AWAITING]})
+        search = params.search
+        if finance_tab:
+            filters.setdefault("$and", []).extend(
+                await self._finance_tab_filters(
+                    awaiting=awaiting_finance,
+                    date_from=finance_from,
+                    date_to=finance_to,
+                    qr_code=filters.pop("qr_code", None),
+                    search=search,
+                )
+            )
+            search = None
+            if not filters["$and"]:
+                del filters["$and"]
         # Second place the reminder sweep is driven from, besides the
         # notification poll. That poll only happens while the bell is on
         # screen, which is a Section Admin on the Foundation board - so a
@@ -385,13 +402,68 @@ class LeadService:
         items, total = await self.leads.list(
             page=params.page,
             page_size=params.page_size,
-            search=params.search,
+            search=search,
             search_fields=LEAD_SEARCH_FIELDS,
             sort_by=params.sort_by,
             sort_order=params.sort_order,
             filters=filters or None,
         )
         return PaginatedResponse.build(items, total, params.page, params.page_size)
+
+    async def _finance_tab_filters(
+        self,
+        *,
+        awaiting: bool,
+        date_from: date | None,
+        date_to: date | None,
+        qr_code: str | None,
+        search: str | None,
+    ) -> List[dict]:
+        """The Finance page's filters that read what its own columns show,
+        rather than what the Foundation board's do - each a Mongo condition.
+
+        The date is the one in the tab's date column: when Finance approved, on
+        Approved Students; on Awaiting Approval the day the lead came in, or for
+        a student already in class the day of the payment being checked. The QR
+        code is any account on the lead's payments, since the column lists them
+        all and the lead itself keeps only the latest. The search also finds a
+        Student ID and a payment's transaction ID.
+        """
+        conditions: List[dict] = []
+        if date_from or date_to:
+            # Days in the institute's zone, as the column shows them; a
+            # timestamp is stored in UTC.
+            offset = timedelta(minutes=settings.MEET_UTC_OFFSET_MINUTES)
+            instants: dict[str, datetime] = {}
+            days: dict[str, datetime] = {}
+            if date_from:
+                instants["$gte"] = datetime.combine(date_from, time.min) - offset
+                days["$gte"] = datetime.combine(date_from, time.min)
+            if date_to:
+                instants["$lt"] = datetime.combine(date_to + timedelta(days=1), time.min) - offset
+                days["$lte"] = datetime.combine(date_to, time.min)
+            if awaiting:
+                unchecked = BATCH_PAYMENT_AWAITING["installments"]["$elemMatch"]
+                conditions.append(
+                    {
+                        "$or": [
+                            {"status": LeadStatus.FINANCIAL_APPROVAL.value, "created_at": instants},
+                            {
+                                "status": LeadStatus.BATCH_CONFIRMATION.value,
+                                "installments": {"$elemMatch": {**unchecked, "paid_at": days}},
+                            },
+                        ]
+                    }
+                )
+            else:
+                conditions.append({"finance_approved_at": instants})
+        if qr_code:
+            conditions.append({"$or": [{"qr_code": qr_code}, {"installments.qr_code": qr_code}]})
+        if search and search.strip():
+            match = {"$regex": re.escape(search.strip()), "$options": "i"}
+            fields = (*LEAD_SEARCH_FIELDS, "student_code", "installments.transaction_id")
+            conditions.append({"$or": [{field: match} for field in fields]})
+        return conditions
 
     async def list_pending_review(self) -> List[Lead]:
         return await self.leads.list_pending_review()
@@ -452,6 +524,7 @@ class LeadService:
         date_from: date | None = None,
         date_to: date | None = None,
         foundation_group: int | None = None,
+        batch: str | None = None,
     ) -> "list[Lead]":  # quoted: `list` is this class's own method here
         """Everyone whose money Finance has approved or is still approving - the
         population the Statistics Finance tab reads.
@@ -464,7 +537,12 @@ class LeadService:
             "is_deleted": False,
             "reviewed": {"$ne": False},
             "status": {"$in": [LeadStatus.FINANCIAL_APPROVAL, LeadStatus.BATCH_CONFIRMATION]},
-            **self._board_filters(date_from=date_from, date_to=date_to, foundation_group=foundation_group),
+            **self._board_filters(
+                date_from=date_from,
+                date_to=date_to,
+                foundation_group=foundation_group,
+                batch_condition=await self._batch_condition(batch),
+            ),
         }
         if section:
             filters["section"] = section
@@ -648,6 +726,7 @@ class LeadService:
         outcome: str | None = None,
         *,
         foundation_group: int | None = None,
+        batch_condition: dict | None = None,
     ) -> dict:
         """The one population every Foundation view on the canvas is drawn from.
 
@@ -668,6 +747,10 @@ class LeadService:
             match["section"] = section
         if foundation_group:
             match["foundation_group"] = foundation_group
+        # The Batch filter, already resolved by _batch_condition. Under $and as
+        # in _board_filters: it is an $or of its own.
+        if batch_condition is not None:
+            match["$and"] = [batch_condition]
         window: dict = {}
         if date_from:
             window["$gte"] = datetime.combine(date_from, time.min)
@@ -728,6 +811,7 @@ class LeadService:
         date_from: date | None = None,
         date_to: date | None = None,
         foundation_group: int | None = None,
+        batch: str | None = None,
         outcome: str | None = None,
     ) -> dict:
         """Counts per distinct value of one Foundation field, with how many of
@@ -749,6 +833,8 @@ class LeadService:
             "date_to": date_to,
             "outcome": outcome,
             "foundation_group": foundation_group,
+            # Resolved once, for the breakdown and the period arrows both.
+            "batch_condition": await self._batch_condition(batch),
         }
         if dimension == "batch":
             return await self._batch_analytics(**scope)
@@ -788,6 +874,7 @@ class LeadService:
         date_to: date | None,
         outcome: str | None = None,
         foundation_group: int | None = None,
+        batch_condition: dict | None = None,
     ) -> dict:
         """Leads per batch - the batch number entered on the Induction form.
 
@@ -805,6 +892,7 @@ class LeadService:
             "date_to": date_to,
             "outcome": outcome,
             "foundation_group": foundation_group,
+            "batch_condition": batch_condition,
         }
         rows = await Lead.aggregate(
             [
@@ -865,9 +953,15 @@ class LeadService:
         date_to: date | None,
         outcome: str | None = None,
         foundation_group: int | None = None,
+        batch_condition: dict | None = None,
     ) -> dict:
         current, comparison = await self._period_comparison(
-            section, date_from, date_to, outcome, foundation_group=foundation_group
+            section,
+            date_from,
+            date_to,
+            outcome,
+            foundation_group=foundation_group,
+            batch_condition=batch_condition,
         )
         return {
             "dimension": dimension,
@@ -885,6 +979,7 @@ class LeadService:
         outcome: str | None = None,
         *,
         foundation_group: int | None = None,
+        batch_condition: dict | None = None,
     ) -> tuple[dict, dict] | tuple[None, None]:
         """This period's headline figures and the previous period's.
 
@@ -911,7 +1006,7 @@ class LeadService:
             label = "last 30 days vs the 30 before"
         earlier = (current[0] - timedelta(days=span), current[0] - timedelta(days=1))
 
-        scope = {"outcome": outcome, "foundation_group": foundation_group}
+        scope = {"outcome": outcome, "foundation_group": foundation_group, "batch_condition": batch_condition}
         return (
             {"label": label, **await self._headline(section, *current, **scope)},
             {"label": label, **await self._headline(section, *earlier, **scope)},
@@ -925,12 +1020,22 @@ class LeadService:
         *,
         outcome: str | None = None,
         foundation_group: int | None = None,
+        batch_condition: dict | None = None,
     ) -> dict:
         """Total, confirmed and lost over one window - the figures the period
         arrows compare, counted the same way the breakdown counts them."""
         rows = await Lead.aggregate(
             [
-                {"$match": self._analytics_match(section, start, end, outcome, foundation_group=foundation_group)},
+                {
+                    "$match": self._analytics_match(
+                        section,
+                        start,
+                        end,
+                        outcome,
+                        foundation_group=foundation_group,
+                        batch_condition=batch_condition,
+                    )
+                },
                 {
                     "$group": {
                         "_id": None,

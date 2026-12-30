@@ -107,9 +107,11 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
     # The Statistics board: Induction and Foundation are the lead analysis, and
     # its Finance tab the finance analysis - with the repayment chasing that
     # used to sit on the Finance board (reminders to section admins, reporting
-    # a non-payer to HR).
+    # a non-payer to HR). And Invoice Approvals: theirs is the second approval,
+    # after Finance's, that lets a student download the invoice for a payment.
     "Operation Coordinator": [
         P.LEAD_ANALYTICS_VIEW, P.FINANCE_ANALYTICS_VIEW,
+        P.INVOICE_APPROVALS_VIEW, P.INVOICE_APPROVALS_APPROVE,
     ],
     "Admin Executive": [
         P.DASHBOARD_VIEW,
@@ -217,7 +219,7 @@ ADMIN_TEAM_DESIGNATIONS: list[dict] = [
     {
         "key": "operation_coordinator",
         "name": "Operation Coordinator",
-        "description": "Statistics: lead analysis, finance analysis and repayment reminders to section admins.",
+        "description": "Statistics: lead analysis, finance analysis and repayment reminders to section admins. Invoice Approvals.",
         "permission_codes": DEFAULT_ROLE_PERMISSIONS["Operation Coordinator"],
         "section_scoped": False,
         "roles": ["Operation Coordinator"],

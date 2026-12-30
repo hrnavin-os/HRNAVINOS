@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  /* The app face. Inter rather than the system stack: this is a dense data
-     UI, and the system fallback differs per OS in exactly the places that
-     matter here - digit width, x-height, and how a 13px uppercase label
-     holds together. One face means a column of figures lines up the same way
-     on every machine the ERP is opened on.
+  /* The app face. IBM Plex Sans rather than the system stack: this is a dense
+     data UI, and the system fallback differs per OS in exactly the places that
+     matter here - digit width, x-height, and how a small label holds together.
+     One face means a column of figures lines up the same way on every machine
+     the ERP is opened on.
      The fallbacks are the system stack it replaces, so nothing shifts
      structurally if the webfont hasn't loaded yet. */
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* ---------------------------------------------------------------------
      Density.
@@ -20,21 +20,22 @@
      is comfortable in isolation. The line-height stays 20px: dropping it
      with the size would make multi-line cells (remarks, addresses) cramped.
 
-     xs stays 12px for hints and footnotes, and 11px (`text-[11px]`) remains
-     the uppercase label size used by column headers and stat tiles.
+     xs stays 12px for hints, footnotes and column headers, and 11px
+     (`text-[11px]`) remains the size of badges and small captions.
      --------------------------------------------------------------------- */
   --text-sm: 0.8125rem;
   --text-sm--line-height: 1.25rem;
 
   /* ---------------------------------------------------------------------
-     Radius. Two steps carry the whole UI: 6px on anything you operate
-     (buttons, inputs, menu items, chips) and 8px on anything that contains
-     (cards, modals, panels). md and lg already hold those values, so they
-     are left alone; xl is pulled in from 12px because it was reading as a
-     consumer-app curve on the stat tiles and side panels.
+     Radius. Two steps carry the whole UI: 8px on anything you operate
+     (buttons, inputs, menu items) and 12px on anything that contains (cards,
+     modals, panels). The larger steps are only a little rounder again, so a
+     dashboard card never looks like it came from a different app.
      --------------------------------------------------------------------- */
-  --radius-xl: 0.625rem;
-  --radius-2xl: 0.75rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1rem;
 
   /* ---------------------------------------------------------------------
      Elevation. Tinted with slate rather than pure black, and much tighter
@@ -44,25 +45,41 @@
      floats over the page - a menu, a modal, a toast - uses lg/xl, which are
      the only two allowed to be noticeable.
      --------------------------------------------------------------------- */
-  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-  --shadow-md: 0 2px 4px -1px rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.05);
-  --shadow-lg: 0 8px 24px -8px rgb(15 23 42 / 0.14), 0 2px 6px -2px rgb(15 23 42 / 0.06);
-  --shadow-xl: 0 16px 40px -12px rgb(15 23 42 / 0.2), 0 4px 10px -4px rgb(15 23 42 / 0.08);
+  --shadow-sm: 0 1px 2px 0 rgb(19 32 39 / 0.05);
+  --shadow-md: 0 2px 4px -1px rgb(19 32 39 / 0.06), 0 1px 2px -1px rgb(19 32 39 / 0.05);
+  --shadow-lg: 0 8px 24px -8px rgb(19 32 39 / 0.14), 0 2px 6px -2px rgb(19 32 39 / 0.06);
+  --shadow-xl: 0 16px 40px -12px rgb(19 32 39 / 0.2), 0 4px 10px -4px rgb(19 32 39 / 0.08);
 
-  /* The full blue ramp, not just the four shades first needed. Tailwind v4
-     emits nothing at all for an undefined shade, so a `border-brand-300` that
-     was never declared fell through to currentColor instead of failing
-     loudly - the gaps were already being used in a few places. */
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-300: #93c5fd;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-brand-800: #1e40af;
-  --color-brand-900: #1e3a8a;
+  /* The brand: a deep petrol. Every shade is declared, not just the ones in
+     use today. Tailwind v4 emits nothing at all for an undefined shade, so a
+     `border-brand-300` that was never declared falls through to currentColor
+     instead of failing loudly. */
+  --color-brand-50: #eef7f9;
+  --color-brand-100: #d6ebf0;
+  --color-brand-200: #b0d8e1;
+  --color-brand-300: #7cbccb;
+  --color-brand-400: #459aae;
+  --color-brand-500: #257f94;
+  --color-brand-600: #12667b;
+  --color-brand-700: #0e5264;
+  --color-brand-800: #0f4352;
+  --color-brand-900: #103845;
+  --color-brand-950: #0a252e;
+
+  /* The neutrals. Tailwind's slate leans blue, which beside a petrol brand
+     reads as a second, unrelated colour - so the ramp is re-pointed at greys
+     tinted with the brand's own hue. Lightness follows the original closely, so
+     text that was readable on its ground still is. */
+  --color-slate-50: #f5f8f8;
+  --color-slate-100: #ebf0f1;
+  --color-slate-200: #dbe3e5;
+  --color-slate-300: #c2cdd1;
+  --color-slate-400: #8b9ba1;
+  --color-slate-500: #5f7178;
+  --color-slate-600: #465760;
+  --color-slate-700: #33434b;
+  --color-slate-800: #1f2d34;
+  --color-slate-900: #132027;
 }
 
 html,
@@ -79,8 +96,8 @@ body {
   @apply bg-slate-50 font-sans text-slate-900 antialiased;
 }
 
-/* Figures line up down a column wherever they are compared. Inter's tabular
-   set is opt-in, and a board of dates, amounts and phone numbers in
+/* Figures line up down a column wherever they are compared. Tabular
+   digits are opt-in, and a board of dates, amounts and phone numbers in
    proportional digits is one whose columns visibly wander. Applied to the
    table rather than per column, since almost every column here is either a
    figure or a code; the `tabular-nums` utility still marks the individual
@@ -112,28 +129,17 @@ table {
 *::-webkit-scrollbar-thumb {
   background: transparent;
   border-radius: 9999px;
-  box-shadow: inset 0 0 0 3px #e2e8f0;
+  box-shadow: inset 0 0 0 3px var(--color-slate-200);
   transition: box-shadow 150ms ease;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  box-shadow: inset 0 0 0 4px #94a3b8;
+  box-shadow: inset 0 0 0 4px var(--color-slate-400);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #e2e8f0 transparent;
-}
-
-/* The sidebar sits on the brand gradient, where the slate thumbs above would
-   read as grey smudges on blue. A translucent white one tints with whatever
-   stretch of the gradient is behind it. */
-.sidebar-scroll {
-  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb {
-  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.25);
+  scrollbar-color: var(--color-slate-200) transparent;
 }
 
 /* Wide tables get a firmer version of the same bar - only the colour differs,
@@ -143,23 +149,23 @@ table {
    anywhere over the table, not just on the thumb itself: that's the moment
    you'd want to know the table scrolls at all. */
 .table-scroll {
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--color-slate-300) transparent;
 }
 
 .table-scroll::-webkit-scrollbar-thumb {
-  box-shadow: inset 0 0 0 3px #cbd5e1;
+  box-shadow: inset 0 0 0 3px var(--color-slate-300);
 }
 
 .table-scroll:hover {
-  scrollbar-color: #94a3b8 transparent;
+  scrollbar-color: var(--color-slate-400) transparent;
 }
 
 .table-scroll:hover::-webkit-scrollbar-thumb {
-  box-shadow: inset 0 0 0 3px #94a3b8;
+  box-shadow: inset 0 0 0 3px var(--color-slate-400);
 }
 
 .table-scroll::-webkit-scrollbar-thumb:hover {
-  box-shadow: inset 0 0 0 4px #64748b;
+  box-shadow: inset 0 0 0 4px var(--color-slate-500);
 }
 
 /* The table's own scroll box. Its native bar is suppressed because the sticky
@@ -193,15 +199,15 @@ table {
    horizontally - a radius on the first cell scrolls away with it, a radius on
    the box holds wherever the table is scrolled to. */
 .table-frame:first-child > .table-box {
-  border-start-start-radius: 0.5rem;
-  border-start-end-radius: 0.5rem;
+  border-start-start-radius: calc(var(--radius-lg) - 1px);
+  border-start-end-radius: calc(var(--radius-lg) - 1px);
 }
 
 /* -----------------------------------------------------------------------
    The Student portal's own look (StudentPortalLayout puts this class on its
    root). Students are not ERP staff, so the portal reads like a learning
    site: a rounder geometry and a friendlier display face at a 14px body,
-   but the same blue brand and cool slate ground as the staff ERP. It is
+   but the same petrol brand and tinted ground as the staff ERP. It is
    done by re-pointing theme variables, so every brand-* utility, button,
    badge and modal rendered inside picks it up and the staff app is
    untouched.
@@ -209,7 +215,7 @@ table {
 .student-theme {
   /* The page ground. A variable because the header's frosted bar is
      tinted with it. */
-  --student-ground: #f8fafc;
+  --student-ground: var(--color-slate-50);
 
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.375rem;
@@ -219,7 +225,7 @@ table {
   --radius-xl: 1.25rem;
   --radius-2xl: 1.5rem;
 
-  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 4px 16px -6px rgb(15 23 42 / 0.08);
+  --shadow-sm: 0 1px 2px 0 rgb(19 32 39 / 0.04), 0 4px 16px -6px rgb(19 32 39 / 0.08);
 
   font-family: 'Plus Jakarta Sans', var(--font-sans);
   background-color: var(--student-ground);

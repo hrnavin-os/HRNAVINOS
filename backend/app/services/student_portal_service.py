@@ -909,8 +909,8 @@ class StudentPortalService:
         )
 
     async def public_invoice(self, token: str, index: int) -> tuple[str, bytes]:
-        """The student's invoice for one payment, once Finance and a
-        coordinator have both approved it."""
+        """The student's invoice for one payment, once Finance and an
+        Operation Coordinator have both approved it."""
         student = await self.by_token(token)
         if student.terms is None:
             raise ForbiddenError("Please agree to the Terms & Conditions first.")

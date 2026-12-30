@@ -7,7 +7,7 @@ StudentPaymentService.submit, the same call the student's private link uses.
 From there everything is the existing flow:
 
     Finance approves it on Income Approvals   (LeadService.approve_payment)
-    an HR Coordinator approves it             (StudentPaymentService.coordinator_approve)
+    an Operation Coordinator approves it      (StudentPaymentService.coordinator_approve)
     the student downloads the invoice         (StudentPaymentService.invoice_pdf)
 
 Finance's first approval moves the lead to Batch Confirmation, and the
@@ -195,7 +195,7 @@ class StudentAccountService:
     @staticmethod
     def approval_status(summary: StudentPaymentSummary | None) -> str:
         """Approved once a payment has both approvals; waiting while one is
-        still with Finance or the HR Coordinator; otherwise payment due."""
+        still with Finance or the Operation Coordinator; otherwise payment due."""
         entries = summary.entries if summary else []
         if any(entry.invoice_available for entry in entries):
             return "approved"
@@ -373,7 +373,7 @@ class StudentAccountService:
         file: UploadFile | None,
     ) -> StudentAccountResponse:
         """The student's payment from the payment screen, with the screenshot
-        of its confirmation, sent to Finance and the HR Coordinators. The
+        of its confirmation, sent to Finance and the Operation Coordinators. The
         amount is the one the screen showed, worked out again here."""
         student = await self.student_for(user)
         lead = await self.payments.lead_of(student)

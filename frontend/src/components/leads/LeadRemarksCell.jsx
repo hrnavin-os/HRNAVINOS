@@ -333,7 +333,7 @@ export function LeadRemarksCell({ lead, onError }) {
                 </button>
               </div>
 
-              <div className="mt-2 grid grid-cols-7 text-center text-[10px] font-semibold uppercase text-slate-400">
+              <div className="mt-2 grid grid-cols-7 text-center text-[11px] font-semibold text-slate-500">
                 {WEEKDAYS.map((label, index) => (
                   <span key={index} className="py-0.5">
                     {label}
@@ -382,7 +382,7 @@ export function LeadRemarksCell({ lead, onError }) {
               </div>
 
               <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <span className="text-[11px] font-semibold text-slate-500">
                   {formatDayLabel(selected)}
                   {selectedEntries.length > 1 && (
                     <span className="ml-1 font-normal normal-case text-slate-400">

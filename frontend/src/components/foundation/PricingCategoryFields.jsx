@@ -41,7 +41,7 @@ export function PricingCategoryFields({ category, path, register, disabled = fal
         {(category.plans ?? []).map((plan, planIndex) => (
           <div key={plan.value} className="rounded-md bg-slate-50 p-3">
             <input type="hidden" {...register(`${path}.plans.${planIndex}.value`)} />
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <p className="mb-2 text-xs font-semibold text-slate-500">
               {plan.value.replace(/_/g, ' ')}
             </p>
             <div className="mb-2 grid grid-cols-1 gap-3 sm:grid-cols-2">

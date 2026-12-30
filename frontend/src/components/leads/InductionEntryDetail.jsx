@@ -90,7 +90,7 @@ function DetailTile({ icon: Icon, label, value, tone }) {
         <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</p>
+        <p className="text-[11px] font-medium text-slate-500">{label}</p>
         <p
           className={`truncate text-sm ${isEmpty ? 'text-slate-300' : 'font-semibold text-slate-900'}`}
           title={value || undefined}
@@ -118,7 +118,7 @@ export function DetailPanel({ title, icon: Icon, tone = 'blue', action, children
         <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-white ${DETAIL_TONES[tone]}`}>
           <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
         </span>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">{title}</h3>
+        <h3 className="text-xs font-semibold text-slate-600">{title}</h3>
         {action && <div className="ml-auto">{action}</div>}
       </div>
       <div className="px-3.5 py-3">{children}</div>
@@ -136,7 +136,7 @@ function DetailSection({ title, icon: Icon, tone, entries, children }) {
         <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
           {filled.map(([label, value]) => (
             <div key={label} className="min-w-0">
-              <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</dt>
+              <dt className="text-[11px] font-medium text-slate-500">{label}</dt>
               <dd className="break-words text-sm text-slate-800">{value}</dd>
             </div>
           ))}
@@ -199,7 +199,7 @@ export function InductionEntryDetail({ entry, hideAssignee = false }) {
           <Layers className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-brand-700/70">Batch</p>
+          <p className="text-[11px] font-medium text-brand-700/70">Batch</p>
           {entry.batch ? (
             <p className="text-base font-semibold leading-tight text-brand-700">{entry.batch}</p>
           ) : (
@@ -211,7 +211,7 @@ export function InductionEntryDetail({ entry, hideAssignee = false }) {
             read as one more collected answer rather than as half of where this
             student sits. */}
         <div className="min-w-0">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-brand-700/70">Group</p>
+          <p className="text-[11px] font-medium text-brand-700/70">Group</p>
           {entry.foundation_group ? (
             <p className="text-base font-semibold leading-tight text-brand-700">
               {foundationGroupLabel(entry.foundation_group)}
@@ -222,7 +222,7 @@ export function InductionEntryDetail({ entry, hideAssignee = false }) {
         </div>
         {hideAssignee ? null : (
           <div className="ml-auto min-w-0 text-right">
-            <p className="text-[10px] font-medium uppercase tracking-wide text-brand-700/70">Assigned to</p>
+            <p className="text-[11px] font-medium text-brand-700/70">Assigned to</p>
             {entry.assigned_to_name ? (
               <p className="flex items-center justify-end gap-1.5 truncate text-sm font-semibold leading-tight text-slate-900">
                 {entry.assigned_to_name}
@@ -368,7 +368,7 @@ export function InductionEntryDetail({ entry, hideAssignee = false }) {
       >
         {entry.other_details?.call_recording_url && (
           <div className="mt-3 border-t border-slate-100 pt-3">
-            <p className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-slate-400">Call Recording</p>
+            <p className="mb-1.5 text-[11px] font-medium text-slate-500">Call Recording</p>
             <CallRecording url={entry.other_details.call_recording_url} />
           </div>
         )}

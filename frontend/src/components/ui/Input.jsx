@@ -9,11 +9,11 @@ import { forwardRef } from 'react'
 // its height, its border, what focus does - belongs in these three lines and
 // nowhere else.
 export const FIELD = `w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900
-  shadow-sm transition-colors placeholder:text-slate-400
-  focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500
+  transition-colors hover:border-slate-400 placeholder:text-slate-400
+  focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15
   disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500`
 
-export const FIELD_LABEL = 'mb-1 block text-xs font-medium text-slate-600'
+export const FIELD_LABEL = 'mb-1 block text-xs font-medium text-slate-700'
 
 export const Input = forwardRef(function Input({ label, error, required, rightElement, className = '', ...props }, ref) {
   return (

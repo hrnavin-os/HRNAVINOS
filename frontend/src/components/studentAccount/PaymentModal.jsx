@@ -126,7 +126,7 @@ function SuccessStep({ due, receipt, page, onSubmitted }) {
       <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm text-brand-800">
         <p className="font-semibold">Next: take a screenshot of the message above, upload it and press Verify Confirmation.</p>
         <p className="mt-1 text-xs">
-          It goes to the Finance team and the HR Coordinator to approve. Once both have approved it, your course opens
+          It goes to the Finance team and the Operation Coordinator to approve. Once both have approved it, your course opens
           in My Courses and your invoice is ready to download.
         </p>
       </div>
@@ -164,7 +164,7 @@ function SubmittedStep({ onClose }) {
       <ShieldCheck className="mx-auto h-12 w-12 text-brand-600" strokeWidth={2} aria-hidden="true" />
       <p className="text-base font-semibold text-slate-900">Sent for approval</p>
       <p className="text-sm text-slate-600">
-        The Finance team and the HR Coordinator have been notified. Your course moves to My Courses once both have
+        The Finance team and the Operation Coordinator have been notified. Your course moves to My Courses once both have
         approved it. Until then you can follow it under Orders.
       </p>
       <Button onClick={onClose}>Done</Button>

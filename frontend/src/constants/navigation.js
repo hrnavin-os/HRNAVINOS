@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   BookOpenCheck,
   ChartColumn,
   LayoutDashboard,
@@ -203,6 +204,17 @@ export const NAV_ITEMS = [
   },
 
   { label: 'Finance', to: '/payments', permission: PERMISSIONS.PAYMENTS_VIEW, icon: Wallet, group: 'Finance' },
+  {
+    // The second of the two approvals a student's invoice waits on; the first
+    // is the Finance page above. Its own page, because the Operation
+    // Coordinators who give it have neither that page nor the Student Portal.
+    label: 'Invoice Approvals',
+    shortLabel: 'Invoices',
+    to: '/invoice-approvals',
+    permission: PERMISSIONS.INVOICE_APPROVALS_VIEW,
+    icon: BadgeCheck,
+    group: 'Finance',
+  },
 
   {
     // One page, with Staffs, Departments, Roles and Users as tabs across the

@@ -60,7 +60,7 @@ export const BOARDS = [
     // The raised pill's classes in TabStrip. Same pair the Lead Dashboard's
     // own Induction/Foundation switch wears, so the two switches read as one
     // control in two places rather than two controls that happen to agree.
-    active: 'bg-white text-brand-700 shadow-sm',
+    active: 'text-brand-700',
     title: 'Induction Analytics',
     caption: 'Induction call insights & candidate categorization',
     load: (dimension, filters) => inductionEntryService.getAnalytics(dimension, filters),
@@ -156,7 +156,7 @@ export const BOARDS = [
     key: 'foundation',
     label: 'Foundation',
     icon: GraduationCap,
-    active: 'bg-white text-violet-700 shadow-sm',
+    active: 'text-violet-700',
     title: 'Foundation Analytics',
     caption: 'Course intake, batch strength & how the money came in',
     load: (dimension, filters) => leadService.getAnalytics(dimension, filters),
@@ -177,6 +177,9 @@ export const BOARDS = [
       },
       { key: 'lost', label: 'Quit', rateLabel: 'Quit rate', icon: UserX, tone: 'red', invert: true },
     ],
+    // Draws the quit percentage of each value as a chart of its own, beside
+    // the conversion rate it is the other side of.
+    quitRate: true,
     // The Foundation half's own measure. Money has no equivalent on the
     // Induction side, where nobody has paid anything yet, so it is a column
     // this board adds rather than one both carry.

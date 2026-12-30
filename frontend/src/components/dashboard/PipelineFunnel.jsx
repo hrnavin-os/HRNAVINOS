@@ -8,7 +8,7 @@ const FILL = {
   batch_confirmation: '#059669',
   lost: '#dc2626',
 }
-const STAGE_FILL = '#3b82f6'
+const STAGE_FILL = '#257f94'
 
 /**
  * Where every Foundation lead is right now, in board order. Bars are scaled to

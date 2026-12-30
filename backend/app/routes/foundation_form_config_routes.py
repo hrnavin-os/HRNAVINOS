@@ -49,6 +49,7 @@ async def get_foundation_form_config(
             Permissions.FORM_COLLECTION_VIEW,
             Permissions.PROGRAMS_VIEW,
             Permissions.ROLES_VIEW,
+            Permissions.INVOICE_APPROVALS_VIEW,
         )
     ),
 ) -> FoundationFormConfigResponse:

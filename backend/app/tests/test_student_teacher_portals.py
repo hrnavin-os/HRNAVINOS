@@ -2,7 +2,7 @@
 
 A student signs in, sees the courses, buys one Full or EMI, pays on the dummy
 payment screen and uploads its screenshot. Finance approves it on Income
-Approvals, an HR Coordinator approves it on the Student Portal, and the
+Approvals, an Operation Coordinator approves it on Invoice Approvals, and the
 student downloads the invoice. Runs against the throwaway test database."""
 import pytest
 
@@ -184,10 +184,10 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     assert (await Batch.get(student_record.batch_id)).lead_batch == DEMO_BATCH
     assert (await demo.get(invoice_url, headers=student)).status_code == 403
 
-    # The HR Coordinator approves on the Student Portal.
+    # The Operation Coordinator approves on Invoice Approvals.
     coordinator = await login(demo, COORDINATOR)
     coordinated = await demo.post(
-        f"/api/v1/student-portal/students/{student_record.id}/payments/{entry['index']}/coordinator-approve",
+        f"/api/v1/invoice-approvals/{student_record.id}/{entry['index']}/approve",
         headers=coordinator,
     )
     assert coordinated.status_code == 200, coordinated.text

@@ -61,7 +61,7 @@ function DetailRow({ icon: Icon, label, value }) {
         <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
+        <p className="text-xs font-medium text-slate-500">{label}</p>
         <p className="break-words text-sm font-semibold text-slate-900">{value}</p>
       </div>
     </div>
@@ -144,7 +144,7 @@ export function HRStudentDetailModal({ student, sectionLabel, onClose }) {
 
         {student.status === 'lost' && (
           <div className="rounded-lg border border-red-200 bg-red-50 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-red-600">Lost</p>
+            <p className="text-xs font-semibold text-red-600">Lost</p>
             <p className="mt-0.5 text-sm font-semibold text-slate-900">{student.lost_reason ?? 'No reason recorded'}</p>
             {student.lost_at && <p className="mt-0.5 text-xs text-red-700">{formatDate(student.lost_at)}</p>}
           </div>

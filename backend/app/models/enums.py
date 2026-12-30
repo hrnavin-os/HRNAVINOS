@@ -231,7 +231,7 @@ class NotificationCategory(StrEnum):
     # take the student out of the batch group.
     NON_PAYMENT = "non_payment"
     # A student submitted a payment and its screenshot from their own link.
-    # Sent to Finance, who verify it, and to the coordinators, who follow it.
+    # Sent to Finance, who verify it, and to the Operation Coordinators, who approve it too.
     # Opening it must not move the lead - it is news, not a chase.
     PAYMENT_SUBMITTED = "payment_submitted"
 

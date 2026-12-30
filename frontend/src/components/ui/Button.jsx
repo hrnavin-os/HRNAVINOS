@@ -7,10 +7,10 @@ const VARIANTS = {
   danger: 'bg-red-600 text-white ring-1 ring-inset ring-red-700/20 hover:bg-red-700 focus-visible:outline-red-600',
   success: 'bg-green-600 text-white ring-1 ring-inset ring-green-700/20 hover:bg-green-700 focus-visible:outline-green-600',
   ghost: 'text-slate-600 hover:bg-slate-100 focus-visible:outline-slate-400',
-  // Approve/Reject actions across the payments & approvals flow — soft-tone
-  // buttons using the exact colors specified for those two actions.
-  approve: 'bg-[#DCFCE7] text-[#059669] ring-1 ring-inset ring-[#a7f3d0] hover:bg-[#bbf7d0] focus-visible:outline-[#059669]',
-  reject: 'bg-[#FEF2F2] text-[#DC2626] ring-1 ring-inset ring-[#fecaca] hover:bg-[#fee2e2] focus-visible:outline-[#DC2626]',
+  // Approve/Reject across the payments & approvals flow: soft-toned, so a pair
+  // of them in a row doesn't outweigh the row it belongs to.
+  approve: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100 focus-visible:outline-emerald-600',
+  reject: 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200 hover:bg-red-100 focus-visible:outline-red-600',
 }
 
 // h-9 (36px) is the app's control height - the same one Input, Select and

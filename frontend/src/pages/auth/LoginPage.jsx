@@ -36,8 +36,8 @@ export function LoginPage() {
 
   return (
     <div>
-      <h1 className="mb-1 text-center text-lg font-semibold text-slate-900">Sign in</h1>
-      <p className="mb-6 text-center text-sm text-slate-500">Welcome back. Please enter your details.</p>
+      <h1 className="mb-1 text-2xl font-semibold tracking-tight text-slate-900">Sign in</h1>
+      <p className="mb-8 text-sm text-slate-500">Welcome back. Please enter your details.</p>
 
       <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
         <ErrorMessage message={loginError} />
@@ -54,7 +54,7 @@ export function LoginPage() {
           error={errors.password?.message}
           {...register('password', { required: 'Password is required' })}
         />
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
+        <Button type="submit" className="h-10 w-full" disabled={isSubmitting}>
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>

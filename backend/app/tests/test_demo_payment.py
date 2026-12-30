@@ -1,5 +1,5 @@
 """The demo student's payment, made once at startup: it waits on Finance's
-Awaiting Approval and the HR Coordinator, both are told, and their two
+Awaiting Approval and the Operation Coordinator, both are told, and their two
 approvals open the invoice - the same loop a real student goes through."""
 from pathlib import Path
 
@@ -70,7 +70,7 @@ async def test_demo_payment_goes_to_finance_and_the_coordinator(demo, uploads):
     assert (await demo.post(f"/api/v1/leads/{lead.id}/finance-approve", headers=finance)).status_code == 200
     coordinator = await login(demo, COORDINATOR)
     approved = await demo.post(
-        f"/api/v1/student-portal/students/{student.id}/payments/{entry['index']}/coordinator-approve",
+        f"/api/v1/invoice-approvals/{student.id}/{entry['index']}/approve",
         headers=coordinator,
     )
     assert approved.status_code == 200, approved.text

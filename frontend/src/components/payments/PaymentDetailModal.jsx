@@ -286,7 +286,7 @@ function InstallmentScheduleCard({ installment, lead }) {
       {!isPaid && collected > 0 && (
         <p className="text-xs font-medium text-amber-700">{formatCurrency(collected)} received</p>
       )}
-      <p className="mt-1.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">{dateLabel}</p>
+      <p className="mt-1.5 text-[11px] font-medium text-slate-500">{dateLabel}</p>
       <p className={`text-xs font-medium ${isPaid ? 'text-emerald-600' : 'text-slate-600'}`}>
         {dateValue ? formatDate(dateValue) : 'Not scheduled yet'}
       </p>
@@ -369,7 +369,7 @@ export function PaymentDetailContent({
               <item.icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{item.label}</p>
+              <p className="text-xs font-medium text-slate-500">{item.label}</p>
               <p className="truncate text-sm font-semibold text-slate-900">{item.value}</p>
             </div>
           </div>

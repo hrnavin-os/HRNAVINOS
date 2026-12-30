@@ -51,7 +51,7 @@ function SubmittedAnswers({ rawFormData }) {
     <div className="space-y-3">
       {entries.map(([question, answer]) => (
         <div key={question}>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{question}</p>
+          <p className="text-xs font-medium text-slate-500">{question}</p>
           {isImageValue(answer) ? (
             <a href={answer} target="_blank" rel="noreferrer" className="mt-1 inline-block">
               <img

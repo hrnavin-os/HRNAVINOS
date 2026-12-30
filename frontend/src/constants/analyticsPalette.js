@@ -27,8 +27,8 @@ export const MUTED = '#94a3b8'
 export const EMPTY_COLOR = '#cbd5e1'
 
 // The single hue a chart wears when it is drawn on its own, with no sibling
-// view to keep colours in step with.
-export const BAR = '#2563eb'
+// view to keep colours in step with: the brand's 500 step (styles/index.css).
+export const BAR = '#257f94'
 
 /**
  * One colour per entity, for every view on a canvas to share.

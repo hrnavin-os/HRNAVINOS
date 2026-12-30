@@ -28,7 +28,7 @@ PurchaseOption = Literal["full", "two_shot", "emi"]
 
 # Where a bought course stands, as My Courses and Orders show it:
 #   payment_due        bought, nothing paid (or every payment was rejected)
-#   awaiting_approval  a payment waits on Finance or the HR Coordinator
+#   awaiting_approval  a payment waits on Finance or the Operation Coordinator
 #   approved           a payment both have approved: the place is confirmed
 CourseApprovalStatus = Literal["payment_due", "awaiting_approval", "approved"]
 

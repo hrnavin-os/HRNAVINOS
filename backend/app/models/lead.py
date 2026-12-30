@@ -129,7 +129,7 @@ class PaymentInstallment(BaseModel):
     # "emi" (one installment of it). None on everything staff record.
     submitted_by_student: bool = False
     payment_type: str | None = Field(default=None, max_length=20)
-    # An HR Coordinator's sign-off on this payment, alongside Finance's. The
+    # An Operation Coordinator's sign-off on this payment, alongside Finance's. The
     # student can download the invoice for it only once both have approved.
     coordinator_approved_at: datetime | None = None
     coordinator_approved_by: uuid.UUID | None = None

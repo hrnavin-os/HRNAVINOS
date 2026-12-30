@@ -91,6 +91,11 @@ export const PERMISSIONS = {
 
   INVOICES_VIEW: 'invoices.view',
 
+  // The Operation Coordinator's approval of a student's payment, which with
+  // Finance's lets the student download its invoice.
+  INVOICE_APPROVALS_VIEW: 'invoice_approvals.view',
+  INVOICE_APPROVALS_APPROVE: 'invoice_approvals.approve',
+
   PLACEMENTS_VIEW: 'placements.view',
   PLACEMENTS_CREATE: 'placements.create',
 

@@ -1,6 +1,6 @@
 """The invoice for one payment a student made, as a PDF.
 
-Issued only once both Finance and an HR Coordinator have approved the payment
+Issued only once both Finance and an Operation Coordinator have approved the payment
 (see StudentPaymentService.invoice_pdf). Built with fpdf2's core Helvetica,
 which only carries Latin-1, so text is folded into Latin-1 on the way in and
 amounts are written "Rs." rather than with the rupee sign.

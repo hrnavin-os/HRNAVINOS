@@ -48,7 +48,7 @@ function InvoiceButton({ entry, onDownload, busy }) {
     return (
       <span
         className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400"
-        title="Ready once Finance and the HR Coordinator have approved"
+        title="Ready once Finance and the Operation Coordinator have approved"
       >
         <Lock className="h-3.5 w-3.5" aria-hidden="true" />
         Invoice after approval
@@ -143,7 +143,7 @@ export function OrdersPage() {
       <section>
         <h2 className="font-display text-lg font-extrabold text-slate-900">Payments</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Every payment is approved by the Finance team and the HR Coordinator. Its invoice can be downloaded once both
+          Every payment is approved by the Finance team and the Operation Coordinator. Its invoice can be downloaded once both
           have approved it.
         </p>
         {entries.length ? (
@@ -185,7 +185,7 @@ export function OrdersPage() {
                     )}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <Approval who="Finance" status={entry.status} />
-                      <Approval who="HR Coordinator" status={entry.coordinator_approved_at ? 'approved' : 'awaiting'} />
+                      <Approval who="Operation Coordinator" status={entry.coordinator_approved_at ? 'approved' : 'awaiting'} />
                     </div>
                     {entry.rejected_reason && <p className="mt-2 text-xs text-red-600">{entry.rejected_reason}</p>}
                   </div>

@@ -216,7 +216,7 @@ export function DonutChart({
           <span className="text-3xl font-bold leading-none text-slate-900">
             {activeSlice ? activeSlice[valueKey] : total}
           </span>
-          <span className="mt-1 line-clamp-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+          <span className="mt-1 line-clamp-2 text-[11px] font-medium text-slate-500">
             {activeSlice ? activeSlice.value : centerLabel}
           </span>
           {activeSlice && (
@@ -228,7 +228,7 @@ export function DonutChart({
               it a pin is invisible until you move away and notice the centre
               didn't reset, which is a thing to discover rather than be told. */}
           {pinned !== null && hovered === null && (
-            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
               <Pin className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
               Pinned
             </span>
@@ -278,7 +278,7 @@ export function DonutChart({
                 columns of bare numbers - which is the misreading it is here to
                 prevent. */}
             <thead className="sticky top-0 z-10">
-              <tr className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <tr className="text-[11px] font-semibold text-slate-500">
                 <th className="sticky top-0 bg-white pb-2" />
                 <th className="sticky top-0 bg-white pb-2" />
                 <th className="sticky top-0 bg-white pb-2 pr-3 text-right font-semibold">Count</th>

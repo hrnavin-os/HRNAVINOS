@@ -61,7 +61,9 @@ async def test_each_admin_team_role_holds_exactly_its_menus(seeded):
     assert await _codes(await _role("Attendance Coordinator")) == {
         "induction_attendance.view", "induction_attendance.mark", "induction_attendance.configure",
     }
-    assert await _codes(await _role("Operation Coordinator")) == {"lead_analytics.view", "finance_analytics.view"}
+    assert await _codes(await _role("Operation Coordinator")) == {
+        "lead_analytics.view", "finance_analytics.view", "invoice_approvals.view", "invoice_approvals.approve",
+    }
     # The old name for Admin Head is not seeded any more.
     assert await _role("Admin") is None
 
@@ -249,7 +251,9 @@ async def test_the_role_editor_offers_the_four_designations(client, auth_headers
     designations = {item["name"]: item for item in response.json()}
 
     assert list(designations) == ["Admin Head", "Section Admin", "Attendance Coordinator", "Operation Coordinator"]
-    assert designations["Operation Coordinator"]["permission_codes"] == ["lead_analytics.view", "finance_analytics.view"]
+    assert designations["Operation Coordinator"]["permission_codes"] == [
+        "lead_analytics.view", "finance_analytics.view", "invoice_approvals.view", "invoice_approvals.approve",
+    ]
     assert designations["Section Admin"]["section_scoped"] is True
     assert designations["Admin Head"]["section_scoped"] is False
     # Every code a designation ticks is one the editor actually offers, or the

@@ -10,6 +10,7 @@ this adds is the student's side of it, and telling Finance and the
 coordinators it has arrived.
 """
 import logging
+import uuid
 from datetime import date
 from decimal import Decimal
 
@@ -58,10 +59,10 @@ MODE_LABELS = {
 }
 
 # Where opening the notification takes each reader: Finance to Income
-# Approvals, where they verify it; a coordinator to the Student Portal, where
-# they follow it.
+# Approvals, where they verify it; an Operation Coordinator to Invoice
+# Approvals, where they give theirs.
 FINANCE_LINK = "/payments"
-COORDINATOR_LINK = "/student-portal"
+COORDINATOR_LINK = "/invoice-approvals"
 
 # Payment invoice numbers come from one counter, advanced with an atomic $inc,
 # so two downloads at the same moment never share a number.
@@ -79,6 +80,19 @@ def _status(entry: PaymentInstallment) -> str:
 
 def _rupees(amount: Decimal) -> str:
     return f"₹{Decimal(amount):,.2f}".removesuffix(".00")
+
+
+def pick_lead(student: Student, leads: dict[uuid.UUID, Lead]) -> Lead | None:
+    """Which of a student's leads holds their fee, out of `leads` by id - the
+    rule StudentPaymentService.lead_of explains. Apart from it so a list of
+    many students, read in one query, picks exactly the lead one student's
+    page would."""
+    own = [
+        leads[lead_id]
+        for lead_id in dict.fromkeys((student.lead_id, student.purchase_lead_id))
+        if lead_id is not None and lead_id in leads
+    ]
+    return next((lead for lead in own if lead.status != LeadStatus.LOST), own[0] if own else None)
 
 
 class StudentPaymentService:
@@ -99,12 +113,11 @@ class StudentPaymentService:
         that new order is `purchase_lead_id`, and its payments must go to it
         and on to Finance - not onto the Lost lead, where Finance never looks.
         Only when every lead is Lost is the first one given, for its history."""
-        leads = []
-        for lead_id in dict.fromkeys(i for i in (student.lead_id, student.purchase_lead_id) if i is not None):
-            lead = await Lead.get(lead_id)
-            if lead is not None and not lead.is_deleted:
-                leads.append(lead)
-        return next((lead for lead in leads if lead.status != LeadStatus.LOST), leads[0] if leads else None)
+        ids = [i for i in (student.lead_id, student.purchase_lead_id) if i is not None]
+        if not ids:
+            return None
+        found = await Lead.find({"_id": {"$in": ids}, "is_deleted": False}).to_list()
+        return pick_lead(student, {lead.id: lead for lead in found})
 
     async def _plan(self, lead: Lead) -> tuple[str | None, str | None, list[Decimal]]:
         """(course name, plan label, the plan's installments as priced). The
@@ -273,7 +286,7 @@ class StudentPaymentService:
         )
 
         finance = await self.leads.users_with_permission(Permissions.PAYMENTS_VERIFY)
-        coordinators = await self.leads._hr_coordinators()
+        coordinators = await self.leads.users_with_permission(Permissions.INVOICE_APPROVALS_APPROVE)
         # Finance first, so somebody who is both is sent where they can verify it.
         recipients: dict = {}
         for user in coordinators:
@@ -313,7 +326,7 @@ class StudentPaymentService:
     async def coordinator_approve(
         self, student: Student, index: int, *, actor_id, actor_name: str | None
     ) -> None:
-        """An HR Coordinator's approval of one payment. Together with Finance's,
+        """An Operation Coordinator's approval of one payment. With Finance's,
         it is what lets the student download the invoice for it."""
         lead = await self._lead_or_404(student)
         ledger = to_ledger(lead.installments)
@@ -321,7 +334,7 @@ class StudentPaymentService:
         if entry.finance_rejected_at is not None:
             raise BadRequestError("Finance rejected this payment; it can't be approved until it is corrected.")
         if entry.coordinator_approved_at is not None:
-            raise BadRequestError("This payment is already approved by a coordinator.")
+            raise BadRequestError("This payment is already approved by the Operation Coordinator.")
         entry.coordinator_approve(at=utcnow(), by=actor_id, by_name=actor_name)
         lead.installments = ledger
         lead.updated_by = actor_id
@@ -352,7 +365,7 @@ class StudentPaymentService:
         ledger = to_ledger(lead.installments)
         entry = self._received_entry(ledger, index)
         if not entry.invoice_ready():
-            raise ForbiddenError("The invoice is available once Finance and the coordinator have approved this payment.")
+            raise ForbiddenError("The invoice is available once Finance and the Operation Coordinator have approved this payment.")
 
         app_settings = await SettingsRepository().get_or_create()
         if not entry.invoice_number:

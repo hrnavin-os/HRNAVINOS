@@ -6,12 +6,12 @@ import { useSearchParams } from 'react-router-dom'
 //
 // Kept out of the component file so that one only exports a component; mixing
 // the two breaks React Fast Refresh for it.
-// Rendered by the shared components/ui/TabStrip, which supplies the track and
+// Rendered by the shared components/ui/TabStrip, which supplies the underline and
 // the idle state. Each board only overrides `active`, because Foundation
-// carries violet where the default raised pill is brand.
+// carries violet where the default tab is brand.
 export const LEAD_BOARDS = [
-  { key: 'induction', label: 'Induction', active: 'bg-white text-brand-700 shadow-sm' },
-  { key: 'foundation', label: 'Foundation', active: 'bg-white text-violet-700 shadow-sm' },
+  { key: 'induction', label: 'Induction', active: 'text-brand-700' },
+  { key: 'foundation', label: 'Foundation', active: 'text-violet-700' },
 ]
 
 export const DEFAULT_LEAD_BOARD = 'induction'

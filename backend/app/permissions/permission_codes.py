@@ -138,6 +138,14 @@ class Permissions(StrEnum):
     INVOICES_CREATE = "invoices.create"
     INVOICES_UPDATE = "invoices.update"
 
+    # ---------- Invoice Approvals ----------
+    # The Operation Coordinator's sign-off on a student's payment. With
+    # Finance's own approval it is what releases the invoice to the student.
+    # Its own module rather than invoices.* above, which is the Finance
+    # invoice register: signing a payment off is not editing an invoice.
+    INVOICE_APPROVALS_VIEW = "invoice_approvals.view"
+    INVOICE_APPROVALS_APPROVE = "invoice_approvals.approve"
+
     # ---------- Placements ----------
     PLACEMENTS_VIEW = "placements.view"
     PLACEMENTS_CREATE = "placements.create"
@@ -241,6 +249,7 @@ OFFERED_MODULES: set[str] = {
     "whatsapp_links",
     "notifications",
     "payments",
+    "invoice_approvals",
     "staffs",
     "departments",
     "users",

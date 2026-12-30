@@ -232,7 +232,7 @@ function InfoCard({ item }) {
         <item.icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{item.label}</p>
+        <p className="text-[11px] font-medium text-slate-500">{item.label}</p>
         <p className="break-words text-sm font-semibold text-slate-900">{item.value}</p>
       </div>
     </div>
@@ -294,7 +294,7 @@ function parsePaymentExpected(value) {
 function ExpectedField({ label, value, hint, tone = 'slate' }) {
   return (
     <div className="min-w-0 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2">
-      <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="text-[11px] font-medium text-slate-500">{label}</p>
       <p className={`truncate text-sm font-semibold ${tone === 'amber' ? 'text-amber-700' : 'text-slate-900'}`} title={value}>
         {value}
       </p>
@@ -491,7 +491,7 @@ function GstBreakdown({ amount, gst, rate, totalLabel }) {
     <div className="grid grid-cols-3 divide-x divide-brand-100 rounded-lg border border-brand-200 bg-brand-50">
       {items.map((item) => (
         <div key={item.label} className="min-w-0 px-3 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{item.label}</p>
+          <p className="text-[11px] font-medium text-slate-500">{item.label}</p>
           <p className={`truncate text-sm font-semibold tabular-nums ${item.tone}`}>{formatExactCurrency(item.value)}</p>
         </div>
       ))}
@@ -891,7 +891,7 @@ function PaymentCard({
             {received !== '' && Number(received) > 0 && remaining > 0 && (
               <div className="grid grid-cols-1 items-end gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-amber-700">Remaining Due</p>
+                  <p className="text-xs font-medium text-amber-700">Remaining Due</p>
                   <p className="text-lg font-semibold text-amber-800">{formatCurrency(remaining)}</p>
                   <GstToCome amount={remaining} />
                 </div>
@@ -1030,7 +1030,7 @@ function PaymentTotals({ ledger }) {
     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-100 sm:grid-cols-4">
       {items.map((item) => (
         <div key={item.label} className="min-w-0 bg-white px-3 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{item.label}</p>
+          <p className="text-[11px] font-medium text-slate-500">{item.label}</p>
           <p className={`truncate text-sm font-semibold ${item.tone}`}>{formatExactCurrency(item.value)}</p>
         </div>
       ))}
@@ -1065,7 +1065,7 @@ function BalancePanel({ ledger, onSave, isSaving, justSaved, error }) {
     <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-amber-700">Balance Due</p>
+          <p className="text-xs font-medium text-amber-700">Balance Due</p>
           <p className="text-lg font-semibold text-amber-800">{formatCurrency(ledger.due)}</p>
           <GstToCome amount={ledger.due} />
         </div>

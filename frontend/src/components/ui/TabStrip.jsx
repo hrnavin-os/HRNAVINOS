@@ -1,19 +1,17 @@
-// The one segmented control in the app: a recessed slate track with the
-// selected tab raised out of it on white.
+// The one tab control in the app: labels on a hairline, with the selected one
+// underlined in its accent.
 //
 // Extracted because five places had grown their own - the Lead Dashboard's
 // Induction/Foundation switch, HR Coordinator, Analytics, Payments and
-// Marketing - and two of them had drifted to a different shape entirely
-// (underlined tabs, solid-filled pills). A control that means "switch which
-// view you are looking at" should not look like three different controls
-// depending on which page you are on.
+// Marketing - and they had drifted to different shapes. A control that means
+// "switch which view you are looking at" should not look like three different
+// controls depending on which page you are on.
 //
-// A tab keeps its own accent as the raised pill's TEXT colour rather than
-// filling it: on a white surface a solid block of colour reads as a button
-// floating over the page rather than a tab selected out of a track.
+// The underline is drawn in the tab's own text colour, so a tab that carries an
+// accent (Foundation's violet) only has to name that one class.
 //
-// tabs: [{ key, label, icon?, active? }] - `active` overrides the raised
-// pill's classes for tabs that carry their own accent (Foundation's violet).
+// tabs: [{ key, label, icon?, active? }] - `active` is the selected tab's text
+// colour, for tabs that carry their own accent. Brand otherwise.
 //
 // `equal` spreads the tabs across the full width in equal shares instead of
 // sizing each to its label. For two tabs beside a page title, natural widths
@@ -33,10 +31,10 @@ export function TabStrip({ tabs, value, onChange, equal = false, className = '' 
     // rather than one line that scrolls half the control out of sight.
     <div
       style={equal ? { '--tab-count': tabs.length } : undefined}
-      className={`gap-1 rounded-md bg-slate-100 p-0.5 ${
+      className={`gap-x-1 border-b border-slate-200 ${
         equal
           ? 'grid w-full grid-cols-2 sm:grid-cols-[repeat(var(--tab-count),minmax(0,1fr))]'
-          : 'inline-flex max-w-full overflow-x-auto'
+          : 'inline-flex max-w-full overflow-x-auto overflow-y-hidden'
       } ${className}`}
     >
       {tabs.map((tab) => {
@@ -50,12 +48,12 @@ export function TabStrip({ tabs, value, onChange, equal = false, className = '' 
             // min-w-0 lets the button shrink to its track; without it the
             // button's own content floor would push past the 1fr the grid
             // gave it, which is the flex problem again one level down.
-            className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm font-medium transition-colors ${
+            className={`relative -mb-px inline-flex h-10 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 ${
               equal ? 'min-w-0 justify-center' : 'shrink-0'
             } ${
               isActive
-                ? (tab.active ?? 'bg-white text-brand-700 shadow-sm ring-1 ring-slate-900/5')
-                : 'text-slate-500 hover:text-slate-700'
+                ? `border-current ${tab.active ?? 'text-brand-700'}`
+                : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
             }`}
           >
             {tab.icon && <tab.icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />}

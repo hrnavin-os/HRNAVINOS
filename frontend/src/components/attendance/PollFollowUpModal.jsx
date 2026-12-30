@@ -70,7 +70,7 @@ export function PollFollowUpModal({ student, onClose, onSaved }) {
 
         {history.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <p className="mb-2 text-xs font-semibold text-slate-500">
               Earlier follow-ups ({history.length})
             </p>
             <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">

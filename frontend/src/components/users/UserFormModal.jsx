@@ -128,7 +128,7 @@ function Grid({ children }) {
 function SubHeading({ children, hint }) {
   return (
     <div className="border-b border-slate-100 pb-1.5 pt-1 sm:col-span-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{children}</p>
+      <p className="text-xs font-semibold text-slate-500">{children}</p>
       {hint && <p className="mt-0.5 text-xs text-slate-400">{hint}</p>}
     </div>
   )

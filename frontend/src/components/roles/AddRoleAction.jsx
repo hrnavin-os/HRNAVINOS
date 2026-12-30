@@ -224,7 +224,7 @@ export function RoleFormModal({ role, onClose, onSaved }) {
             <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
               {groups.map(([group, menus]) => (
                 <section key={group} className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{group}</p>
+                  <p className="text-xs font-semibold text-slate-500">{group}</p>
                   {menus.map(([menu, permissions]) => (
                     <PermissionGroup
                       key={menu.module}

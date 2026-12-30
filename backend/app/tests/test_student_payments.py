@@ -189,7 +189,7 @@ async def test_no_payments_before_the_terms_are_signed(client, auth_headers, upl
 
 async def test_an_emi_payment_goes_to_finance_and_notifies_finance_and_coordinators(client, auth_headers, uploads):
     finance = await make_user("Finance", "finance.user@example.com")
-    coordinator = await make_user("HR Coordinator", "coordinator.user@example.com")
+    coordinator = await make_user("Operation Coordinator", "coordinator.user@example.com")
     lead_id = await lead_in_class(client, auth_headers, phone="9000000051")
     token = await signed_link(client, auth_headers, lead_id)
 
@@ -214,7 +214,7 @@ async def test_an_emi_payment_goes_to_finance_and_notifies_finance_and_coordinat
     sent = await Notification.find({"category": NotificationCategory.PAYMENT_SUBMITTED}).to_list()
     by_user = {note.user_id: note for note in sent}
     assert by_user[finance.id].link == "/payments"
-    assert by_user[coordinator.id].link == "/student-portal"
+    assert by_user[coordinator.id].link == "/invoice-approvals"
     message = by_user[finance.id].message
     assert "B31G2SB001" in message and "EMI Payment" in message and "₹2,000" in message
     assert "awaiting verification" in message

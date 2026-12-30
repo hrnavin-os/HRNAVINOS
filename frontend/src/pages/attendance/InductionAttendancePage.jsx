@@ -462,12 +462,11 @@ export function InductionAttendancePage({ only }) {
       <div className="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="h-9 w-1 shrink-0 rounded-full bg-brand-500" aria-hidden="true" />
             <div className="min-w-0">
               <h1 className="text-base font-bold tracking-tight text-slate-900">
                 {only ? TAB_BY_KEY[only].label : 'Attendance'}
               </h1>
-              <p className="text-[11px] font-medium text-amber-600">
+              <p className="text-xs text-slate-500">
                 {only && TAB_BY_KEY[only].roll
                   ? `${TAB_BY_KEY[only].caption}, among students ${TAB_BY_KEY[only].roll}`
                   : only

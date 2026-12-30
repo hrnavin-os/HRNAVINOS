@@ -54,7 +54,7 @@ export function QuitReasonModal({ isOpen, name, remark, defaultReason, isSaving,
               <UserX className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] font-medium uppercase tracking-wide text-red-700/70">Remark</p>
+              <p className="text-[11px] font-medium text-red-700/70">Remark</p>
               <p className="break-words text-sm font-semibold leading-tight text-red-800">{remark}</p>
             </div>
           </div>

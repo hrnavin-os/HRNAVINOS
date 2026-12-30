@@ -20,7 +20,7 @@ const STICKY_CELL = 'sticky left-0 z-10'
 // a table sitting at its start marks an edge nothing is behind.
 const STICKY_SHADOW = 'shadow-[6px_0_6px_-6px_rgba(15,23,42,0.18)]'
 
-// Row rhythm: px-4 py-2.5 on a 13px/20px cell is a 40px row. That is the
+// Row rhythm: px-4 py-3 on a 13px/20px cell is a 44px row. That is the
 // density an operations table is read at - a dozen rows in view without
 // scrolling, and still a comfortable click target. Header and body carry the
 // same padding so the columns line up cell for cell.
@@ -32,7 +32,7 @@ function SkeletonRows({ columns, rows = 5 }) {
   return Array.from({ length: rows }, (_, rowIndex) => (
     <tr key={rowIndex}>
       {columns.map((column) => (
-        <td key={column.key} className={`px-4 py-2.5 ${EDGE_PADDING}`}>
+        <td key={column.key} className={`px-4 py-3 ${EDGE_PADDING}`}>
           <div
             className="h-3.5 animate-pulse rounded bg-slate-100"
             // Varied widths read as content loading; identical bars read as a
@@ -160,14 +160,14 @@ export function DataTable({ columns, rows, isLoading, error, emptyMessage = 'No 
                   // own border, which the collapsed default would hoist onto the
                   // table instead.
                   //
-                  // A pinned heading is opaque (bg-slate-50, not /80), or the
+                  // A pinned heading is opaque (no alpha on its bg-slate-50), or the
                   // headings scrolling under it show through.
-                  className={`whitespace-nowrap border-b border-slate-200 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${EDGE_PADDING} ${
+                  className={`whitespace-nowrap border-b border-slate-200 px-4 py-3 text-xs font-semibold text-slate-600 ${EDGE_PADDING} ${
                     ALIGN[column.align] ?? ALIGN.left
                   } ${
                     column.sticky
                       ? `${STICKY_CELL} bg-slate-50 ${scrolled ? STICKY_SHADOW : ''}`
-                      : 'bg-slate-50/80'
+                      : 'bg-slate-50'
                   }`}
                 >
                   {column.header}
@@ -224,7 +224,7 @@ export function DataTable({ columns, rows, isLoading, error, emptyMessage = 'No 
                       // tall, and the container already scrolls horizontally.
                       // Opt a column out with `wrap: true` when the content is
                       // genuinely long-form.
-                      className={`border-b border-slate-100 px-4 py-2.5 text-sm text-slate-700 group-last:border-b-0 ${EDGE_PADDING} ${
+                      className={`border-b border-slate-100 px-4 py-3 text-sm text-slate-700 group-last:border-b-0 ${EDGE_PADDING} ${
                         ALIGN[column.align] ?? ALIGN.left
                       } ${column.numeric ? 'tabular-nums' : ''} ${column.wrap ? '' : 'whitespace-nowrap'} ${
                         column.sticky

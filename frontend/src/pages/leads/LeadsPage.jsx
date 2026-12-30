@@ -1203,8 +1203,9 @@ function FoundationLeadsBoard() {
             />
           </div>
 
-          {/* shrink-0: the search box gives way instead of the segments. */}
-          <div className="shrink-0">
+          {/* shrink-0: the search box gives way instead of the segments. On a
+              phone, where they are wider than the card, they scroll inside it. */}
+          <div className="max-w-full shrink-0 overflow-x-auto">
             <DatePresetFilter value={dateRange} onChange={handleDateChange} />
           </div>
 
@@ -1224,7 +1225,7 @@ function FoundationLeadsBoard() {
             lg, where there is no room beside them. */}
         <div className="flex flex-col gap-2 rounded-b-lg border-t border-slate-100 bg-slate-50/60 px-3 py-2.5 lg:flex-row lg:items-start">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Filters</span>
+            <span className="mr-1 text-xs font-semibold text-slate-500">Filters</span>
             <FilterDropdown
               label="Course"
               value={courseFilter}

@@ -39,7 +39,7 @@ function Field({ icon: Icon, label, value, tone = 'slate' }) {
         <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</p>
+        <p className="text-[11px] font-medium text-slate-500">{label}</p>
         <p className="truncate text-sm font-semibold text-slate-900">{value || dash}</p>
       </div>
     </div>

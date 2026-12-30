@@ -31,7 +31,7 @@ function Row({ label, children }) {
 function Section({ title, children }) {
   return (
     <section className="rounded-lg border border-slate-200 p-3 sm:p-4">
-      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      <h3 className="mb-3 text-xs font-semibold text-slate-500">{title}</h3>
       <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">{children}</dl>
     </section>
   )

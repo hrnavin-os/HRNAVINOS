@@ -17,6 +17,7 @@ import {
 import { leadService } from '@/services/leadService'
 import { foundationFormConfigService } from '@/services/foundationFormConfigService'
 import { getApiErrorMessage } from '@/services/apiClient'
+import { asOptions } from '@/utils/options'
 import { FOUNDATION_GROUP_OPTIONS } from '@/constants/foundationGroups'
 import { useAuth } from '@/hooks/useAuth'
 import { DataTable } from '@/components/ui/DataTable'
@@ -313,6 +314,7 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
   const [dateRange, setDateRange] = useState(null)
   const [section, setSection] = useState('')
   const [group, setGroup] = useState('')
+  const [batch, setBatch] = useState('')
   const [view, setView] = useState('overdue')
   const [viewing, setViewing] = useState(null)
   const [search, setSearch] = useState('')
@@ -333,6 +335,7 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
     date_to: dateRange?.to || undefined,
     section: section || undefined,
     foundation_group: group || undefined,
+    batch: batch || undefined,
   }
   const query = useQuery({
     queryKey: ['statistics', 'finance', filters],
@@ -341,6 +344,7 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
   })
   const sectionQuery = useQuery({ queryKey: ['foundation-form-config'], queryFn: foundationFormConfigService.get })
   const sections = sectionQuery.data?.sections ?? []
+  const batchQuery = useQuery({ queryKey: ['batch-options', 'foundation'], queryFn: leadService.getBatchOptions })
   const sectionLabel = (code) => sections.find((item) => item.code === code)?.label ?? `Section ${code.toUpperCase()}`
 
   const rows = useMemo(() => readLeads(query.data ?? []), [query.data])
@@ -379,17 +383,16 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
       <div className="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="h-9 w-1 shrink-0 rounded-full bg-brand-500" aria-hidden="true" />
             <div className="min-w-0">
               <h1 className="text-base font-semibold tracking-tight text-slate-900">Finance Analytics</h1>
-              <p className="text-[11px] font-medium text-amber-600">Collections, dues &amp; repayment follow-up</p>
+              <p className="text-xs text-slate-500">Collections, dues &amp; repayment follow-up</p>
             </div>
           </div>
           <TabStrip tabs={boardTabs} value="finance" onChange={onOpenBoard} />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-2.5">
-          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Filters</span>
+          <span className="mr-1 text-[11px] font-semibold text-slate-500">Filters</span>
           <div className="w-56">
             <DateFilter grow label="Form date" value={dateRange} onChange={setDateRange} />
           </div>
@@ -406,6 +409,15 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
           )}
           <div className="w-36">
             <FilterDropdown grow label="Group" value={group} options={FOUNDATION_GROUP_OPTIONS} onChange={setGroup} />
+          </div>
+          <div className="w-36">
+            <FilterDropdown
+              grow
+              label="Batch"
+              value={batch}
+              options={asOptions(batchQuery.data)}
+              onChange={setBatch}
+            />
           </div>
           {card && (
             // The clicked card, named beside the other filters so it is clear

@@ -49,9 +49,9 @@ function MonthDelta({ now, before }) {
   const up = change >= 0
   const Icon = up ? ArrowUpRight : ArrowDownRight
   return (
-    // White, so the chip stands off the card's wash whichever colour it is.
+    // Grey, so the chip stands off the white card.
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full bg-white px-1.5 py-0.5 text-xs font-semibold ring-1 ring-black/5 ${
+      className={`inline-flex items-center gap-0.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-semibold ${
         up ? 'text-emerald-700' : 'text-red-700'
       }`}
     >
@@ -62,19 +62,19 @@ function MonthDelta({ now, before }) {
   )
 }
 
-// Dressed like every other summary card in the ERP (constants/statTones): a
-// wash of its tone, with the label and the figure in the tone's dark step.
+// Dressed like every other summary card in the ERP (constants/statTones):
+// white, with its tone on the icon plate.
 function KpiCard({ label, value, icon: Icon, tone, footer, children }) {
   const style = statTone(tone)
   return (
     <div className={`flex flex-col rounded-xl border p-5 ${style.surface}`}>
       <div className="flex items-start justify-between gap-3">
-        <p className={`text-[11px] font-semibold uppercase leading-tight tracking-wide ${style.label}`}>{label}</p>
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white ${style.plate}`}>
+        <p className="text-sm font-medium leading-tight text-slate-500">{label}</p>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${style.plate}`}>
           <Icon className="h-4.5 w-4.5" strokeWidth={2} aria-hidden="true" />
         </span>
       </div>
-      <p className={`mt-1 text-[28px] font-semibold leading-tight tracking-tight tabular-nums ${style.value}`}>
+      <p className="mt-1 text-[28px] font-semibold leading-tight tracking-tight tabular-nums text-slate-900">
         {value}
       </p>
       <div className="mt-2 min-h-5">{children}</div>
@@ -155,7 +155,7 @@ export function DashboardPage() {
     <div className="mx-auto max-w-7xl">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{today}</p>
+          <p className="text-xs font-medium text-slate-500">{today}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
             {greeting()}, {user?.first_name}
           </h1>
@@ -237,7 +237,7 @@ function DashboardBody({ data }) {
         >
           {/* Collected against everything billed so far. */}
           <div className="flex items-center gap-2">
-            <div className="h-1.5 flex-1 rounded-full bg-white">
+            <div className="h-1.5 flex-1 rounded-full bg-slate-100">
               <div className="h-full rounded-full bg-emerald-500" style={{ width: `${collectedShare}%` }} />
             </div>
             <span className="text-xs font-semibold text-slate-700 tabular-nums">{collectedShare}%</span>

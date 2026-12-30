@@ -94,6 +94,10 @@ async def list_leads(
     finance_approved: bool | None = None,
     # True for its Awaiting Approval tab.
     awaiting_finance: bool = False,
+    # Those two tabs' own date filter, on the date each one shows (see
+    # LeadService._finance_tab_filters). Ignored everywhere else.
+    finance_from: date | None = None,
+    finance_to: date | None = None,
     actor: User = Depends(RequirePermissions(Permissions.LEADS_VIEW)),
 ) -> PaginatedResponse[LeadResponse]:
     params = PaginationParams(page=page, page_size=page_size, search=search, sort_by=sort_by, sort_order=sort_order)
@@ -119,6 +123,8 @@ async def list_leads(
         batch=batch,
         finance_approved=finance_approved,
         awaiting_finance=awaiting_finance,
+        finance_from=finance_from,
+        finance_to=finance_to,
     )
     items = [await service.to_response(lead) for lead in result.items]
     return PaginatedResponse[LeadResponse].build(items, result.total, result.page, result.page_size)
@@ -215,6 +221,8 @@ async def analytics(
     # Which foundation class group, the same equality match the board's own
     # Group filter makes.
     foundation_group: int | None = Query(default=None, ge=1, le=MAX_FOUNDATION_GROUP),
+    # The batch the boards show the lead in - "Batch-30".
+    batch: str | None = None,
     # A clicked summary card: narrows every figure to the leads that reached
     # Batch Confirmation, the ones lost, or the ones with money collected.
     outcome: Literal["confirmed", "lost", "paid"] | None = None,
@@ -242,6 +250,7 @@ async def analytics(
         date_from=date_from,
         date_to=date_to,
         foundation_group=foundation_group,
+        batch=batch,
         outcome=outcome,
     )
     return LeadAnalyticsResponse(**data)
@@ -279,7 +288,16 @@ async def list_sales_person_options(
 
 @router.get("/batch-options", response_model=list[str])
 async def list_batch_options(
-    actor: User = Depends(RequirePermissions(Permissions.LEADS_VIEW)),
+    # Statistics and Invoice Approvals filter by batch too, and the roles given
+    # only those have no leads.view.
+    actor: User = Depends(
+        RequireAnyPermission(
+            Permissions.LEADS_VIEW,
+            Permissions.LEAD_ANALYTICS_VIEW,
+            Permissions.FINANCE_ANALYTICS_VIEW,
+            Permissions.INVOICE_APPROVALS_VIEW,
+        )
+    ),
 ) -> list[str]:
     """The batches the board's leads are in, for the Batch filter - named as
     the Batch column names them. Declared before /{lead_id}, like the other
@@ -304,6 +322,7 @@ async def finance_leads(
     date_to: date | None = None,
     section: str | None = None,
     foundation_group: int | None = Query(default=None, ge=1, le=MAX_FOUNDATION_GROUP),
+    batch: str | None = None,
     actor: User = Depends(RequirePermissions(Permissions.FINANCE_ANALYTICS_VIEW)),
 ) -> list[LeadResponse]:
     """The Statistics Finance tab's rows: every lead at Financial Approval or
@@ -317,7 +336,11 @@ async def finance_leads(
     service = LeadService()
     scope = await get_actor_scope(actor)
     leads = await service.finance_leads(
-        section=scope or section, date_from=date_from, date_to=date_to, foundation_group=foundation_group
+        section=scope or section,
+        date_from=date_from,
+        date_to=date_to,
+        foundation_group=foundation_group,
+        batch=batch,
     )
     return [await service.to_response(lead) for lead in leads]
 

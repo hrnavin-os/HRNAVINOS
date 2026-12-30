@@ -23,13 +23,13 @@ export function Modal({ title, header, isOpen, onClose, children, maxWidth = 'ma
   return (
     <div
       onClick={onBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 backdrop-blur-[1px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs sm:p-4"
     >
       {/* Taller on a phone: 85vh leaves a band of backdrop top and bottom that
           is wasted when the panel is the only thing on screen anyway. */}
-      <div className={`flex max-h-[92vh] w-full sm:max-h-[85vh] ${maxWidth} flex-col rounded-lg bg-white shadow-xl ring-1 ring-slate-900/5`}>
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5">
-          {header ?? <h2 className="text-base font-semibold text-slate-900">{title}</h2>}
+      <div className={`flex max-h-[92vh] w-full sm:max-h-[85vh] ${maxWidth} flex-col rounded-2xl bg-white shadow-xl ring-1 ring-slate-900/5`}>
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-6">
+          {header ?? <h2 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h2>}
           <button
             type="button"
             onClick={onClose}
@@ -42,7 +42,7 @@ export function Modal({ title, header, isOpen, onClose, children, maxWidth = 'ma
             <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
-        <div className="overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        <div className="overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
       </div>
     </div>
   )

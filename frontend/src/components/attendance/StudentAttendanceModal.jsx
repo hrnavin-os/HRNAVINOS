@@ -74,7 +74,7 @@ export function StudentAttendanceModal({ student, tabs, current, onClose }) {
         </div>
 
         <div>
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Attendance</p>
+          <p className="mb-1.5 text-xs font-semibold text-slate-500">Attendance</p>
           <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
             {tabs.map((tab) => {
               const mark = student.marks?.[tab.key]
@@ -98,7 +98,7 @@ export function StudentAttendanceModal({ student, tabs, current, onClose }) {
 
         {followUps.length > 0 && (
           <div>
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <p className="mb-1.5 text-xs font-semibold text-slate-500">
               Poll follow-ups ({followUps.length})
             </p>
             <ul className="space-y-2">

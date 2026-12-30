@@ -1,5 +1,5 @@
 """A student's invoice for a payment: downloadable from their link only once
-both Finance and an HR Coordinator have approved that payment."""
+both Finance and an Operation Coordinator have approved that payment."""
 import pytest
 
 from app.tests.test_student_payments import PUBLIC, SCREENSHOT, lead_in_class, signed_link, student_of

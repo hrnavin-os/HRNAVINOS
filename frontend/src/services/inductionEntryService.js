@@ -38,6 +38,11 @@ export const inductionEntryService = {
     })
     return data
   },
+  // Every batch an entry is in, newest first, for the Statistics Batch filter.
+  getBatchOptions: async () => {
+    const { data } = await apiClient.get('/induction-entries/batch-options')
+    return data
+  },
   getFilterOptions: async (status) => {
     const { data } = await apiClient.get('/induction-entries/filter-options', {
       params: status ? { status } : {},

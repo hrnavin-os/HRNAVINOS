@@ -4,18 +4,18 @@ import { ChevronDown, GraduationCap, PanelLeftClose, PanelLeftOpen } from 'lucid
 import { getVisibleNavItems } from '@/constants/navigation'
 import { useAuth } from '@/hooks/useAuth'
 
-// The sidebar is a solid band of the theme gradient, so everything on it is
-// light. Rows are a comfortable 36px target with a soft white tint on hover;
-// the active row is a white pill carrying the brand colour back - the one
-// solid-white thing on the rail, so where you are is never in doubt.
+// The sidebar is white like the header, so the two read as one frame around the
+// page. Rows are a comfortable 36px target; the active row takes a brand tint,
+// a brand label and a bar at the rail's edge, so where you are is never in
+// doubt and never carried by colour alone.
 const LINK_BASE =
-  'group relative flex h-9 items-center gap-3 rounded-lg text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/60'
-const LINK_ACTIVE = 'bg-white text-brand-700 shadow-sm shadow-brand-900/20'
-const LINK_IDLE = 'text-white/85 hover:bg-white/10 hover:text-white'
+  'group relative flex h-9 items-center gap-3 rounded-md text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500'
+const LINK_ACTIVE = 'bg-brand-50 text-brand-700'
+const LINK_IDLE = 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
 
 const ICON_BASE = 'h-4.5 w-4.5 shrink-0 transition-colors'
 const ICON_ACTIVE = 'text-brand-600'
-const ICON_IDLE = 'text-white/70 group-hover:text-white'
+const ICON_IDLE = 'text-slate-400 group-hover:text-slate-600'
 
 // The bar sits out at the rail's edge, in the nav's own padding, so it marks
 // the row without eating into it. `edge` is that padding, which differs
@@ -24,7 +24,7 @@ function ActiveBar({ edge }) {
   return (
     <span
       aria-hidden="true"
-      className={`absolute top-1.5 bottom-1.5 w-0.75 rounded-r-full bg-white ${edge}`}
+      className={`absolute top-1.5 bottom-1.5 w-0.75 rounded-r-full bg-brand-600 ${edge}`}
     />
   )
 }
@@ -115,7 +115,7 @@ function NavGroup({ item, collapsed = false, onExpandSidebar }) {
           <>
             <span className="truncate">{item.label}</span>
             <ChevronDown
-              className={`ml-auto h-4 w-4 shrink-0 text-white/60 transition-transform duration-200 ${
+              className={`ml-auto h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
                 isOpen ? 'rotate-180' : ''
               }`}
               strokeWidth={2}
@@ -127,7 +127,7 @@ function NavGroup({ item, collapsed = false, onExpandSidebar }) {
       {/* Children hang off a guide line from the parent's icon, so the tree
           reads at a glance instead of by indentation alone. */}
       {isOpen && !collapsed && (
-        <div className="mt-1 ml-5.25 space-y-0.5 border-l border-white/20 pl-2.5">
+        <div className="mt-1 ml-5.25 space-y-0.5 border-l border-slate-200 pl-2.5">
           {item.children.map((child) => (
             <NavItemLink key={child.to} item={child} nested />
           ))}
@@ -137,10 +137,10 @@ function NavGroup({ item, collapsed = false, onExpandSidebar }) {
   )
 }
 
-// White on the gradient: the one tile that stays solid, so the mark reads
-// as the logo rather than as another row icon.
+// The one solid tile on the rail, so the mark reads as the logo rather than as
+// another row icon.
 const LOGO_MARK =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-md shadow-brand-900/25'
+  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white'
 
 function Brand({ collapsed, onToggle }) {
   // Both halves of the toggle live in this row, so opening and closing happen
@@ -149,19 +149,19 @@ function Brand({ collapsed, onToggle }) {
   // hover, the way the close button looks when the sidebar is open.
   if (collapsed) {
     return (
-      <div className="flex h-14 shrink-0 items-center justify-center border-b border-white/10 px-2">
+      <div className="flex h-14 shrink-0 items-center justify-center border-b border-slate-200 px-2">
         <button
           type="button"
           onClick={onToggle}
           aria-label="Expand sidebar"
           title="Expand sidebar"
-          className="group/expand relative flex h-9 w-9 items-center justify-center rounded-lg outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/60"
+          className="group/expand relative flex h-9 w-9 items-center justify-center rounded-lg outline-none transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <span className={`${LOGO_MARK} transition-opacity group-hover/expand:opacity-0 group-focus-visible/expand:opacity-0`}>
             <GraduationCap className="h-5 w-5" strokeWidth={2} />
           </span>
           <PanelLeftOpen
-            className="absolute h-4.5 w-4.5 text-white opacity-0 transition-opacity group-hover/expand:opacity-100 group-focus-visible/expand:opacity-100"
+            className="absolute h-4.5 w-4.5 text-slate-600 opacity-0 transition-opacity group-hover/expand:opacity-100 group-focus-visible/expand:opacity-100"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -171,13 +171,13 @@ function Brand({ collapsed, onToggle }) {
   }
 
   return (
-    <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/10 px-4">
+    <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200 px-4">
       <span className={LOGO_MARK}>
         <GraduationCap className="h-5 w-5" strokeWidth={2} />
       </span>
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="text-[15px] font-bold tracking-tight text-white">HRNAVINOS</span>
-        <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-white">
+        <span className="text-[15px] font-bold tracking-tight text-slate-900">HRNAVINOS</span>
+        <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-brand-700">
           ERP
         </span>
       </div>
@@ -186,12 +186,22 @@ function Brand({ collapsed, onToggle }) {
         onClick={onToggle}
         aria-label="Collapse sidebar"
         title="Collapse sidebar"
-        className="ml-auto -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+        className="ml-auto -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
       >
         <PanelLeftClose className="h-4.5 w-4.5" strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
   )
+}
+
+// Two pages can belong to one section (Finance and Invoice Approvals), and each
+// names it because a role may see only one of them. The heading is printed once,
+// above the first that is visible.
+function startsGroup(items, index) {
+  const { group } = items[index]
+  if (!group) return false
+  const previous = items.slice(0, index).findLast((item) => item.group)
+  return previous?.group !== group
 }
 
 // The link list itself, shared by the docked desktop sidebar and the mobile
@@ -201,22 +211,22 @@ function SidebarNav({ collapsed, onExpandSidebar }) {
   const items = getVisibleNavItems({ user, hasPermission })
 
   return (
-    <nav className={`sidebar-scroll flex-1 space-y-0.5 overflow-y-auto pt-4 pb-4 ${collapsed ? 'px-2' : 'px-3'}`}>
+    <nav className={`flex-1 space-y-0.5 overflow-y-auto pt-4 pb-4 ${collapsed ? 'px-2' : 'px-3'}`}>
       {items.map((item, index) => (
         <div key={item.to ?? item.label}>
-          {item.group &&
+          {startsGroup(items, index) &&
             (collapsed ? (
               // The heading text doesn't fit, but the break between sections
               // still carries meaning - a rule keeps the grouping visible.
               // Not above the first group: there is nothing to divide it from.
-              index > 0 && <hr className="mx-2 my-3 border-white/15" aria-hidden="true" />
+              index > 0 && <hr className="mx-2 my-3 border-slate-200" aria-hidden="true" />
             ) : (
               // The gap above is keyed off the list position, not `first:` -
               // each heading is the first child of its own row wrapper, so
               // `first:mt-0` matched every one of them and pressed each
               // heading up against the row before it.
               <h3
-                className={`mb-1.5 px-3 text-[10.5px] font-semibold tracking-[0.08em] text-brand-100/80 uppercase ${
+                className={`mb-1.5 px-3 text-xs font-medium text-slate-400 ${
                   index > 0 ? 'mt-5' : ''
                 }`}
               >
@@ -237,13 +247,7 @@ function SidebarNav({ collapsed, onExpandSidebar }) {
 export function Sidebar({ collapsed = false, onToggle }) {
   return (
     <aside
-      // A deep, quiet navy rather than the bright brand gradient it used to
-      // be: the rail frames the page, and at full brand saturation it was the
-      // loudest thing on screen, pulling the eye off the boards it sits beside.
-      // Only a slight deepening top to bottom, so it still reads as the theme
-      // colour without competing with it. The white text, icons and active
-      // pill are unchanged and read more easily on the darker ground.
-      className={`hidden shrink-0 bg-linear-to-b from-brand-900 to-[#172554] transition-[width] duration-200 md:flex md:flex-col ${
+      className={`hidden shrink-0 border-r border-slate-200 bg-white transition-[width] duration-200 md:flex md:flex-col ${
         collapsed ? 'w-16' : 'w-64'
       }`}
     >

@@ -271,6 +271,16 @@ async def filter_options(
     return await InductionEntryService().filter_options(section=scope, status=status)
 
 
+@router.get("/batch-options", response_model=list[str])
+async def batch_options(
+    actor: User = Depends(RequirePermissions(Permissions.LEAD_ANALYTICS_VIEW)),
+) -> list[str]:
+    """The batches in the data, for the Statistics board's Batch filter. Apart
+    from /filter-options, which is the Lead Dashboard's: that one is behind
+    leads.view and covers one of its tabs at a time."""
+    return await InductionEntryService().batch_options()
+
+
 @router.get("/analytics", response_model=InductionAnalyticsResponse)
 async def analytics(
     dimension: Literal["category", "call_remark", "sales_person", "lead_source"] = "category",
@@ -282,6 +292,7 @@ async def analytics(
     # Which foundation class group, the same equality match the board's own
     # Group filter makes.
     foundation_group: int | None = Query(default=None, ge=1, le=MAX_FOUNDATION_GROUP),
+    batch: str | None = None,
     # A clicked summary card: narrows every figure to the candidates who moved
     # to Foundation, or the ones who quit.
     outcome: Literal["moved", "quit"] | None = None,
@@ -310,6 +321,7 @@ async def analytics(
         date_from=date_from,
         date_to=date_to,
         foundation_group=foundation_group,
+        batch=batch,
         outcome=outcome,
     )
     return InductionAnalyticsResponse(**data)

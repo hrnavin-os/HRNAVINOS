@@ -76,7 +76,7 @@ export function DateFilter({ label = 'Date', value, onChange, grow = false, pres
           {/* Stays open while these are being filled: a range takes two
               answers, and closing on the first would make it two trips. */}
           <div className="mt-1 border-t border-slate-100 px-2.5 pb-1.5 pt-2">
-            <p className="pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Custom range</p>
+            <p className="pb-1.5 text-[11px] font-semibold text-slate-500">Custom range</p>
             <div className="flex items-center gap-1.5">
               <input
                 type="date"

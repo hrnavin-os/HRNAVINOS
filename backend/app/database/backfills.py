@@ -728,13 +728,13 @@ async def run_startup_backfills() -> None:
     # failure here is logged and never stops the app from starting.
     try:
         if await seed_demo_accounts():
-            logger.info("Created the demo Student, Teacher, Finance and HR Coordinator accounts.")
+            logger.info("Created the demo Student, Teacher, Finance and Operation Coordinator accounts.")
     except Exception:
         logger.exception("Couldn't create the demo accounts; the next start will try again.")
-    # Then the demo student's first payment, sent to Finance and the HR
+    # Then the demo student's first payment, sent to Finance and the Operation
     # Coordinators for approval.
     try:
         if await seed_demo_payment():
-            logger.info("Sent the demo student's payment to Finance and the HR Coordinators.")
+            logger.info("Sent the demo student's payment to Finance and the Operation Coordinators.")
     except Exception:
         logger.exception("Couldn't make the demo payment; the next start will try again.")

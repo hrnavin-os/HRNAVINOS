@@ -61,7 +61,7 @@ function ProfileMenu({ user, name, onLogout }) {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-indigo-500 text-xs font-bold text-white">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-linear-to-br from-brand-600 to-brand-400 text-xs font-bold text-white">
           {initialsOf(user, 'S')}
         </span>
         <span className="hidden max-w-36 truncate text-sm font-semibold text-slate-800 sm:block">{name}</span>
@@ -140,7 +140,7 @@ export function StudentPortalLayout() {
         <Outlet />
       </main>
 
-      {/* The menu: a floating blue pill, icons only, with a dot under the
+      {/* The menu: a floating brand pill, icons only, with a dot under the
           current section. The labels are on the Home cards and in each
           button's accessible name and tooltip. */}
       <nav

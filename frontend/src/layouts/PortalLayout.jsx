@@ -19,7 +19,7 @@ export function PortalLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="bg-linear-to-br from-brand-700 via-brand-600 to-brand-500 text-white">
+      <header className="bg-brand-800 text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">

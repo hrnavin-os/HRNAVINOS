@@ -80,7 +80,7 @@ export function DateTimePicker({ value, onChange, label = 'Date and time' }) {
 
         <div className="space-y-3 sm:border-l sm:border-slate-100 sm:pl-4">
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Hour</p>
+            <p className="mb-1.5 text-[11px] font-semibold text-slate-500">Hour</p>
             <div className="grid grid-cols-6 gap-1">
               {HOURS.map((hour) => (
                 <Chip key={hour} selected={parts.hour === hour} onClick={() => update({ hour })}>
@@ -90,7 +90,7 @@ export function DateTimePicker({ value, onChange, label = 'Date and time' }) {
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Minute</p>
+            <p className="mb-1.5 text-[11px] font-semibold text-slate-500">Minute</p>
             <div className="grid grid-cols-4 gap-1">
               {minutes.map((minute) => (
                 <Chip key={minute} selected={parts.minute === minute} onClick={() => update({ minute })}>

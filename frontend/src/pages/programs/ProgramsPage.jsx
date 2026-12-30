@@ -31,15 +31,15 @@ const STATUS_OPTIONS = [
   { value: 'false', label: 'Inactive' },
 ]
 
-const SECTION_HEADING = 'text-xs font-semibold uppercase tracking-wide text-slate-400'
+const SECTION_HEADING = 'text-xs font-semibold text-slate-400'
 
 const FIGURE_TONE = statTone('brand')
 
 function StatTile({ label, value }) {
   return (
     <div className={`rounded-lg border px-3 py-2.5 ${FIGURE_TONE.surface}`}>
-      <p className={`text-[11px] font-semibold uppercase tracking-wide ${FIGURE_TONE.label}`}>{label}</p>
-      <p className={`mt-0.5 text-base font-semibold tabular-nums ${FIGURE_TONE.value}`}>{value}</p>
+      <p className="text-xs font-medium text-slate-500">{label}</p>
+      <p className="mt-0.5 text-base font-semibold tabular-nums text-slate-900">{value}</p>
     </div>
   )
 }
@@ -67,7 +67,7 @@ function PlanCard({ plan }) {
               key={`${plan.value}-${index}`}
               className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-center"
             >
-              <p className="text-[10px] uppercase tracking-wide text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 {installmentLabel(plan.value, index)}
               </p>
               <p className="text-xs font-semibold text-slate-800">{formatCurrency(amount)}</p>
@@ -93,7 +93,7 @@ function ProgramDetail({ program, category }) {
       <div className="rounded-lg border border-brand-100 bg-brand-50 px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-brand-700/70">Pricing Category</p>
+            <p className="text-[11px] font-medium text-brand-700/70">Pricing Category</p>
             <p className="mt-0.5 text-sm font-semibold text-brand-700">{category?.label ?? program.category}</p>
           </div>
           {statusBadge(program)}

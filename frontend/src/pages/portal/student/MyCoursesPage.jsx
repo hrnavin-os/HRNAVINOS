@@ -25,7 +25,7 @@ const OUTLINE_LINK =
 const JOURNEY = [
   { key: 'bought', label: 'Course chosen', icon: BookOpen },
   { key: 'pay', label: 'Pay & upload screenshot', icon: CreditCard },
-  { key: 'approval', label: 'Finance & HR Coordinator approve', icon: ShieldCheck },
+  { key: 'approval', label: 'Finance & Operation Coordinator approve', icon: ShieldCheck },
   { key: 'open', label: 'Start learning', icon: GraduationCap },
 ]
 
@@ -91,7 +91,7 @@ export function MyCoursesPage() {
   if (query.isError) return <ErrorMessage message={getApiErrorMessage(query.error)} />
 
   const page = query.data
-  // A bought course opens here once Finance and the HR Coordinator have both
+  // A bought course opens here once Finance and the Operation Coordinator have both
   // approved a payment; until then it is shown as waiting.
   const enrolled = page.my_courses.filter((course) => course.approval_status === 'approved')
   const waiting = page.my_courses.filter((course) => course.approval_status !== 'approved')
@@ -114,7 +114,7 @@ export function MyCoursesPage() {
               <p className="mt-1 max-w-xl text-sm text-slate-500">
                 {due
                   ? 'Complete your payment and upload the screenshot to send it for approval.'
-                  : 'Your payment is with the Finance team and the HR Coordinator. Your course opens here once both approve it.'}
+                  : 'Your payment is with the Finance team and the Operation Coordinator. Your course opens here once both approve it.'}
               </p>
             </div>
           </div>

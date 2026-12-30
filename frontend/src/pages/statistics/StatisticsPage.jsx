@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Crown, IndianRupee, Wallet, X } from 'lucide-react'
 import { PERMISSIONS } from '@/constants/permissions'
 import { FinanceBoard } from '@/pages/statistics/FinanceBoard'
+import { inductionEntryService } from '@/services/inductionEntryService'
 import { inductionFormConfigService } from '@/services/inductionFormConfigService'
 import { foundationFormConfigService } from '@/services/foundationFormConfigService'
 import { leadService } from '@/services/leadService'
@@ -22,6 +23,7 @@ import { MiniStatStrip, StatTile } from '@/components/analytics/StatTile'
 import { colorByEntity, percent } from '@/constants/analyticsPalette'
 import { BOARDS, BOARD_BY_KEY, shortMoney } from '@/constants/statisticsBoards'
 import { REMARK_GROUPS, REMARK_GROUP_BY_VALUE } from '@/constants/inductionCallRemarks'
+import { asOptions } from '@/utils/options'
 import { FOUNDATION_GROUP_OPTIONS } from '@/constants/foundationGroups'
 import { formatCurrency } from '@/utils/formatters'
 
@@ -121,6 +123,9 @@ function PopulationBoard({ boardTabs }) {
   // Which foundation class group. Both halves store it, so it filters either
   // board - and stays set across the switch, like the window and the section.
   const [group, setGroup] = useState('')
+  // Which batch, by the name the boards show it under ("Batch-30"). Kept
+  // across the switch too.
+  const [batch, setBatch] = useState('')
   const [measure, setMeasure] = useState('count')
   // The highlighted value, shared by every view on the canvas. One string
   // rather than a per-panel selection: the whole point of a dashboard is that
@@ -164,6 +169,7 @@ function PopulationBoard({ boardTabs }) {
     date_to: dateRange?.to || undefined,
     section: section || undefined,
     foundation_group: group || undefined,
+    batch: batch || undefined,
   }
   const narrowed = outcome ? { ...filters, outcome } : filters
 
@@ -212,6 +218,12 @@ function PopulationBoard({ boardTabs }) {
     queryFn: foundationFormConfigService.get,
   })
   const sections = sectionQuery.data?.sections ?? []
+
+  // The batches this half actually has somebody in, newest first.
+  const batchQuery = useQuery({
+    queryKey: ['batch-options', board.key],
+    queryFn: board.key === 'induction' ? inductionEntryService.getBatchOptions : leadService.getBatchOptions,
+  })
 
   const data = query.data
   const items = data?.items ?? []
@@ -371,12 +383,11 @@ function PopulationBoard({ boardTabs }) {
       <div className="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="h-9 w-1 shrink-0 rounded-full bg-brand-500" aria-hidden="true" />
             <div className="min-w-0">
               {/* The Topbar reads the nav label, so it only says "Statistics";
                   this names the half being read, which that header cannot. */}
               <h1 className="text-base font-semibold tracking-tight text-slate-900">{board.title}</h1>
-              <p className="text-[11px] font-medium text-amber-600">{board.caption}</p>
+              <p className="text-xs text-slate-500">{board.caption}</p>
             </div>
           </div>
           {/* The primary switch: two populations, not two more dimensions. It
@@ -395,7 +406,7 @@ function PopulationBoard({ boardTabs }) {
             describing different populations - the failure that makes a
             dashboard untrustworthy rather than merely wrong. */}
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-2.5">
-          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Filters</span>
+          <span className="mr-1 text-[11px] font-semibold text-slate-500">Filters</span>
           <div className="w-56">
             <DateFilter grow label={board.dateLabel} value={dateRange} onChange={setDateRange} />
           </div>
@@ -417,6 +428,15 @@ function PopulationBoard({ boardTabs }) {
               value={group}
               options={FOUNDATION_GROUP_OPTIONS}
               onChange={setGroup}
+            />
+          </div>
+          <div className="w-36">
+            <FilterDropdown
+              grow
+              label="Batch"
+              value={batch}
+              options={asOptions(batchQuery.data)}
+              onChange={setBatch}
             />
           </div>
           {outcome && (
@@ -608,7 +628,7 @@ function PopulationBoard({ boardTabs }) {
 // The third board: money rather than people, so it is a page of its own
 // rather than one more entry in statisticsBoards. Shown to whoever holds the
 // Finance tab's own permission - the Operation Coordinator.
-const FINANCE_TAB = { key: 'finance', label: 'Finance', icon: IndianRupee, active: 'bg-white text-emerald-700 shadow-sm' }
+const FINANCE_TAB = { key: 'finance', label: 'Finance', icon: IndianRupee, active: 'text-emerald-700' }
 
 export function StatisticsPage() {
   const { hasPermission } = useAuth()

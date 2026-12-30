@@ -1,20 +1,18 @@
-// Every chip carries a hairline ring of its own hue as well as the wash.
-// Against a white row a pastel fill alone has almost no edge, and a column of
-// them reads as smudges; the ring is what makes each one a discrete token at
-// a glance. Text sits at 700 and the ring at 200 - measured so the label
-// clears 4.5:1 on its own fill in all ten tones.
+// A soft fill with no outline: the 100 step is deep enough to hold its own edge
+// against a white row, and the label sits at 800 so it stays well clear of
+// 4.5:1 on its own fill in every tone.
 const TONES = {
-  slate: 'bg-slate-100 text-slate-700 ring-slate-200',
-  green: 'bg-green-50 text-green-700 ring-green-200',
-  amber: 'bg-amber-50 text-amber-700 ring-amber-200',
-  red: 'bg-red-50 text-red-700 ring-red-200',
-  blue: 'bg-blue-50 text-blue-700 ring-blue-200',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-200',
-  teal: 'bg-teal-50 text-teal-700 ring-teal-200',
-  pink: 'bg-pink-50 text-pink-700 ring-pink-200',
-  emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  slate: 'bg-slate-100 text-slate-700',
+  green: 'bg-green-100 text-green-800',
+  amber: 'bg-amber-100 text-amber-800',
+  red: 'bg-red-100 text-red-800',
+  blue: 'bg-blue-100 text-blue-800',
+  violet: 'bg-violet-100 text-violet-800',
+  teal: 'bg-teal-100 text-teal-800',
+  pink: 'bg-pink-100 text-pink-800',
+  emerald: 'bg-emerald-100 text-emerald-800',
   // The Token Amount stage's - StatCard already had it.
-  cyan: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
+  cyan: 'bg-cyan-100 text-cyan-800',
 }
 
 const OUTLINE_TONES = {
@@ -39,15 +37,14 @@ const OUTLINE_TONES = {
 // nothing on the text-only badges that are most of them, since there's no
 // second child to put a gap between.
 //
-// A rounded rectangle, not a pill: these sit in table cells beside inputs and
-// buttons that are 6px-rounded, and a full pill among them is the one shape
-// in the row that belongs to a different UI. 11px uppercase-adjacent sizing
-// keeps a chip visibly subordinate to the value in the cell next to it.
-const SHAPE = 'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset'
+// A pill, so it can't be mistaken for the 8px-rounded buttons and dropdowns it
+// shares a row with: those can be pressed, this can't. The 11px size keeps it
+// visibly subordinate to the value in the cell next to it.
+const SHAPE = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium'
 
 export function Badge({ tone = 'slate', outline = false, children }) {
   return (
-    <span className={`${SHAPE} ${outline ? `bg-white ${OUTLINE_TONES[tone]}` : TONES[tone]}`}>
+    <span className={`${SHAPE} ${outline ? `bg-white ring-1 ring-inset ${OUTLINE_TONES[tone]}` : TONES[tone]}`}>
       {children}
     </span>
   )

@@ -50,7 +50,7 @@ export function FilterShell({ label, activeLabel, onClear, grow = false, menuWid
           isActive
             ? 'border-brand-300 bg-brand-50 hover:bg-brand-100'
             : isOpen
-              ? 'border-brand-400 bg-white ring-1 ring-brand-400'
+              ? 'border-brand-400 bg-white ring-3 ring-brand-500/15'
               : 'border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50'
         }`}
       >
@@ -96,7 +96,7 @@ export function FilterShell({ label, activeLabel, onClear, grow = false, menuWid
             >
               {/* Names the filter, which the trigger stops showing once a value
                   is picked - so an open menu always says what it filters. */}
-              <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-slate-500">
                 {label}
               </p>
               {children({ close })}
@@ -106,6 +106,15 @@ export function FilterShell({ label, activeLabel, onClear, grow = false, menuWid
         )}
     </div>
   )
+}
+
+// "All Batches", "All Categories" - and a label that is already plural, like
+// "Payment Remarks", is left as it is.
+function plural(label) {
+  if (label.endsWith('s')) return label
+  if (/(ch|sh|x)$/.test(label)) return `${label}es`
+  if (/[^aeiou]y$/.test(label)) return `${label.slice(0, -1)}ies`
+  return `${label}s`
 }
 
 // A filter-row button that opens a dropdown - click to pick a value,
@@ -129,11 +138,8 @@ export function FilterDropdown({ label, value, options, onChange, grow = false, 
     >
       {({ close }) => (
         <>
-          {/* Pluralised only when the label isn't already plural, or a filter
-              named after a column like "Payment Remarks" offers you "All
-              Payment Remarkss". */}
           <MenuOption
-            label={`All ${label}${label.endsWith('s') ? '' : 's'}`}
+            label={`All ${plural(label)}`}
             isSelected={!value}
             onClick={() => { onChange(''); close() }}
           />

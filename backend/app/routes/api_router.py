@@ -20,6 +20,7 @@ from app.routes import (
     induction_entry_routes,
     induction_form_config_routes,
     induction_form_routes,
+    invoice_approval_routes,
     invoice_routes,
     lead_routes,
     lead_sheet_sync_routes,
@@ -75,6 +76,7 @@ api_router.include_router(attendance_board_routes.router)
 api_router.include_router(meet_routes.router)
 api_router.include_router(payment_routes.router)
 api_router.include_router(invoice_routes.router)
+api_router.include_router(invoice_approval_routes.router)
 api_router.include_router(placement_routes.router)
 api_router.include_router(company_routes.router)
 api_router.include_router(notification_routes.router)

@@ -20,9 +20,9 @@ import { statTone } from '@/constants/statTones'
  * `onClick` makes the tile a filter: clicking it narrows the board below to
  * the figure it shows. `active` marks the one currently doing so.
  *
- * Dressed like every other summary card in the ERP (constants/statTones): a
- * wash of its tone with the label and figure in the tone's dark step, filling
- * solid with white text while it is the active filter.
+ * Dressed like every other summary card in the ERP (constants/statTones):
+ * white with its tone on the icon plate, taking an outline and a wash of that
+ * tone while it is the active filter.
  */
 export function StatTile({
   label,
@@ -46,9 +46,9 @@ export function StatTile({
   const good = invert ? !rising : rising
   const Arrow = rising ? TrendingUp : TrendingDown
 
-  // The pills sit on the wash, so they are white to stand off it; on a
-  // solid tile they go translucent instead, like the label and the figure.
-  const pill = on ? 'bg-white/20 text-white' : 'bg-white ring-1 ring-black/5'
+  // The pills are grey on the white card and white on the active wash, so they
+  // stand off whichever ground they are on.
+  const pill = on ? 'bg-white' : 'bg-slate-100'
 
   // A real button when it filters, so it is reachable by keyboard and says
   // whether it is pressed; a plain box otherwise.
@@ -59,24 +59,24 @@ export function StatTile({
   return (
     <Tag
       {...(onClick ? { type: 'button', onClick, 'aria-pressed': active } : {})}
-      className={`block w-full rounded-lg border px-3.5 py-3 text-left ${
+      className={`flex w-full flex-col justify-start rounded-lg border px-3.5 py-3 text-left ${
         onClick
           ? 'cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
           : ''
-      } ${on ? `${style.active} shadow-sm` : `${style.surface} ${onClick ? style.hover : ''}`}`}
+      } ${on ? `${style.active}` : `${style.surface} ${onClick ? style.hover : ''}`}`}
     >
       <span className="flex items-start justify-between gap-2">
         <span
-          className={`min-w-0 text-[11px] font-semibold uppercase leading-tight tracking-wide ${
-            on ? 'text-white/80' : style.label
+          className={`min-w-0 text-xs font-medium leading-tight ${
+            on ? style.accent : 'text-slate-500'
           }`}
         >
           {label}
         </span>
         {Icon && (
           <span
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white ${
-              on ? 'bg-white/20' : style.plate
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+              on ? style.solid : style.plate
             }`}
           >
             <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -85,7 +85,7 @@ export function StatTile({
       </span>
       <span className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
         <span
-          className={`font-semibold leading-none tracking-tight tabular-nums ${on ? 'text-white' : style.value} ${
+          className={`font-semibold leading-none tracking-tight tabular-nums ${on ? style.accent : 'text-slate-900'} ${
             isName ? 'line-clamp-2 text-base leading-snug' : 'text-2xl'
           }`}
           title={isName ? value : undefined}
@@ -93,7 +93,7 @@ export function StatTile({
           {value}
         </span>
         {share && (
-          <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${pill} ${on ? '' : style.value}`}>
+          <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${pill} ${style.accent}`}>
             {share}
           </span>
         )}
@@ -104,18 +104,18 @@ export function StatTile({
               it is a second, smaller reading of the same figure, and the chip
               is what keeps it from competing with the number above. */}
           <span
-            className={`inline-flex items-center gap-0.5 rounded px-1 py-0.5 font-bold ${pill} ${
-              on ? '' : good ? 'text-emerald-700' : 'text-red-700'
+            className={`inline-flex items-center gap-0.5 rounded px-1 py-0.5 font-semibold ${pill} ${
+              good ? 'text-emerald-700' : 'text-red-700'
             }`}
           >
             <Arrow className="h-3 w-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
             {Math.abs(delta)}%
           </span>
-          <span className={`truncate ${on ? 'text-white/70' : 'text-slate-500'}`}>{deltaLabel}</span>
+          <span className="truncate text-slate-500">{deltaLabel}</span>
         </span>
       ) : (
         deltaLabel && (
-          <span className={`mt-2 block truncate text-[11px] ${on ? 'text-white/70' : 'text-slate-500'}`}>
+          <span className="mt-2 block truncate text-[11px] text-slate-500">
             {deltaLabel}
           </span>
         )
@@ -128,8 +128,8 @@ export function StatTile({
  * The strip of smaller figures along the foot of a panel - each one a slice of
  * the same total the panel above is about.
  *
- * Small washed cards in the same tones as the tiles above, so a figure keeps
- * its colour from the headline row down to the foot of the panel.
+ * Small cards in the same tones as the tiles above, so a figure keeps its
+ * colour from the headline row down to the foot of the panel.
  */
 export function MiniStatStrip({ items }) {
   return (
@@ -140,18 +140,18 @@ export function MiniStatStrip({ items }) {
           <div key={label} className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 ${style.surface}`}>
             {Icon && (
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white ${style.plate}`}
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${style.plate}`}
               >
                 <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </span>
             )}
             <div className="min-w-0">
-              <p className={`truncate text-[11px] font-semibold uppercase tracking-wide ${style.label}`}>{label}</p>
+              <p className="truncate text-xs font-medium text-slate-500">{label}</p>
               <p className="mt-0.5 flex items-baseline gap-1.5">
-                <span className={`text-base font-semibold leading-none tabular-nums ${style.value}`}>{value}</span>
+                <span className="text-base font-semibold leading-none tabular-nums text-slate-900">{value}</span>
                 {share && (
                   <span
-                    className={`rounded bg-white px-1 py-0.5 text-[10px] font-bold ring-1 ring-black/5 ${style.value}`}
+                    className={`rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold ${style.accent}`}
                   >
                     {share}
                   </span>

@@ -1,12 +1,12 @@
 """Demo logins for showing the Student and Teacher portals and the payment
-approval loop: a student, a teacher, a Finance user and an HR Coordinator.
+approval loop: a student, a teacher, a Finance user and an Operation Coordinator.
 
 They are real records, not a sandbox: the student buys and pays through the
 same leads, Income Approvals and invoices as everybody else, so what they do
 shows up on the real boards. The demo teacher teaches the "Demo Batch" the
 demo student is placed in, with two classes scheduled. Once the accounts are
 in place, the demo student buys a course and pays its first part, so a payment
-is waiting on Finance's Awaiting Approval and the HR Coordinators from the
+is waiting on Finance's Awaiting Approval and the Operation Coordinators from the
 start (seed_demo_payment).
 
 Created once, at startup, recorded in the `migrations` collection. A demo
@@ -60,7 +60,7 @@ DEMO_USERS = [
         "$2b$12$eJv64URqgRxyPJc2ePf09.pCBeUXUrHVIyiExasJw2Ny2a7FNapfO",
     ),
     (
-        "demo.coordinator@hrnavinos.com", "Demo", "Coordinator", "HR Coordinator",
+        "demo.coordinator@hrnavinos.com", "Demo", "Coordinator", "Operation Coordinator",
         "$2b$12$TVMwnMTbcS9yJI5gUej5meO1QuzNxH780i5N4qlHXVnTTmgoUCRJ2",
     ),
 ]
@@ -207,7 +207,7 @@ async def seed_demo_accounts() -> bool:
     return True
 
 
-# ---------- The demo payment, waiting on Finance and the HR Coordinator ----------
+# ---------- The demo payment, waiting on Finance and the Operation Coordinator ----------
 
 # v2: a demo student whose earlier test order was already paid in full got no
 # payment from v1. v2 starts a fresh order for them (see _restart_demo_order).
@@ -303,8 +303,8 @@ async def _restart_demo_order(student: Student, service) -> None:
 async def _demo_payment() -> bool:
     """The demo student buys a course and pays its first part from their
     portal - through the portal's own purchase and payment calls, so the
-    payment lands on Finance's Awaiting Approval and the HR Coordinator's
-    Student Portal exactly as a real one does, and both are notified.
+    payment lands on Finance's Awaiting Approval and the Operation
+    Coordinator's Invoice Approvals exactly as a real one does, and both are notified.
 
     A demo student with a payment already waiting on Finance is left alone:
     it is on Awaiting Approval already. One who owes the next part of their
@@ -369,7 +369,7 @@ async def _demo_payment() -> bool:
             headers=Headers({"content-type": "image/png"}),
         ),
     )
-    logger.info("The demo student's %s of %s is waiting on Finance and the HR Coordinator.", due.label, due.total)
+    logger.info("The demo student's %s of %s is waiting on Finance and the Operation Coordinator.", due.label, due.total)
     return True
 
 

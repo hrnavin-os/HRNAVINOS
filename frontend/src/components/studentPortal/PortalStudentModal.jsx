@@ -305,12 +305,12 @@ function ClassLine({ entry, studentId, canMark, onChanged }) {
   )
 }
 
-/** The student's payments, with the coordinator's Approve on each and the
- * invoice download once Finance and a coordinator have both approved it. */
+/** The student's payments, with the Operation Coordinator's Approve on each and
+ * the invoice download once Finance and they have both approved it. */
 function PaymentsWithActions({ student, onChanged }) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuth()
-  const canApprove = hasPermission(PERMISSIONS.BATCH_CONFIRMATION_ALLOCATE)
+  const canApprove = hasPermission(PERMISSIONS.INVOICE_APPROVALS_APPROVE)
   const approve = useMutation({
     mutationFn: (entry) => studentPortalService.coordinatorApprovePayment(student.id, entry.index),
     onSuccess: (updated) => {

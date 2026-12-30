@@ -43,6 +43,12 @@ export const PERMISSION_MENUS = [
   { module: 'notifications', label: 'Notifications', actions: { create: 'Send' } },
 
   { module: 'payments', group: 'Finance', label: 'Finance', actions: { create: 'Record payments', verify: 'Verify payments' } },
+  {
+    module: 'invoice_approvals',
+    label: 'Invoice Approvals',
+    hint: "The Operation Coordinator's approval of each payment. With Finance's, it lets the student download the invoice.",
+    actions: { approve: 'Approve payments' },
+  },
 
   {
     module: 'staffs',

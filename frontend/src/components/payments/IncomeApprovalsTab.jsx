@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Clock } from 'lucide-react'
 import { leadService } from '@/services/leadService'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { DataTable } from '@/components/ui/DataTable'
@@ -23,6 +22,10 @@ import { LEAD_STAGE_BY_VALUE } from '@/constants/leadStages'
 import { PaymentDetailModal } from '@/components/payments/PaymentDetailModal'
 import { ReviewApprovalModal } from '@/components/payments/ReviewApprovalModal'
 import { TableCard } from '@/components/ui/TableCard'
+import { ApprovalFilterBar } from '@/components/payments/ApprovalFilterBar'
+import { ApprovalViewTabs } from '@/components/payments/ApprovalViewTabs'
+import { asOptions } from '@/utils/options'
+import { useDebounced } from '@/hooks/useDebounced'
 
 // One page of the Approved Students tab. That list only grows, so unlike the
 // awaiting list - which empties as Finance works through it - it pages.
@@ -273,39 +276,6 @@ const APPROVED_COLUMNS = [
   actionColumn('View', 'secondary'),
 ]
 
-// Which list is open is the whole point of the page, so the two tabs span it
-// in big halves, each in its own accent - amber for what still needs Finance,
-// green for what Finance has approved - rather than the small TabStrip pill.
-const VIEW_TAB_STYLES = {
-  awaiting: { icon: Clock, active: 'bg-amber-50 text-amber-700' },
-  approved: { icon: CheckCircle2, active: 'bg-green-100 text-emerald-600' },
-}
-
-function ViewTabs({ tabs, value, onChange }) {
-  return (
-    <div className="mb-4 flex overflow-hidden rounded-lg border border-slate-200">
-      {tabs.map((tab, index) => {
-        const { icon: Icon, active } = VIEW_TAB_STYLES[tab.key]
-        const isActive = value === tab.key
-        return (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => onChange(tab.key)}
-            aria-pressed={isActive}
-            className={`flex flex-1 items-center justify-center gap-2 px-4 py-3 text-sm font-semibold transition-colors sm:text-base ${
-              index > 0 ? 'border-l border-slate-200' : ''
-            } ${isActive ? active : 'bg-slate-50 text-slate-500 hover:bg-slate-100'}`}
-          >
-            <Icon className="h-4.5 w-4.5" strokeWidth={2} aria-hidden="true" />
-            {tab.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 // Finance's income approvals in two lists: leads waiting on Finance, and the
 // students Finance has approved. A student paying in parts comes back to the
 // first list with each payment, without leaving Batch Confirmation. Approving
@@ -316,16 +286,40 @@ export function IncomeApprovalsTab() {
   const [view, setView] = useState('awaiting')
   const [approvedPage, setApprovedPage] = useState(1)
   const [openLead, setOpenLead] = useState(null)
+  // One set of filters for both tabs, so each tab's count is of what it would
+  // show. The date is the exception in meaning, not in place: it reads the
+  // date column of whichever tab it is applied to.
+  const [filters, setFilters] = useState({})
+  const search = useDebounced(filters.search)
+  const isFiltered = Object.values(filters).some(Boolean)
+  const params = {
+    search: search || undefined,
+    finance_from: filters.date?.from || undefined,
+    finance_to: filters.date?.to || undefined,
+    section: filters.section || undefined,
+    batch: filters.batch || undefined,
+    foundation_group: filters.foundation_group || undefined,
+    course_interest: filters.course_interest || undefined,
+    payment_plan: filters.payment_plan || undefined,
+    qr_code: filters.qr_code || undefined,
+  }
+  const courseQuery = useQuery({ queryKey: ['lead-course-options'], queryFn: leadService.getCourseOptions })
+  const qrQuery = useQuery({
+    queryKey: ['lead-field-options', 'qr_code'],
+    queryFn: () => leadService.getFieldOptions('qr_code'),
+  })
 
   // Both always fetched, so each tab's count is there before it is opened.
   const awaitingQuery = useQuery({
-    queryKey: ['income-approvals', 'awaiting'],
-    queryFn: () => leadService.list({ awaiting_finance: true, page_size: 100 }),
+    queryKey: ['income-approvals', 'awaiting', params],
+    queryFn: () => leadService.list({ ...params, awaiting_finance: true, page_size: 100 }),
+    placeholderData: (previous) => previous,
   })
   const approvedQuery = useQuery({
-    queryKey: ['income-approvals', 'approved', approvedPage],
+    queryKey: ['income-approvals', 'approved', approvedPage, params],
     queryFn: () =>
       leadService.list({
+        ...params,
         finance_approved: true,
         sort_by: 'finance_approved_at',
         sort_order: 'desc',
@@ -345,7 +339,7 @@ export function IncomeApprovalsTab() {
 
   return (
     <>
-      <ViewTabs
+      <ApprovalViewTabs
         tabs={[
           { key: 'awaiting', label: `Awaiting Approval (${awaitingQuery.data?.total ?? 0})` },
           { key: 'approved', label: `Approved Students (${approvedQuery.data?.total ?? 0})` },
@@ -357,6 +351,25 @@ export function IncomeApprovalsTab() {
         }}
       />
 
+      <ApprovalFilterBar
+        filters={filters}
+        onChange={(next) => {
+          setFilters(next)
+          setApprovedPage(1)
+        }}
+        searchPlaceholder="Search name, phone, Student ID, transaction…"
+        dateLabel={view === 'awaiting' ? 'Date' : 'Approved on'}
+        extra={[
+          { key: 'course_interest', label: 'Course', options: asOptions(courseQuery.data) },
+          {
+            key: 'payment_plan',
+            label: 'Payment Plan',
+            options: Object.entries(PAYMENT_PLAN_LABELS).map(([value, label]) => ({ value, label })),
+          },
+          { key: 'qr_code', label: 'QR Code', options: asOptions(qrQuery.data) },
+        ]}
+      />
+
       {query.isLoading ? (
         <LoadingSpinner />
       ) : query.error ? (
@@ -366,7 +379,13 @@ export function IncomeApprovalsTab() {
           <DataTable
             columns={view === 'awaiting' ? AWAITING_COLUMNS : APPROVED_COLUMNS}
             rows={leads}
-            emptyMessage={view === 'awaiting' ? 'No payments awaiting approval.' : 'No students approved yet.'}
+            emptyMessage={
+              isFiltered
+                ? 'No payments match these filters.'
+                : view === 'awaiting'
+                  ? 'No payments awaiting approval.'
+                  : 'No students approved yet.'
+            }
           />
           {view === 'approved' && (
             <Pagination

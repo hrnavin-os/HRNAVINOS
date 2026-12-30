@@ -31,6 +31,7 @@ import { HRCoordinatorPage } from '@/pages/hr/HRCoordinatorPage'
 import { WhatsAppLinksPage } from '@/pages/hr/WhatsAppLinksPage'
 import { TutorsPage } from '@/pages/tutors/TutorsPage'
 import { AttendancePage } from '@/pages/attendance/AttendancePage'
+import { InvoiceApprovalsPage } from '@/pages/payments/InvoiceApprovalsPage'
 import { PaymentsPage } from '@/pages/payments/PaymentsPage'
 import { PlacementsPage } from '@/pages/placements/PlacementsPage'
 import { CompaniesPage } from '@/pages/companies/CompaniesPage'
@@ -176,6 +177,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<ProtectedRoute permission={PERMISSIONS.PAYMENTS_VIEW} />}>
             <Route path="/payments" element={<PaymentsPage />} />
+          </Route>
+          <Route element={<ProtectedRoute permission={PERMISSIONS.INVOICE_APPROVALS_VIEW} />}>
+            <Route path="/invoice-approvals" element={<InvoiceApprovalsPage />} />
           </Route>
           <Route element={<ProtectedRoute permission={PERMISSIONS.PLACEMENTS_VIEW} />}>
             <Route path="/placements" element={<PlacementsPage />} />

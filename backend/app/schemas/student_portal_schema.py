@@ -41,7 +41,7 @@ class StudentPaymentEntry(BaseModel):
     submitted_by_student: bool = False
     payment_type: StudentPaymentType | None = None
     proof_urls: list[str] = []
-    # The HR Coordinator's approval, beside Finance's.
+    # The Operation Coordinator's approval, beside Finance's.
     coordinator_approved_at: datetime | None = None
     coordinator_approved_by_name: str | None = None
     # Approved by both Finance and a coordinator: the invoice can be downloaded.

@@ -1,16 +1,13 @@
 // Shared stat tile that doubles as a filter/tab control - the Admin board's
 // section and stage rows, and the HR Coordinator's student tabs.
 //
-// Each card is a flat wash of its own accent so a row of them scans as a
-// legend; the selected one fills solid with white text, so the active choice
-// is unmistakable against its pale neighbours. An optional icon means the
-// choice isn't carried by colour alone.
+// Each card is white with its accent on the icon plate; the selected one takes
+// an outline and a wash of that accent, so the active choice is unmistakable
+// against its white neighbours. An optional icon means the choice isn't
+// carried by colour alone.
 //
-// Flat, not gradient. Every tile used to be a two-stop gradient with a
-// gradient icon plate on top of it, which put four or five separate ramps in
-// one 200px band across the top of the board - the first thing the eye landed
-// on was the decoration rather than the figures. Solid fills at one step,
-// with the accent doing the identifying and the number doing the talking.
+// Flat, not gradient: the first thing the eye should land on across the top of
+// a board is the figures rather than the decoration.
 //
 // The colours themselves live in constants/statTones, which every other
 // summary card in the ERP reads too, so they all wear this card's look.
@@ -53,13 +50,13 @@ export function StatCard({ label, value, toneName, isActive, onClick, icon: Icon
         interactive
           ? 'transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
           : ''
-      } ${isActive ? `${tone.active} shadow-sm` : `${tone.surface} ${interactive ? tone.hover : ''}`}`}
+      } ${isActive ? `${tone.active}` : `${tone.surface} ${interactive ? tone.hover : ''}`}`}
     >
       <div className="flex items-center gap-3 px-3.5 py-2.5 @max-[11rem]:gap-2 @max-[11rem]:px-3">
         {Icon && (
           <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white @max-[11rem]:h-8 @max-[11rem]:w-8 @max-[9.75rem]:hidden ${
-              isActive ? 'bg-white/20' : tone.plate
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md @max-[11rem]:h-8 @max-[11rem]:w-8 @max-[9.75rem]:hidden ${
+              isActive ? tone.solid : tone.plate
             }`}
           >
             <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -70,19 +67,19 @@ export function StatCard({ label, value, toneName, isActive, onClick, icon: Icon
               card is narrow enough that "Batch Confirmation" would otherwise
               lose its last letters. A label that fits stays on one line. */}
           <p
-            className={`line-clamp-2 text-[11px] font-semibold uppercase leading-tight tracking-wide ${
-              isActive ? 'text-white/80' : tone.label
+            className={`line-clamp-2 text-xs font-medium leading-tight ${
+              isActive ? tone.accent : 'text-slate-500'
             }`}
           >
             {label}
           </p>
           <p
-            className={`mt-1 text-xl font-semibold leading-none tabular-nums ${isActive ? 'text-white' : tone.value}`}
+            className={`mt-1 text-xl font-semibold leading-none tabular-nums ${isActive ? tone.accent : 'text-slate-900'}`}
           >
             {value}
           </p>
           {hint && (
-            <p className={`mt-1 truncate text-[11px] ${isActive ? 'text-white/70' : 'text-slate-400'}`}>{hint}</p>
+            <p className="mt-1 truncate text-[11px] text-slate-500">{hint}</p>
           )}
         </div>
       </div>

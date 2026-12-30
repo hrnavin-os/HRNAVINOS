@@ -16,6 +16,7 @@ from app.models.induction_entry import (
     InductionQualification,
     InductionRemarks,
     batch_label,
+    parse_batch,
     is_quit_remark,
 )
 from app.models.user import User
@@ -406,6 +407,29 @@ class InductionEntryService:
             raise BadRequestError(f"Unknown outcome '{outcome}'.")
         return match
 
+    @staticmethod
+    def _batch_match(batch: str | None) -> dict:
+        """The Batch filter as a $match. The filter stays set across the
+        Statistics tabs, and a Foundation lead's batch can be typed words
+        ("Batch 29B") that no induction entry has - so one that isn't a number
+        matches nobody here, rather than being dropped and matching everybody."""
+        if not batch or not batch.strip():
+            return {}
+        number = parse_batch(batch)
+        return {"batch_number": number if number is not None else {"$in": []}}
+
+    async def batch_options(self) -> "list[str]":  # quoted: `list` is a method here
+        """Every batch an induction entry is in, newest first, for the
+        Statistics board's Batch filter."""
+        rows = await InductionEntry.aggregate(
+            [
+                {"$match": {"is_deleted": False, "batch_number": {"$ne": None}}},
+                {"$group": {"_id": "$batch_number"}},
+                {"$sort": {"_id": -1}},
+            ]
+        ).to_list()
+        return [batch_label(row["_id"]) for row in rows]
+
     async def analytics(
         self,
         dimension: str,
@@ -414,6 +438,7 @@ class InductionEntryService:
         date_from: date | None = None,
         date_to: date | None = None,
         foundation_group: int | None = None,
+        batch: str | None = None,
         outcome: str | None = None,
     ) -> dict:
         """Counts per distinct value of one field, with how many of each went on
@@ -445,6 +470,7 @@ class InductionEntryService:
             match["section"] = section
         if foundation_group:
             match["foundation_group"] = foundation_group
+        match.update(self._batch_match(batch))
         # Registration dates are stored as midnight datetimes, and a pipeline
         # stage isn't passed through the ODM's encoder the way a find() query
         # is - so the bounds are converted here rather than left as dates.
@@ -479,7 +505,7 @@ class InductionEntryService:
         ).to_list()
 
         current, comparison = await self._period_comparison(
-            section, date_from, date_to, outcome, foundation_group=foundation_group
+            section, date_from, date_to, outcome, foundation_group=foundation_group, batch=batch
         )
 
         return {
@@ -510,6 +536,7 @@ class InductionEntryService:
         outcome: str | None = None,
         *,
         foundation_group: int | None = None,
+        batch: str | None = None,
     ) -> tuple[dict, dict] | tuple[None, None]:
         """This period's three headline figures and the previous period's.
 
@@ -536,7 +563,7 @@ class InductionEntryService:
             label = "last 30 days vs the 30 before"
         earlier = (current[0] - timedelta(days=span), current[0] - timedelta(days=1))
 
-        scope = {"outcome": outcome, "foundation_group": foundation_group}
+        scope = {"outcome": outcome, "foundation_group": foundation_group, "batch": batch}
         return (
             {"label": label, **await self._headline(section, *current, **scope)},
             {"label": label, **await self._headline(section, *earlier, **scope)},
@@ -550,6 +577,7 @@ class InductionEntryService:
         *,
         outcome: str | None = None,
         foundation_group: int | None = None,
+        batch: str | None = None,
     ) -> dict:
         """How many registered in a window, how many of them moved, how many
         quit. The same three numbers the stat tiles lead with."""
@@ -565,6 +593,7 @@ class InductionEntryService:
             match["section"] = section
         if foundation_group:
             match["foundation_group"] = foundation_group
+        match.update(self._batch_match(batch))
         quit_match = {
             "$regexMatch": {"input": {"$ifNull": ["$call_remark", ""]}, "regex": "quit", "options": "i"}
         }

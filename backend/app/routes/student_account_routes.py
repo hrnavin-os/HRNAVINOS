@@ -54,13 +54,13 @@ async def pay(
     user: User = Depends(student_only),
 ) -> StudentAccountResponse:
     """The next payment with the screenshot of its confirmation, sent to
-    Finance and the HR Coordinators to approve."""
+    Finance and the Operation Coordinators to approve."""
     return await StudentAccountService().pay(user, mode=mode, transaction_id=transaction_id, file=file)
 
 
 @router.get("/student/payments/{index}/invoice.pdf", response_class=Response)
 async def download_invoice(index: int, user: User = Depends(student_only)) -> Response:
-    """Available once Finance and an HR Coordinator have both approved the
+    """Available once Finance and an Operation Coordinator have both approved the
     payment."""
     filename, content = await StudentAccountService().invoice(user, index)
     return Response(

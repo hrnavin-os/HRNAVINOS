@@ -1,99 +1,100 @@
-// The one look every summary card in the ERP wears: the Foundation stage row's.
+// The one look every summary card in the ERP wears.
 //
-// A card is a flat wash of its own accent, with the label and the figure in
-// that accent's dark step, so a row of them scans as a legend. A card that is
-// switched on fills solid with white text, so the active choice is
-// unmistakable against its pale neighbours. StatCard, the Statistics tiles and
-// their foot strips, and the Dashboard's KPIs all read this table, so a tone
-// means the same colour on every page it appears on.
+// A card is white, with the figure in near-black and its tone carried by the
+// tinted icon plate - so a row of them reads as figures first and colours
+// second. A card that is switched on takes an outline and a wash of its own
+// tone and its plate fills solid, so the active choice is unmistakable against
+// its white neighbours. StatCard, the Statistics tiles and their foot strips,
+// and the Dashboard's KPIs all read this table, so a tone means the same
+// colour on every page it appears on.
 //
 // `surface` is the resting card and `hover` is added only when the card is a
 // button - a passive figure shouldn't respond to the pointer. `plate` is the
-// icon chip, solid at full strength because it is small enough to carry it.
-// Slate is the neutral one: a white card, for figures that are "the rest".
+// icon chip at rest and `solid` the same chip on an active card. `accent` is
+// the tone as text, dark enough to read on white and on the active wash.
 //
 // Full class strings, never assembled from the tone name: Tailwind only
 // generates the classes it can find written out in the source.
 export const STAT_TONES = {
   brand: {
-    active: 'border-brand-600 bg-brand-600',
-    surface: 'border-brand-100 bg-brand-50/70',
-    hover: 'hover:bg-brand-50',
-    plate: 'bg-brand-600',
-    label: 'text-brand-700/80',
-    value: 'text-brand-700',
+    active: 'border-brand-600 bg-brand-50 ring-1 ring-inset ring-brand-600',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-brand-300 hover:bg-brand-50/40',
+    plate: 'bg-brand-50 text-brand-600',
+    solid: 'bg-brand-600 text-white',
+    accent: 'text-brand-700',
   },
   blue: {
-    active: 'border-blue-600 bg-blue-600',
-    surface: 'border-blue-100 bg-blue-50/70',
-    hover: 'hover:bg-blue-50',
-    plate: 'bg-blue-600',
-    label: 'text-blue-700/80',
-    value: 'text-blue-700',
+    active: 'border-blue-600 bg-blue-50 ring-1 ring-inset ring-blue-600',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-blue-300 hover:bg-blue-50/40',
+    plate: 'bg-blue-50 text-blue-600',
+    solid: 'bg-blue-600 text-white',
+    accent: 'text-blue-700',
   },
   emerald: {
-    active: 'border-emerald-600 bg-emerald-600',
-    surface: 'border-emerald-100 bg-emerald-50/70',
-    hover: 'hover:bg-emerald-50',
-    plate: 'bg-emerald-600',
-    label: 'text-emerald-700/80',
-    value: 'text-emerald-700',
+    active: 'border-emerald-600 bg-emerald-50 ring-1 ring-inset ring-emerald-600',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-emerald-300 hover:bg-emerald-50/40',
+    plate: 'bg-emerald-50 text-emerald-600',
+    solid: 'bg-emerald-600 text-white',
+    accent: 'text-emerald-700',
   },
   amber: {
-    active: 'border-amber-500 bg-amber-500',
-    surface: 'border-amber-100 bg-amber-50/70',
-    hover: 'hover:bg-amber-50',
-    plate: 'bg-amber-500',
-    label: 'text-amber-700/80',
-    value: 'text-amber-700',
+    active: 'border-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-700',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-amber-300 hover:bg-amber-50/40',
+    plate: 'bg-amber-50 text-amber-700',
+    solid: 'bg-amber-700 text-white',
+    accent: 'text-amber-800',
   },
   orange: {
-    active: 'border-orange-600 bg-orange-600',
-    surface: 'border-orange-100 bg-orange-50/70',
-    hover: 'hover:bg-orange-50',
-    plate: 'bg-orange-600',
-    label: 'text-orange-700/80',
-    value: 'text-orange-700',
+    active: 'border-orange-700 bg-orange-50 ring-1 ring-inset ring-orange-700',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-orange-300 hover:bg-orange-50/40',
+    plate: 'bg-orange-50 text-orange-700',
+    solid: 'bg-orange-700 text-white',
+    accent: 'text-orange-800',
   },
   violet: {
-    active: 'border-violet-600 bg-violet-600',
-    surface: 'border-violet-100 bg-violet-50/70',
-    hover: 'hover:bg-violet-50',
-    plate: 'bg-violet-600',
-    label: 'text-violet-700/80',
-    value: 'text-violet-700',
+    active: 'border-violet-600 bg-violet-50 ring-1 ring-inset ring-violet-600',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-violet-300 hover:bg-violet-50/40',
+    plate: 'bg-violet-50 text-violet-600',
+    solid: 'bg-violet-600 text-white',
+    accent: 'text-violet-700',
   },
   rose: {
-    active: 'border-rose-600 bg-rose-600',
-    surface: 'border-rose-100 bg-rose-50/70',
-    hover: 'hover:bg-rose-50',
-    plate: 'bg-rose-600',
-    label: 'text-rose-700/80',
-    value: 'text-rose-700',
+    active: 'border-rose-600 bg-rose-50 ring-1 ring-inset ring-rose-600',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-rose-300 hover:bg-rose-50/40',
+    plate: 'bg-rose-50 text-rose-600',
+    solid: 'bg-rose-600 text-white',
+    accent: 'text-rose-700',
   },
   cyan: {
-    active: 'border-cyan-600 bg-cyan-600',
-    surface: 'border-cyan-100 bg-cyan-50/70',
-    hover: 'hover:bg-cyan-50',
-    plate: 'bg-cyan-600',
-    label: 'text-cyan-700/80',
-    value: 'text-cyan-700',
+    active: 'border-cyan-700 bg-cyan-50 ring-1 ring-inset ring-cyan-700',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-cyan-300 hover:bg-cyan-50/40',
+    plate: 'bg-cyan-50 text-cyan-700',
+    solid: 'bg-cyan-700 text-white',
+    accent: 'text-cyan-800',
   },
   red: {
-    active: 'border-red-600 bg-red-600',
-    surface: 'border-red-100 bg-red-50/70',
-    hover: 'hover:bg-red-50',
-    plate: 'bg-red-600',
-    label: 'text-red-700/80',
-    value: 'text-red-700',
+    active: 'border-red-600 bg-red-50 ring-1 ring-inset ring-red-600',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-red-300 hover:bg-red-50/40',
+    plate: 'bg-red-50 text-red-600',
+    solid: 'bg-red-600 text-white',
+    accent: 'text-red-700',
   },
   slate: {
-    active: 'border-slate-600 bg-slate-600',
-    surface: 'border-slate-200 bg-white',
-    hover: 'hover:bg-slate-50',
-    plate: 'bg-slate-500',
-    label: 'text-slate-500',
-    value: 'text-slate-700',
+    active: 'border-slate-600 bg-slate-50 ring-1 ring-inset ring-slate-600',
+    surface: 'border-slate-200 bg-white shadow-sm',
+    hover: 'hover:border-slate-300 hover:bg-slate-50/40',
+    plate: 'bg-slate-100 text-slate-600',
+    solid: 'bg-slate-600 text-white',
+    accent: 'text-slate-700',
   },
 }
 

@@ -125,8 +125,8 @@ function SectionCard({ section, tone, canConfigure, onEdit, onDelete, isDeleting
 // Induction/Foundation switch in the header - same two things being chosen
 // between, so it should not be a differently-shaped control.
 const TABS = [
-  { key: 'induction', label: 'Induction Call Form', active: 'bg-white text-brand-700 shadow-sm' },
-  { key: 'foundation', label: 'Foundation Call Form', active: 'bg-white text-violet-700 shadow-sm' },
+  { key: 'induction', label: 'Induction Call Form', active: 'text-brand-700' },
+  { key: 'foundation', label: 'Foundation Call Form', active: 'text-violet-700' },
 ]
 
 // A Section Admin sees both tabs too - the Induction link to share, and only

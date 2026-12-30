@@ -1,4 +1,4 @@
-import { ChartLine, ChartPie, LayoutGrid, Percent, SquareStack } from 'lucide-react'
+import { ChartLine, ChartPie, LayoutGrid, Percent, SquareStack, UserX } from 'lucide-react'
 import { DonutChart } from '@/components/analytics/DonutChart'
 import { RateBars } from '@/components/analytics/RateBars'
 import { OutcomeStack } from '@/components/analytics/OutcomeStack'
@@ -8,12 +8,13 @@ import { colorByEntity } from '@/constants/analyticsPalette'
 import { shortMoney } from '@/constants/statisticsBoards'
 
 /**
- * One breakdown, read four different ways - four analytics, not four drawings
- * of the same count.
+ * One breakdown, read several different ways - separate analytics, not several
+ * drawings of the same count.
  *
  *   Intake       how many sit under each value, and their share of the whole
  *   Conversion   the rate each value turns into the good outcome - which one
  *                actually works, which the headcount can't say
+ *   Quit rate    the rate each value loses people (Foundation)
  *   Outcomes     where each value's people ended up: converted, still open,
  *                or lost - the mix behind the rate
  *   Money /      what each value brought in (Foundation), or its share of all
@@ -37,7 +38,7 @@ import { shortMoney } from '@/constants/statisticsBoards'
  * is drawn it takes the full width: a line is read along its length.
  */
 function visualsForBoard(board) {
-  const [good] = board.outcomes
+  const [good, bad] = board.outcomes
   return [
     // `reads` is the caption at the right of each cell - the question that
     // view answers.
@@ -48,9 +49,20 @@ function visualsForBoard(board) {
       icon: Percent,
       reads: `${good.rateLabel} per value, vs overall`,
     },
+    ...(board.quitRate
+      ? [{ value: 'quit', label: 'Quit percentage', icon: UserX, reads: `${bad.rateLabel} per value, vs overall` }]
+      : []),
     { value: 'outcomes', label: 'Outcome mix', icon: SquareStack, reads: 'Where each value ended up' },
     board.money
-      ? { value: 'money', label: `${board.money.label} amount`, icon: LayoutGrid, reads: 'Area is the money' }
+      ? // Full width where the quit rate is drawn too: five cells would
+        // otherwise leave a hole at the end of the grid.
+        {
+          value: 'money',
+          label: `${board.money.label} amount`,
+          icon: LayoutGrid,
+          reads: 'Area is the money',
+          wide: board.quitRate,
+        }
       : { value: 'conversions', label: 'Share of conversions', icon: LayoutGrid, reads: `Area is ${good.label.toLowerCase()}` },
     // See above: temporal dimensions only.
     {
@@ -85,7 +97,7 @@ export function visualsFor(dimension, board) {
 }
 
 /**
- * The four views of one breakdown, in a 2x2 grid.
+ * The views of one breakdown, in a two-column grid.
  *
  * Each cell is a framed, captioned card of its own. The frame is doing real
  * work at this density - four charts loose in one panel read as one enormous
@@ -130,7 +142,7 @@ export function BreakdownGrid({ visuals, items, unit, ordered, board, ...shared 
             }`}
           >
             <figcaption className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-3 py-2">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
                 <visual.icon
                   className="h-3.5 w-3.5 shrink-0 text-slate-400"
                   strokeWidth={2.2}
@@ -168,7 +180,7 @@ export function BreakdownGrid({ visuals, items, unit, ordered, board, ...shared 
 
       {unfiled.length > 0 && (
         <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-          <span className="mr-1.5 font-bold uppercase tracking-wide text-slate-400">
+          <span className="mr-1.5 font-semibold text-slate-500">
             No {unit.toLowerCase()} yet
           </span>
           {unfiled.map((item) => item.value).join(' · ')}
@@ -188,8 +200,11 @@ export function BreakdownVisual({ view, items, unit, empty, measure, ordered, bo
     : items
 
   const shared = { items, measure, selected, onSelect, emptyMessage: empty }
-  const [good] = board.outcomes
+  const [good, bad] = board.outcomes
 
+  if (view === 'quit') {
+    return <RateBars {...shared} numeratorKey={bad.key} noun={bad.label.toLowerCase()} />
+  }
   if (view === 'conversion') {
     return <RateBars {...shared} numeratorKey={good.key} noun={good.rateLabel.toLowerCase()} />
   }
