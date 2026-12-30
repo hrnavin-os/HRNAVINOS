@@ -38,9 +38,30 @@ export const myPortalService = {
     })
     return data
   },
+  // A class recording of the student's batch, from the course page. The link
+  // is handed out (and counted as opened) only once the course is approved.
+  openRecording: async (sessionId) => {
+    const { data } = await apiClient.post(`/my/student/classes/${sessionId}/recording`)
+    return data.url
+  },
+  // Ticks a recorded lesson of the course as done (or not). Returns the page.
+  setLessonCompleted: async (lessonId, completed) => {
+    const { data } = await apiClient.put(`/my/student/lessons/${lessonId}/progress`, { completed })
+    return data
+  },
   invoicePdf: async (index) => {
     const response = await apiClient.get(`/my/student/payments/${index}/invoice.pdf`, { responseType: 'blob' })
     return blobDownload(response, 'invoice.pdf')
+  },
+
+  // The one Certification Course and one Value-Added Program a plan with a
+  // choice comes with. Once only. Returns the page.
+  chooseProgramChoices: async ({ certification, valueAdded }) => {
+    const { data } = await apiClient.post('/my/student/program-choices', {
+      certification,
+      value_added: valueAdded,
+    })
+    return data
   },
 
   // My Profile: every section the student types in. Documents go separately.
@@ -55,6 +76,18 @@ export const myPortalService = {
     const { data } = await apiClient.post('/my/student/profile/documents', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
+    return data
+  },
+  uploadPhoto: async (file) => {
+    const form = new FormData()
+    form.append('file', file)
+    const { data } = await apiClient.post('/my/student/profile/photo', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data
+  },
+  removePhoto: async () => {
+    const { data } = await apiClient.delete('/my/student/profile/photo')
     return data
   },
   removeDocument: async (index) => {

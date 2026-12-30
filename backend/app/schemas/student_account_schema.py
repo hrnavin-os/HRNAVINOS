@@ -19,8 +19,9 @@ from app.models.student import (
     StudentPersonalInfo,
     StudentProfessional,
     StudentProfile,
+    StudentProgramChoices,
 )
-from app.schemas.student_portal_schema import StudentPaymentSummary, StudentPaymentType
+from app.schemas.student_portal_schema import PublicClass, StudentPaymentSummary, StudentPaymentType
 
 # "full" buys the course on its single-shot plan, "two_shot" on its two
 # halves a month apart, "emi" on its weekly EMI plan.
@@ -98,6 +99,81 @@ class MyCourse(BaseModel):
     payment_plan: PaymentPlanOption | None = None
 
 
+class StudentCourseResource(BaseModel):
+    kind: Literal["file", "link"]
+    title: str
+    url: str
+
+
+class StudentCourseLesson(BaseModel):
+    """A recorded lesson of the student's course, with whether they have
+    marked it complete. Draft lessons are never sent."""
+
+    id: uuid.UUID
+    title: str
+    description: str | None
+    video_url: str | None
+    duration_seconds: int | None
+    resources: list[StudentCourseResource]
+    completed: bool
+
+
+class StudentCourseModule(BaseModel):
+    id: uuid.UUID
+    title: str
+    lessons: list[StudentCourseLesson]
+
+
+class StudentCourseContent(BaseModel):
+    """The program's course page and curriculum, as the student sees it."""
+
+    subtitle: str | None
+    thumbnail_url: str | None
+    intro_video_url: str | None
+    level: str | None
+    language: str | None
+    learning_outcomes: list[str]
+    requirements: list[str]
+    modules: list[StudentCourseModule]
+    lessons_total: int
+    lessons_completed: int
+
+
+class LessonProgressUpdate(BaseModel):
+    completed: bool = True
+
+
+class ProgramChoiceCourse(BaseModel):
+    code: str
+    title: str
+    description: str
+
+
+class ProgramChoiceOption(BaseModel):
+    """One of the two lists, the Certification Courses or the Value-Added
+    Programs, with the courses on it. The student picks one from each."""
+
+    code: str
+    title: str
+    description: str
+    includes: list[ProgramChoiceCourse]
+
+
+class ProgramChoiceState(BaseModel):
+    """The Certification Course and Value-Added Program choice, on a plan
+    that comes with one of each (see app/services/program_choices.py)."""
+
+    # Still to be made: the portal shows the choice before anything else.
+    pending: bool
+    options: list[ProgramChoiceOption]
+    chosen: StudentProgramChoices | None = None
+
+
+class ProgramChoiceRequest(BaseModel):
+    certification: str = Field(min_length=1, max_length=64)
+    value_added: str = Field(min_length=1, max_length=64)
+
+
 class StudentAccountResponse(BaseModel):
     id: uuid.UUID
     name: str
@@ -118,8 +194,19 @@ class StudentAccountResponse(BaseModel):
     can_buy: bool
     payments: StudentPaymentSummary | None
     next_payment: NextPayment | None
+    # Their batch's classes, the lessons of the course page. Empty until the
+    # bought course is approved by both Finance and the Operation Coordinator.
+    classes: list[PublicClass] = []
+    # The program's recorded course: its introduction and its modules of
+    # lessons. Like `classes`, None until the course is approved.
+    course_content: StudentCourseContent | None = None
     # What the student has filled in on My Profile.
     profile: StudentProfile = StudentProfile()
+    # Their profile picture, served from /uploads; None until they add one.
+    photo_url: str | None = None
+    # None unless their plan comes with a Certification Course and
+    # Value-Added Program of their choice.
+    program_choice: ProgramChoiceState | None = None
 
 
 class StudentProfileUpdate(BaseModel):

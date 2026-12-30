@@ -9,6 +9,7 @@ import pytest
 from app.core.security import hash_password
 from app.database.demo_accounts import DEMO_BATCH, seed_demo_accounts
 from app.models.batch import Batch
+from app.models.class_session import ClassSession
 from app.models.enums import LeadStatus, NotificationCategory
 from app.models.lead import Lead
 from app.models.notification import Notification
@@ -160,6 +161,12 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     assert entry["proof_urls"]
     assert page["next_payment"] is None
     assert page["my_courses"][0]["approval_status"] == "awaiting_approval"
+    # The course page's classes and recordings wait for both approvals.
+    assert page["classes"] == []
+    demo_class = await ClassSession.find_one({"batch_id": (await Student.find_one({"email": STUDENT})).batch_id})
+    await demo_class.set({"recording_url": "https://drive.google.com/file/d/demo-recording/view"})
+    recording_url = f"{MY}/student/classes/{demo_class.id}/recording"
+    assert (await demo.post(recording_url, headers=student)).status_code == 403
 
     student_record = await Student.find_one({"email": STUDENT})
     lead = await Lead.get(student_record.purchase_lead_id)
@@ -199,6 +206,13 @@ async def test_full_payment_to_invoice(demo, uploads, auth_headers):
     assert mine["confirmed"] is True
     assert mine["approval_status"] == "approved"
     assert float(mine["paid_percent"]) == 100
+    # Now the course is open: its lessons are the batch's classes.
+    assert [c["sequence"] for c in page["classes"]] == [1, 2]
+    opened = await demo.post(recording_url, headers=student)
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["url"] == "https://drive.google.com/file/d/demo-recording/view"
+    page = (await demo.get(f"{MY}/student", headers=student)).json()
+    assert next(c for c in page["classes"] if c["id"] == str(demo_class.id))["watched"] is True
     assert entry["invoice_available"] is True
     invoice = await demo.get(invoice_url, headers=student)
     assert invoice.status_code == 200, invoice.text
@@ -376,5 +390,23 @@ async def test_student_fills_in_their_profile(demo, uploads):
     assert removed.json()["profile"]["documents"] == []
     assert (await demo.delete(f"{MY}/student/profile/documents/0", headers=student)).status_code == 404
 
+    # The profile picture: an image only, saved under its type's extension.
+    assert page["photo_url"] is None
+    photo = await demo.post(
+        f"{MY}/student/profile/photo", headers=student, files={"file": ("me.html", PNG, "image/png")}
+    )
+    assert photo.status_code == 200, photo.text
+    assert photo.json()["photo_url"].startswith("/uploads/students/photos/")
+    assert photo.json()["photo_url"].endswith(".png")
+    assert (await demo.get(f"{MY}/student", headers=student)).json()["photo_url"] == photo.json()["photo_url"]
+    not_an_image = await demo.post(
+        f"{MY}/student/profile/photo", headers=student, files={"file": ("me.pdf", b"%PDF-1.4", "application/pdf")}
+    )
+    assert not_an_image.status_code == 400
+    cleared = await demo.delete(f"{MY}/student/profile/photo", headers=student)
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["photo_url"] is None
+
     teacher = await login(demo, TEACHER)
+    assert (await demo.delete(f"{MY}/student/profile/photo", headers=teacher)).status_code == 403
     assert (await demo.put(f"{MY}/student/profile", headers=teacher, json={})).status_code == 403

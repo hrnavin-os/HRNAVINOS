@@ -2,8 +2,9 @@ import { apiClient } from '@/services/apiClient'
 import { tokenStorage } from '@/utils/tokenStorage'
 
 export const authService = {
-  async login(email, password) {
-    const { data } = await apiClient.post('/auth/login', { email, password })
+  // portal: 'student' from the Student login page, which signs in students only.
+  async login(email, password, { portal } = {}) {
+    const { data } = await apiClient.post('/auth/login', portal ? { email, password, portal } : { email, password })
     tokenStorage.setTokens(data)
     return data
   },

@@ -2,7 +2,12 @@
 import uuid
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+# The course page and curriculum go in and come out exactly as stored.
+from app.models.program import ProgramCourse  # noqa: F401  (re-exported for the routes)
 
 
 class ProgramCreate(BaseModel):
@@ -38,3 +43,14 @@ class ProgramResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+# What an upload from the course editor is: a lesson or introduction video, a
+# handout attached to a lesson, or the course's thumbnail image.
+CourseUploadKind = Literal["video", "file", "image"]
+
+
+class CourseUploadResponse(BaseModel):
+    url: str
+    file_name: str | None
+    size: int | None

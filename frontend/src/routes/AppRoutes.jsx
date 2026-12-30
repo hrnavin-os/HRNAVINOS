@@ -4,6 +4,7 @@ import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { PortalLayout } from '@/layouts/PortalLayout'
 import { ProtectedRoute } from '@/routes/ProtectedRoute'
 import { LoginPage } from '@/pages/auth/LoginPage'
+import { StudentLoginPage } from '@/pages/auth/StudentLoginPage'
 import { HomeRoute } from '@/routes/HomeRoute'
 import { LeadsPage } from '@/pages/leads/LeadsPage'
 import { StatisticsPage } from '@/pages/statistics/StatisticsPage'
@@ -12,10 +13,11 @@ import { FoundationFormPage } from '@/pages/public/FoundationFormPage'
 import { InductionFormPage } from '@/pages/public/InductionFormPage'
 import { StudentLinkPage } from '@/pages/public/StudentLinkPage'
 import { StudentPortalPage } from '@/pages/studentPortal/StudentPortalPage'
+import { OnboardedStudentsPage } from '@/pages/onboardedStudents/OnboardedStudentsPage'
 import { StudentPortalLayout } from '@/layouts/StudentPortalLayout'
 import { HomePage as StudentHomePage } from '@/pages/portal/student/HomePage'
-import { DiscoverPage } from '@/pages/portal/student/DiscoverPage'
 import { MyCoursesPage } from '@/pages/portal/student/MyCoursesPage'
+import { CoursePage } from '@/pages/portal/student/CoursePage'
 import { ProfilePage } from '@/pages/portal/student/ProfilePage'
 import { CertificatePage } from '@/pages/portal/student/CertificatePage'
 import { OrdersPage } from '@/pages/portal/student/OrdersPage'
@@ -51,6 +53,8 @@ export function AppRoutes() {
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
       </Route>
+      {/* The Student Portal's own sign-in: the address on a lead's Credentials tab. */}
+      <Route path="/studentlogin" element={<StudentLoginPage />} />
 
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
       <Route path="/foundation-form" element={<FoundationFormPage />} />
@@ -71,8 +75,8 @@ export function AppRoutes() {
         <Route path="/my/student" element={<StudentPortalLayout />}>
           <Route index element={<Navigate to="home" replace />} />
           <Route path="home" element={<StudentHomePage />} />
-          <Route path="discover" element={<DiscoverPage />} />
           <Route path="courses" element={<MyCoursesPage />} />
+          <Route path="courses/:code" element={<CoursePage />} />
           <Route path="certificate" element={<CertificatePage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="profile" element={<ProfilePage />} />
@@ -151,6 +155,11 @@ export function AppRoutes() {
               their own section's students, which the API enforces. */}
           <Route element={<ProtectedRoute permission={PERMISSIONS.INDUCTION_ATTENDANCE_VIEW} />}>
             <Route path="/polls" element={<InductionAttendancePage key="polls" only="polls" />} />
+          </Route>
+          {/* The Attendance Coordinator's Students menu. Not blockScoped: the
+              API narrows a section-scoped role to its own section. */}
+          <Route element={<ProtectedRoute permission={PERMISSIONS.ONBOARDED_STUDENTS_VIEW} />}>
+            <Route path="/onboarded-students" element={<OnboardedStudentsPage />} />
           </Route>
           {/* blockScoped like its nav entry: a batch is drawn from every
               section, so it isn't a Section Admin's to run. */}

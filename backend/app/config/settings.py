@@ -136,6 +136,10 @@ class Settings(BaseSettings):
     STORAGE_BACKEND: Literal["local", "s3"] = "local"
     UPLOAD_DIR: str = "app/uploads"
     MAX_UPLOAD_SIZE_MB: int = 10
+    # Course lesson videos, uploaded from the program editor. The reverse
+    # proxy in front of the API must allow bodies this large on that route
+    # (see deployment/nginx and frontend/nginx.conf).
+    MAX_VIDEO_UPLOAD_SIZE_MB: int = 500
 
     # AWS S3 (used when STORAGE_BACKEND=s3)
     AWS_ACCESS_KEY_ID: str | None = None

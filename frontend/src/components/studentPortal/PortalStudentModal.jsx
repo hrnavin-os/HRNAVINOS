@@ -338,6 +338,26 @@ function PaymentsWithActions({ student, onChanged }) {
   )
 }
 
+/** The student's Student Portal login: what they sign in with, or why they
+ * can't. */
+function PortalLoginLine({ login }) {
+  const tone = login.state === 'active' ? 'green' : login.state === 'closed' ? 'red' : 'amber'
+  const label = login.state === 'active' ? 'Active' : login.state === 'closed' ? 'Closed (Lost)' : 'No login'
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+      <span className="font-medium text-slate-800">Portal login</span>
+      <Badge tone={tone}>{label}</Badge>
+      {login.email && <span className="font-mono">{login.email}</span>}
+      {login.email && login.password_is_mobile !== null && (
+        <span className="text-slate-500">
+          {login.password_is_mobile ? 'Password: their mobile number' : 'Password: set by the student'}
+        </span>
+      )}
+      {login.note && <span className="text-slate-500">{login.note}</span>}
+    </div>
+  )
+}
+
 /** One student: their terms signature, their private link, and every class. */
 export function PortalStudentModal({ studentId, canMark, canManage, onClose }) {
   const refresh = usePortalRefresh()
@@ -372,6 +392,7 @@ export function PortalStudentModal({ studentId, canMark, canManage, onClose }) {
               {titleCase(student.status)}
             </Badge>
           </div>
+          {student.portal_login && <PortalLoginLine login={student.portal_login} />}
           <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
             Attendance <PercentBadge percent={student.totals.percent} />
             <span className="text-xs text-slate-500">

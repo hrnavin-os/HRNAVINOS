@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardCheck, Copy, ExternalLink, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { TabStrip } from '@/components/ui/TabStrip'
@@ -152,6 +153,7 @@ function FoundationCallForm() {
   const { user, hasPermission } = useAuth()
   const canConfigure = hasPermission(PERMISSIONS.FORM_COLLECTION_CONFIGURE)
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
   const queryClient = useQueryClient()
 
   const { data: config, isLoading, error } = useQuery({
@@ -169,9 +171,18 @@ function FoundationCallForm() {
     onSuccess: (updated) => queryClient.setQueryData(['foundation-form-config'], updated),
   })
 
-  function handleDelete(section) {
-    if (!window.confirm(`Delete "${section.label}"? Its public link will stop working immediately.`)) return
-    deleteSectionMutation.mutate(section.code)
+  async function handleDelete(section) {
+    const confirmed = await confirm({
+      title: 'Delete form?',
+      message: (
+        <p>
+          <span className="font-medium text-slate-800">“{section.label}”</span> will be deleted. Its public link will
+          stop working immediately.
+        </p>
+      ),
+      confirmLabel: 'Delete form',
+    })
+    if (confirmed) deleteSectionMutation.mutate(section.code)
   }
 
   if (isLoading) return <LoadingSpinner />
@@ -225,6 +236,7 @@ function FoundationCallForm() {
       </div>
 
       {isEditOpen && <FormCollectionEditModal onClose={() => setIsEditOpen(false)} />}
+      {confirmDialog}
     </div>
   )
 }

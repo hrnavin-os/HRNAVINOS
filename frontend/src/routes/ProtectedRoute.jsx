@@ -15,7 +15,9 @@ export function ProtectedRoute({ permission, blockScoped, roles }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />
+    // A student's pages send a signed-out visitor to the Student login.
+    const signIn = roles?.includes('Student') ? '/studentlogin' : '/login'
+    return <Navigate to={signIn} state={{ from: location }} replace />
   }
 
   if (permission && !hasPermission(permission)) {

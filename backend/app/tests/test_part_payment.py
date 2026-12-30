@@ -32,7 +32,7 @@ async def planned_lead(client, auth_headers, plan: str = "single_shot") -> str:
         json={
             "name": "Sha Prasanna",
             "phone": "7395818457",
-            "program_interest": "recruitment_internship",
+            "program_interest": "only_recruitment",
             "payment_plan": plan,
         },
     )
@@ -180,7 +180,7 @@ async def test_changing_the_plan_keeps_what_was_paid(client, auth_headers, uploa
     response = await client.post(
         f"/api/v1/leads/{lead_id}/plan",
         headers=auth_headers,
-        json={"program_interest": "recruitment_internship", "payment_plan": "two_shot"},
+        json={"program_interest": "only_recruitment", "payment_plan": "two_shot"},
     )
 
     assert response.status_code == 200, response.text

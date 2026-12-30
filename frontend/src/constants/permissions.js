@@ -48,6 +48,10 @@ export const PERMISSIONS = {
   STUDENT_PORTAL_MARK: 'student_portal.mark',
   STUDENT_PORTAL_MANAGE: 'student_portal.manage',
 
+  // The Attendance Coordinator's Students menu: the Onboarded students, with
+  // a read-only popup of their details, course, fees and course progress.
+  ONBOARDED_STUDENTS_VIEW: 'onboarded_students.view',
+
   LEADS_VIEW: 'leads.view',
   LEADS_CREATE: 'leads.create',
   LEADS_UPDATE: 'leads.update',

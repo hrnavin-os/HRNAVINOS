@@ -15,6 +15,7 @@ from pymongo.errors import DuplicateKeyError
 from app.database.base import BaseDocument, utcnow
 from app.database.demo_accounts import seed_demo_accounts, seed_demo_payment
 from app.models.audit_log import AuditLog
+from app.models.foundation_form_config import FoundationFormConfig
 from app.models.enums import LeadStatus, PaymentEntryKind
 from app.models.induction_entry import InductionEntry
 from app.models.lead import Lead, PaymentInstallment
@@ -22,6 +23,7 @@ from app.models.permission import Permission
 from app.models.role import Role
 from app.models.user import User
 from app.permissions.permission_codes import all_permission_definitions
+from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
 from app.permissions.role_definitions import (
     ADMIN_TEAM_DESIGNATIONS,
     ADMIN_TEAM_ROLES,
@@ -29,6 +31,7 @@ from app.permissions.role_definitions import (
     RETIRED_ADMIN_ROLE,
     ROLE_SCOPED_SECTION,
 )
+from app.services.foundation_form_pricing import PRICING
 from app.services.payment_ledger import RECEIVED_KINDS, to_ledger
 from app.utils.phone import normalize_phone
 
@@ -682,12 +685,58 @@ async def move_partially_paid_to_token_amount() -> int:
     return moved
 
 
+COURSE_FEES_MIGRATION = "course_fees_2026_12"
+
+
+async def apply_course_fees_2026_12() -> bool:
+    """The December 2026 course fee table goes into the live pricing, once.
+
+    Prices live in the FoundationFormConfig document, not in code, so the new
+    seed values in foundation_form_pricing.PRICING only reach a fresh install.
+    This writes them into an existing one: for each of the three original
+    pricing categories, the category fees and every plan's summary, after
+    placement fee and installment amounts. Labels are left as they are, and so
+    is any category or plan an admin added. Leads keep the fee they already
+    chose - their payment collection was priced when they picked the plan.
+
+    Once, recorded in `migrations`: after that an admin's edits in Admin >
+    Programs are the prices, and a restart never puts these back over them.
+    """
+    migrations = FoundationFormConfig.get_motor_collection().database["migrations"]
+    if await migrations.find_one({"_id": COURSE_FEES_MIGRATION}):
+        return False
+    config = await FoundationFormConfig.find_one({})
+    changed = False
+    if config is not None:
+        for category in config.categories:
+            seed = PRICING.get(category.code)
+            if seed is None:
+                continue
+            category.training_fee = seed["training_fee"]
+            category.after_placement_fee = seed["after_placement_fee"]
+            seed_plans = {option.value: data for option, data in seed["plans"].items()}
+            for plan in category.plans:
+                seed_plan = seed_plans.get(plan.value)
+                if seed_plan is None:
+                    continue
+                plan.summary = seed_plan["summary"]
+                plan.after_placement = seed_plan["after_placement"]
+                plan.amounts = [Decimal(amount) for amount in seed_plan["amounts"]]
+            changed = True
+        if changed:
+            await FoundationFormConfigRepository().save(config)
+    await migrations.insert_one({"_id": COURSE_FEES_MIGRATION, "applied_at": utcnow()})
+    return changed
+
+
 async def run_startup_backfills() -> None:
     # First: until it has run, a lead still in Partially Paid can't be read by
     # the backfills that load a Lead.
     moved = await move_partially_paid_to_token_amount()
     if moved:
         logger.info("Moved %d leads into Token Amount or out of the retired Partially Paid stage.", moved)
+    if await apply_course_fees_2026_12():
+        logger.info("Applied the December 2026 course fees to the program pricing.")
     approved = await backfill_finance_approvals()
     if approved:
         logger.info("Recorded the finance approval on %d leads already past it.", approved)

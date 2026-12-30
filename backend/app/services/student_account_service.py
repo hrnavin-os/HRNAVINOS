@@ -13,17 +13,19 @@ From there everything is the existing flow:
 Finance's first approval moves the lead to Batch Confirmation, and the
 enrolment sync links it to this student by email.
 """
+import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 
 from fastapi import UploadFile
 
-from app.exceptions.base import BadRequestError, NotFoundError
+from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError
 from app.models.batch import Batch
 from app.models.class_session import ClassSession
 from app.models.enums import InstallmentPaymentMode, LeadSource, LeadStatus, PaymentPlanOption
 from app.models.foundation_form_config import FoundationFormCategory, FoundationFormPlan
 from app.models.lead import Lead
+from app.models.program import Program
 from app.database.base import utcnow
 from app.models.student import Student, StudentDocument, StudentLinks, StudentProfile
 from app.models.tutor import Tutor
@@ -39,8 +41,13 @@ from app.schemas.student_account_schema import (
     CourseProgram,
     MyCourse,
     NextPayment,
+    ProgramChoiceRequest,
     PurchaseRequest,
     StudentAccountResponse,
+    StudentCourseContent,
+    StudentCourseLesson,
+    StudentCourseModule,
+    StudentCourseResource,
     StudentProfileUpdate,
 )
 from app.services.storage_service import StorageService
@@ -48,9 +55,11 @@ from app.schemas.student_portal_schema import StudentPaymentSummary
 from app.services.class_attendance_service import local_today
 from app.services.lead_service import LeadService
 from app.services.payment_ledger import GST_RATE, gst_on
+from app.services.program_choices import ProgramChoiceService
 from app.services.attendance_board_service import AttendanceBoardService
 from app.services.student_payment_service import StudentPaymentService
 from app.services.student_portal_service import StudentPortalService
+from app.services.student_login_service import LOST_MESSAGE, is_lost
 
 PLAN_FOR_OPTION = {
     "full": PaymentPlanOption.SINGLE_SHOT,
@@ -138,6 +147,10 @@ class StudentAccountService:
         student = await Student.find_one({"user_id": user.id, "is_deleted": False})
         if student is None:
             raise NotFoundError("No student record is linked to this login. Please contact the institute.")
+        # Marked Lost while signed in: the session ends on the next request,
+        # not when its token runs out.
+        if await is_lost(student):
+            raise UnauthorizedError(LOST_MESSAGE)
         return student
 
     # ---------- Courses ----------
@@ -241,6 +254,44 @@ class StudentAccountService:
             payment_plan=lead.payment_plan,
         )
 
+    @staticmethod
+    def course_content(program: Program, student: Student) -> StudentCourseContent:
+        """The program's course page and curriculum for this student: its
+        published lessons only, each with whether the student has completed
+        it. A module with nothing published is left out."""
+        course = program.course
+        done = set(student.completed_lessons)
+        modules = []
+        for module in course.modules:
+            lessons = [
+                StudentCourseLesson(
+                    id=lesson.id,
+                    title=lesson.title,
+                    description=lesson.description,
+                    video_url=lesson.video_url,
+                    duration_seconds=lesson.duration_seconds,
+                    resources=[StudentCourseResource(**resource.model_dump()) for resource in lesson.resources],
+                    completed=lesson.id in done,
+                )
+                for lesson in module.lessons
+                if lesson.is_published
+            ]
+            if lessons:
+                modules.append(StudentCourseModule(id=module.id, title=module.title, lessons=lessons))
+        lessons = [lesson for module in modules for lesson in module.lessons]
+        return StudentCourseContent(
+            subtitle=course.subtitle,
+            thumbnail_url=course.thumbnail_url,
+            intro_video_url=course.intro_video_url,
+            level=course.level,
+            language=course.language,
+            learning_outcomes=course.learning_outcomes,
+            requirements=course.requirements,
+            modules=modules,
+            lessons_total=len(lessons),
+            lessons_completed=sum(1 for lesson in lessons if lesson.completed),
+        )
+
     async def view(self, user: User) -> StudentAccountResponse:
         student = await self.student_for(user)
         lead = await self.payments.lead_of(student)
@@ -251,6 +302,13 @@ class StudentAccountService:
         courses = await self.courses()
         holds = self._holds_course(lead)
         terms = await AttendanceBoardService().get_document()
+        my_courses = [await self._my_course(lead, summary, batch, courses)] if holds else []
+        opened = any(course.approval_status == "approved" for course in my_courses)
+        program = (
+            await self.programs.get_by_value(lead.program_interest)
+            if opened and lead and lead.program_interest
+            else None
+        )
         return StudentAccountResponse(
             id=student.id,
             name=student.full_name,
@@ -264,12 +322,56 @@ class StudentAccountService:
             terms_title=terms.title,
             terms_body=terms.body,
             courses=courses,
-            my_courses=[await self._my_course(lead, summary, batch, courses)] if holds else [],
+            my_courses=my_courses,
             can_buy=not holds,
             payments=summary,
             next_payment=await self._next_payment(lead, summary),
+            classes=await StudentPortalService().classes_for(student, batch)
+            if opened and batch and student.terms
+            else [],
+            course_content=self.course_content(program, student) if program else None,
             profile=student.profile,
+            photo_url=user.avatar_url,
+            program_choice=await ProgramChoiceService().state(student, lead),
         )
+
+    async def choose_programs(self, user: User, data: ProgramChoiceRequest) -> StudentAccountResponse:
+        """The Certification Course or Value-Added Program a student on a
+        plan that comes with one of each picks, before the portal opens."""
+        student = await self.student_for(user)
+        await ProgramChoiceService().choose(student, await self.payments.lead_of(student), data)
+        return await self.view(user)
+
+    async def open_recording(self, user: User, session_id: uuid.UUID) -> str:
+        """A class recording, from the course page. Like the classes list it
+        is there only once the course is approved: the gate is here, not in
+        the page, which could be bypassed."""
+        student = await self.student_for(user)
+        lead = await self.payments.lead_of(student)
+        summary = await self.payments.summary(student, lead) if self._holds_course(lead) else None
+        if self.approval_status(summary) != "approved":
+            raise ForbiddenError("Your course opens once Finance and the Operation Coordinator approve your payment.")
+        return await StudentPortalService().open_recording_for(student, session_id)
+
+    async def set_lesson_completed(self, user: User, lesson_id: uuid.UUID, completed: bool) -> StudentAccountResponse:
+        """Ticks a recorded lesson of the student's course as done, or
+        unticks it. Only once the course is approved, and only a published
+        lesson of the student's own program."""
+        student = await self.student_for(user)
+        lead = await self.payments.lead_of(student)
+        summary = await self.payments.summary(student, lead) if self._holds_course(lead) else None
+        if self.approval_status(summary) != "approved":
+            raise ForbiddenError("Your course opens once Finance and the Operation Coordinator approve your payment.")
+        program = await self.programs.get_by_value(lead.program_interest) if lead.program_interest else None
+        lesson = next(
+            (entry for entry in (program.course.lessons() if program else []) if entry.id == lesson_id),
+            None,
+        )
+        if lesson is None or not lesson.is_published:
+            raise NotFoundError("Lesson not found.")
+        operator = "$addToSet" if completed else "$pull"
+        await Student.get_motor_collection().update_one({"_id": student.id}, {operator: {"completed_lessons": lesson_id}})
+        return await self.view(user)
 
     # ---------- My Profile ----------
 
@@ -305,6 +407,19 @@ class StudentAccountService:
             StudentDocument(label=label, url=url, file_name=(file.filename or "")[:255] or None, uploaded_at=utcnow()),
         ]
         await student.set({"profile.documents": [document.model_dump() for document in documents]})
+        return await self.view(user)
+
+    async def set_photo(self, user: User, file: UploadFile) -> StudentAccountResponse:
+        """The student's profile picture: an image, kept on their login so the
+        portal's header shows it too. A new one replaces the old."""
+        await self.student_for(user)
+        url = await StorageService().save_image(file, subdir="students/photos")
+        await user.set({"avatar_url": url})
+        return await self.view(user)
+
+    async def remove_photo(self, user: User) -> StudentAccountResponse:
+        await self.student_for(user)
+        await user.set({"avatar_url": None})
         return await self.view(user)
 
     async def remove_document(self, user: User, index: int) -> StudentAccountResponse:

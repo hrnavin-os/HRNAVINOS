@@ -22,6 +22,17 @@ const INSTALLMENT_LABELS = {
 const installmentLabel = (planValue, index) =>
   INSTALLMENT_LABELS[planValue]?.[index] ?? `Payment ${index + 1}`
 
+const planTotal = (plan) => (plan?.amounts ?? []).reduce((sum, amount) => sum + Number(amount ?? 0), 0)
+
+// What a student is charged for paying in full: the single-shot plan's
+// amounts added up, the same sum the Student Portal shows as the course price
+// (student_account_service._plan_offer). The category's training_fee is free
+// text that nothing charges from, so it can drift from this.
+const fullPrice = (category) => {
+  const plan = (category?.plans ?? []).find((p) => p.value === 'single_shot')
+  return plan ? planTotal(plan) : null
+}
+
 const statusBadge = (row) => (
   <Badge tone={row.is_active ? 'green' : 'slate'}>{row.is_active ? 'Active' : 'Inactive'}</Badge>
 )
@@ -48,7 +59,7 @@ function StatTile({ label, value }) {
 // three same-coloured boxes in a column read as one block otherwise.
 function PlanCard({ plan }) {
   const amounts = plan.amounts ?? []
-  const total = amounts.reduce((sum, amount) => sum + Number(amount ?? 0), 0)
+  const total = planTotal(plan)
 
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 border-l-4 border-l-brand-600 bg-white">
@@ -113,7 +124,10 @@ function ProgramDetail({ program, category }) {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <StatTile label="Training Fee" value={category.training_fee} />
+            <StatTile
+              label="Full Payment Price"
+              value={fullPrice(category) === null ? category.training_fee : formatCurrency(fullPrice(category))}
+            />
             <StatTile label="After Placement" value={category.after_placement_fee} />
           </div>
 
@@ -153,7 +167,16 @@ function ProgramCard({ row, category, actions }) {
       <div className="mt-auto pt-3">
         {category && (
           <p className="mb-2 text-xs text-slate-500">
-            Training fee <span className="font-medium text-slate-900">{category.training_fee}</span>
+            {fullPrice(category) === null ? (
+              <>
+                Training fee <span className="font-medium text-slate-900">{category.training_fee}</span>
+              </>
+            ) : (
+              <>
+                Price <span className="font-medium text-slate-900">{formatCurrency(fullPrice(category))}</span>{' '}
+                <span className="text-slate-400">full payment</span>
+              </>
+            )}
           </p>
         )}
         <div className="flex items-center justify-between border-t border-slate-100 pt-2">

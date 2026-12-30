@@ -31,6 +31,7 @@ async def login(request: Request, payload: LoginRequest) -> TokenResponse:
     return await service.authenticate(
         email=payload.email,
         password=payload.password,
+        portal=payload.portal,
         ip_address=_client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )

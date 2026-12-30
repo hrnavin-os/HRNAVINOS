@@ -66,6 +66,7 @@ from app.services.class_attendance_service import (
 from app.services.meet_attendance_service import MeetSyncError, format_meeting_code, normalize_meeting_code
 from app.services.storage_service import StorageService
 from app.services.student_enrollment_service import StudentEnrollmentService
+from app.services.student_login_service import StudentLoginService
 from app.services.student_payment_service import StudentPaymentService
 
 PORTAL_PATH = "/s/{token}"
@@ -407,6 +408,7 @@ class StudentPortalService:
             portal_path=portal_path(student),
             student_code=student.student_code,
             payments=await StudentPaymentService().summary(student),
+            portal_login=await StudentLoginService().status(student),
             totals=_totals(student.id, sessions, rows, today),
             sessions=[
                 StudentSessionRow(
@@ -849,25 +851,7 @@ class StudentPortalService:
         batch = await Batch.get(student.batch_id) if student.batch_id else None
         course = await Course.get(student.course_id) if student.course_id else None
 
-        classes: list[PublicClass] = []
-        if student.terms and batch:
-            sessions = await self._sessions_of(batch.id)
-            rows = await self._rows_for(sessions)
-            today = local_today()
-            for session in sessions:
-                row = rows.get((session.id, student.id))
-                classes.append(
-                    PublicClass(
-                        id=session.id,
-                        sequence=session.sequence,
-                        title=session.title,
-                        held_on=session.held_on,
-                        start_time=session.start_time,
-                        meet_url=_meet_url(session.meeting_code) if session.held_on >= today else None,
-                        has_recording=bool(session.recording_url),
-                        watched=bool(row and (row.recording_viewed_at or row.recording_opened_at)),
-                    )
-                )
+        classes = await self.classes_for(student, batch) if student.terms and batch else []
         return PublicPortalResponse(
             name=student.full_name,
             batch_name=batch.name if batch else None,
@@ -953,7 +937,35 @@ class StudentPortalService:
         """The recording's link, recorded as opened. Handed out here rather than
         printed on the page, so every open from the link is counted and the
         terms gate can't be stepped around by reading the page source."""
-        student = await self.by_token(token)
+        return await self.open_recording_for(await self.by_token(token), session_id)
+
+    async def classes_for(self, student: Student, batch: Batch) -> list[PublicClass]:
+        """The student's batch classes in order: the Meet link for one still
+        to come, and whether they have watched the recording of one held.
+        Shared by the private link and the logged-in portal's course page;
+        each caller decides whether the student may see them yet."""
+        sessions = await self._sessions_of(batch.id)
+        rows = await self._rows_for(sessions)
+        today = local_today()
+        classes: list[PublicClass] = []
+        for session in sessions:
+            row = rows.get((session.id, student.id))
+            classes.append(
+                PublicClass(
+                    id=session.id,
+                    sequence=session.sequence,
+                    title=session.title,
+                    held_on=session.held_on,
+                    start_time=session.start_time,
+                    meet_url=_meet_url(session.meeting_code) if session.held_on >= today else None,
+                    has_recording=bool(session.recording_url),
+                    watched=bool(row and (row.recording_viewed_at or row.recording_opened_at)),
+                )
+            )
+        return classes
+
+    async def open_recording_for(self, student: Student, session_id: uuid.UUID) -> str:
+        """One of the student's own batch recordings, recorded as opened."""
         if student.terms is None:
             raise ForbiddenError("Please agree to the Terms & Conditions first.")
         session = await ClassSession.get(session_id)

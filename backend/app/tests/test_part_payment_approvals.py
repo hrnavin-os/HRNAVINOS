@@ -198,7 +198,7 @@ async def planned_lead_awaiting(client, auth_headers) -> str:
         json={
             "name": "Harini",
             "phone": "6382857019",
-            "program_interest": "recruitment_internship",
+            "program_interest": "only_recruitment",
             "payment_plan": "single_shot",
         },
     )
@@ -284,7 +284,7 @@ async def test_awaiting_lists_first_and_later_payments_and_nobody_before_financi
         json={
             "name": "Early",
             "phone": "9000000001",
-            "program_interest": "recruitment_internship",
+            "program_interest": "only_recruitment",
             "payment_plan": "single_shot",
         },
     )

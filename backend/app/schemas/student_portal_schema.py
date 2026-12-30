@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.models.class_session import AttendedVia, LivePresence, UnmatchedAttendee
 from app.models.enums import BatchStatus, InstallmentPaymentMode, PaymentPlanOption, StudentStatus
+from app.models.student import StudentProgramChoices
 
 # "19:00" or "7:30". A display string, not a time - see ClassSession.start_time.
 START_TIME_PATTERN = r"^([01]?\d|2[0-3]):[0-5]\d$"
@@ -236,6 +237,29 @@ class StudentSessionRow(AttendanceFacts):
     held: bool
 
 
+class PortalLoginStatus(BaseModel):
+    """The student's Student Portal login, as staff see it."""
+
+    # "active", "closed" (marked Lost) or "none" (no login, see `note`).
+    state: str
+    email: str | None = None
+    # Whether the password is still the lead's mobile number. False once the
+    # student has chosen a password of their own.
+    password_is_mobile: bool | None = None
+    # Why there is no login, or anything else staff should know about it.
+    note: str | None = None
+
+
+class LeadProgramChoices(BaseModel):
+    """The Certification Course and Value-Added Program choice of the
+    student on a lead, as staff see it in the lead's detail view."""
+
+    student_id: uuid.UUID | None = None
+    # Whether the lead's plan comes with a choice at all.
+    asks: bool = False
+    chosen: StudentProgramChoices | None = None
+
+
 class PortalStudentDetail(BaseModel):
     id: uuid.UUID
     name: str
@@ -256,6 +280,7 @@ class PortalStudentDetail(BaseModel):
     # None for a student not enrolled from a lead (made on the Students page),
     # whose fee isn't kept on a payment ledger.
     payments: StudentPaymentSummary | None = None
+    portal_login: PortalLoginStatus | None = None
 
 
 # ---------- Writes ----------

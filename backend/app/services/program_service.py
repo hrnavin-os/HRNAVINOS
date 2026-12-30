@@ -7,14 +7,17 @@ editable at runtime without letting an admin break the pricing flow behind it.
 import re
 import uuid
 
+from fastapi import UploadFile
+
 from app.exceptions.base import AlreadyExistsError, BadRequestError, NotFoundError
-from app.models.program import Program
+from app.models.program import Program, ProgramCourse
 from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
 from app.repositories.lead_repository import LeadRepository
 from app.repositories.program_repository import ProgramRepository
 from app.schemas.common import PaginatedResponse, PaginationParams
-from app.schemas.program_schema import ProgramCreate, ProgramUpdate
+from app.schemas.program_schema import CourseUploadKind, CourseUploadResponse, ProgramCreate, ProgramUpdate
 from app.services.audit_service import AuditService
+from app.services.storage_service import StorageService
 
 _SLUG_STRIP = re.compile(r"[^a-z0-9]+")
 
@@ -115,3 +118,50 @@ class ProgramService:
             )
         await self.programs.delete(program)
         await self.audit.record(user_id=actor_id, action="DELETE", entity_type="Program", entity_id=str(program.id))
+
+    # ---------- Course page and curriculum ----------
+
+    async def course(self, program_id: uuid.UUID) -> ProgramCourse:
+        return (await self.get(program_id)).course
+
+    async def save_course(
+        self, program_id: uuid.UUID, data: ProgramCourse, *, actor_id: uuid.UUID | None
+    ) -> ProgramCourse:
+        """Replaces the program's course page and curriculum with what the
+        editor sends. Lessons keep their ids, which is what students'
+        completed lessons are stored against, so reordering or renaming one
+        keeps the student's tick on it."""
+        program = await self.get(program_id)
+        await self.programs.update(program, {"course": data, "updated_by": actor_id})
+        lessons = data.lessons()
+        # A summary rather than the whole curriculum: the audit log is for who
+        # changed what, not a second copy of every lesson description.
+        await self.audit.record(
+            user_id=actor_id,
+            action="UPDATE",
+            entity_type="Program",
+            entity_id=str(program.id),
+            changes={
+                "course": {
+                    "modules": len(data.modules),
+                    "lessons": len(lessons),
+                    "published_lessons": sum(1 for lesson in lessons if lesson.is_published),
+                }
+            },
+        )
+        return program.course
+
+    async def upload_course_file(
+        self, program_id: uuid.UUID, kind: CourseUploadKind, file: UploadFile
+    ) -> CourseUploadResponse:
+        """Stores a file for the course editor and hands back where it is. It
+        is on a lesson only once the editor saves the course with its URL."""
+        await self.get(program_id)
+        storage = StorageService()
+        if kind == "video":
+            url = await storage.save_video(file, subdir="programs/videos")
+        elif kind == "image":
+            url = await storage.save_image(file, subdir="programs/images")
+        else:
+            url = await storage.save_course_file(file, subdir="programs/files")
+        return CourseUploadResponse(url=url, file_name=file.filename, size=file.size)

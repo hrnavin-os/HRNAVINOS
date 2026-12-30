@@ -42,6 +42,32 @@ class StudentTerms(BaseModel):
     ip: str | None = Field(default=None, max_length=64)
 
 
+class StudentProgramChoices(BaseModel):
+    """What a student on Recruitment + Internship or Recruitment + Generalist
+    picked on their first visit to the Student portal: one Certification
+    Course and one Value-Added Program. See app/services/program_choices.py.
+
+    Locked once made: only staff can clear it, and the student is then asked
+    again. The titles are kept as they read when the student chose, so the
+    record still says what they picked if a title is later reworded.
+
+    The track fields are from the earlier rule, when the student picked a
+    whole option (every Certification Course, or every Value-Added Program)
+    instead of one course from each list. They are kept so a pick made then
+    still reads; a new pick fills certification and value_added.
+    """
+
+    track: str | None = Field(default=None, max_length=64)
+    track_title: str | None = Field(default=None, max_length=200)
+    # The titles of every course the pick comes with.
+    includes: list[str] = Field(default_factory=list)
+    certification: str | None = Field(default=None, max_length=64)
+    certification_title: str | None = Field(default=None, max_length=200)
+    value_added: str | None = Field(default=None, max_length=64)
+    value_added_title: str | None = Field(default=None, max_length=200)
+    chosen_at: datetime
+
+
 # ---------- The student's own profile ----------
 # Filled in by the student from My Profile in the Student portal. Every field
 # is optional: a student who has filled in nothing yet still has a profile,
@@ -176,6 +202,16 @@ class Student(BaseDocument):
     # details, where they live and come from, their education and work, and
     # their resume and profile links. See StudentAccountService.save_profile.
     profile: StudentProfile = Field(default_factory=StudentProfile)
+
+    # The recorded lessons of their program's course the student has marked
+    # complete (CourseLesson.id). A lesson removed from the course simply
+    # stops counting; its id here is harmless.
+    completed_lessons: list[uuid.UUID] = Field(default_factory=list)
+
+    # The Certification Course or Value-Added Program they picked, on a plan
+    # that comes with one of each. None until they pick, or after staff clear
+    # it. See app/services/program_choices.py.
+    program_choices: StudentProgramChoices | None = None
 
     class Settings:
         name = "students"

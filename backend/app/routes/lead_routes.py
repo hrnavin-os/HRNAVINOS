@@ -39,6 +39,7 @@ from app.schemas.lead_schema import (
     LeadUpdate,
     LeadWhatsAppCountsResponse,
 )
+from app.schemas.student_portal_schema import LeadProgramChoices, PortalLoginStatus
 from app.schemas.notification_schema import (
     NonPaymentReportRequest,
     PaymentReminderRequest,
@@ -46,6 +47,8 @@ from app.schemas.notification_schema import (
 )
 from app.services.induction_entry_service import InductionEntryService
 from app.services.lead_service import LeadService
+from app.services.program_choices import ProgramChoiceService
+from app.services.student_login_service import StudentLoginService
 from app.utils.foundation_groups import MAX_FOUNDATION_GROUP
 
 router = APIRouter(prefix="/leads", tags=["Lead Management"])
@@ -435,6 +438,50 @@ async def get_lead_induction(
     # here, and the board deliberately excludes those.
     entry = await service.entries.get_by_id(lead.induction_entry_id)
     return await service.to_response(entry) if entry else None
+
+
+@router.get("/{lead_id}/portal-login", response_model=PortalLoginStatus)
+async def get_lead_portal_login(
+    lead_id: uuid.UUID,
+    actor: User = Depends(RequirePermissions(Permissions.LEADS_VIEW)),
+) -> PortalLoginStatus:
+    """The Student Portal login of the student enrolled from this lead, for
+    the detail view's Credentials tab: whether it works yet, and whether the
+    password is still the mobile number.
+
+    Fetched through LeadService.get first so a Section Admin can't read
+    another section's student by guessing a lead id. The login is made for an
+    Onboarded lead here if it has none yet, as at Batch Confirmation.
+    """
+    lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
+    return await StudentLoginService().status_for_lead(lead)
+
+
+@router.get("/{lead_id}/program-choices", response_model=LeadProgramChoices)
+async def get_lead_program_choices(
+    lead_id: uuid.UUID,
+    actor: User = Depends(RequirePermissions(Permissions.LEADS_VIEW)),
+) -> LeadProgramChoices:
+    """The Certification Course or Value-Added Program the student on this
+    lead picked in the Student portal, when their plan comes with a choice.
+    Fetched through LeadService.get so the section scope applies."""
+    lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
+    return await ProgramChoiceService().for_lead(lead)
+
+
+@router.delete("/{lead_id}/program-choices", response_model=LeadProgramChoices)
+async def reset_lead_program_choices(
+    lead_id: uuid.UUID,
+    actor: User = Depends(RequirePermissions(Permissions.LEADS_UPDATE)),
+) -> LeadProgramChoices:
+    """Clears the student's pick, so the Student portal asks them again at
+    their next visit."""
+    service = ProgramChoiceService()
+    lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
+    student = await service.student_of(lead)
+    if student is not None:
+        await service.reset(student, actor_id=actor.id)
+    return await service.for_lead(lead)
 
 
 @router.get("/{lead_id}", response_model=LeadResponse)

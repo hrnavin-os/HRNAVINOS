@@ -194,27 +194,23 @@ function Brand({ collapsed, onToggle }) {
   )
 }
 
-// Two pages can belong to one section (Finance and Invoice Approvals), and each
-// names it because a role may see only one of them. The heading is printed once,
-// above the first that is visible.
-function startsGroup(items, index) {
-  const { group } = items[index]
-  if (!group) return false
-  const previous = items.slice(0, index).findLast((item) => item.group)
-  return previous?.group !== group
-}
-
 // The link list itself, shared by the docked desktop sidebar and the mobile
 // drawer so the two can't drift into offering different navigation.
 function SidebarNav({ collapsed, onExpandSidebar }) {
   const { user, hasPermission } = useAuth()
   const items = getVisibleNavItems({ user, hasPermission })
+  // Two entries can name the same group so that either one alone still gets
+  // its heading (Onboarded Students and Student Portal are held by different
+  // roles). When both show, the heading is printed once, over the first.
+  const headings = items.map((item, index) =>
+    item.group && items.slice(0, index).findLast((before) => before.group)?.group !== item.group ? item.group : null,
+  )
 
   return (
     <nav className={`flex-1 space-y-0.5 overflow-y-auto pt-4 pb-4 ${collapsed ? 'px-2' : 'px-3'}`}>
       {items.map((item, index) => (
         <div key={item.to ?? item.label}>
-          {startsGroup(items, index) &&
+          {headings[index] &&
             (collapsed ? (
               // The heading text doesn't fit, but the break between sections
               // still carries meaning - a rule keeps the grouping visible.

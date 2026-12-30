@@ -5,6 +5,8 @@ whole of what a Student or Tutor login is for, they answer only for the
 caller's own record, and adding codes would put new boxes in every other
 role's editor (Super Admin included) for pages no staff member opens.
 """
+import uuid
+
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import Response
 
@@ -12,11 +14,14 @@ from app.core.dependencies import RequireRoles
 from app.models.enums import InstallmentPaymentMode
 from app.models.user import User
 from app.schemas.student_account_schema import (
+    LessonProgressUpdate,
+    ProgramChoiceRequest,
     PurchaseRequest,
     StudentAccountResponse,
     StudentProfileUpdate,
     TeacherPortalResponse,
 )
+from app.schemas.student_portal_schema import RecordingLinkResponse
 from app.services.student_account_service import StudentAccountService
 from app.services.teacher_portal_service import TeacherPortalService
 
@@ -70,11 +75,44 @@ async def download_invoice(index: int, user: User = Depends(student_only)) -> Re
     )
 
 
+@router.post("/student/classes/{session_id}/recording", response_model=RecordingLinkResponse)
+async def open_recording(session_id: uuid.UUID, user: User = Depends(student_only)) -> RecordingLinkResponse:
+    """A class recording of the student's batch, counted as opened."""
+    return RecordingLinkResponse(url=await StudentAccountService().open_recording(user, session_id))
+
+
+@router.put("/student/lessons/{lesson_id}/progress", response_model=StudentAccountResponse)
+async def lesson_progress(
+    lesson_id: uuid.UUID, payload: LessonProgressUpdate, user: User = Depends(student_only)
+) -> StudentAccountResponse:
+    """Marks a recorded lesson of the student's course complete, or not."""
+    return await StudentAccountService().set_lesson_completed(user, lesson_id, payload.completed)
+
+
+@router.post("/student/program-choices", response_model=StudentAccountResponse)
+async def choose_programs(payload: ProgramChoiceRequest, user: User = Depends(student_only)) -> StudentAccountResponse:
+    """The one Certification Course and one Value-Added Program that a
+    student on Recruitment + Internship or Recruitment + Generalist picks on
+    their first visit. Once only: staff clear it to let them pick again."""
+    return await StudentAccountService().choose_programs(user, payload)
+
+
 @router.put("/student/profile", response_model=StudentAccountResponse)
 async def save_profile(payload: StudentProfileUpdate, user: User = Depends(student_only)) -> StudentAccountResponse:
     """My Profile: personal details, current and native location, education,
     work and profile links."""
     return await StudentAccountService().save_profile(user, payload)
+
+
+@router.post("/student/profile/photo", response_model=StudentAccountResponse)
+async def upload_photo(file: UploadFile = File(), user: User = Depends(student_only)) -> StudentAccountResponse:
+    """The student's profile picture: a JPEG, PNG, WEBP or GIF image."""
+    return await StudentAccountService().set_photo(user, file)
+
+
+@router.delete("/student/profile/photo", response_model=StudentAccountResponse)
+async def remove_photo(user: User = Depends(student_only)) -> StudentAccountResponse:
+    return await StudentAccountService().remove_photo(user)
 
 
 @router.post("/student/profile/documents", response_model=StudentAccountResponse)

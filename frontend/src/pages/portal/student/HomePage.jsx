@@ -1,67 +1,542 @@
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Bookmark } from 'lucide-react'
+import {
+  ArrowRight,
+  Award,
+  BookOpenCheck,
+  Briefcase,
+  CalendarClock,
+  CalendarDays,
+  Check,
+  Compass,
+  PlayCircle,
+  Radio,
+  Sparkles,
+  TrendingUp,
+  Video,
+  Wallet,
+} from 'lucide-react'
+import { ErrorMessage } from '@/components/ui/ErrorMessage'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { PaymentModal } from '@/components/studentAccount/PaymentModal'
+import { coursePath } from '@/constants/courseVideo'
 import { useAuth } from '@/hooks/useAuth'
-import { STUDENT_SECTIONS } from '@/constants/studentSections'
+import { useMyStudent } from '@/hooks/useMyStudent'
+import { getApiErrorMessage } from '@/services/apiClient'
+
+const CARD = 'rounded-[28px] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6'
+
+// Each block rises into place a beat after the one before it (see
+// .student-rise in styles/index.css; nothing moves under reduced motion).
+const rise = (step) => ({ className: 'student-rise', style: { animationDelay: `${step * 70}ms` } })
 
 function greeting(hour) {
-  if (hour < 12) return 'Good morning,'
-  if (hour < 17) return 'Good afternoon,'
-  return 'Good evening,'
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
 }
 
-/**
- * One section as a big colour card: icon on top, the title and a short line
- * at the bottom, and a white arrow button in the bottom-right corner.
- */
-function SectionCard({ to, label, icon: Icon, blurb, card }) {
+// Today as the server writes dates (YYYY-MM-DD), in the student's own time zone.
+function todayIso() {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+function classDay(iso, today) {
+  if (iso === today) return 'Today'
+  const date = new Date(`${iso}T00:00:00`)
+  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(date)
+}
+
+// "14:30" as "2:30 PM".
+function classTime(time) {
+  if (!time) return null
+  const [h, m] = time.split(':').map(Number)
+  return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, h, m))
+}
+
+const clamp = (value) => Math.max(0, Math.min(100, Number(value) || 0))
+const ratio = (done, total) => (total ? (done / total) * 100 : 0)
+
+function SectionTitle({ children, eyebrow, link }) {
   return (
-    <Link
-      to={to}
-      className={`group relative flex min-h-48 flex-col justify-between rounded-[24px] p-4 sm:rounded-[28px] shadow-[0_18px_40px_-24px] transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 sm:min-h-60 sm:p-6 ${card.bg} ${card.text} ${card.shadow}`}
-    >
-      <div className="flex items-start justify-between">
-        <span className={`flex h-10 w-10 items-center justify-center rounded-2xl sm:h-12 sm:w-12 ${card.tile}`}>
-          <Icon className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.25} aria-hidden="true" />
-        </span>
-        <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${card.tile}`} aria-hidden="true">
-          <Bookmark className="h-3.5 w-3.5" strokeWidth={2.5} />
-        </span>
-      </div>
-
+    <div className="mb-5 flex items-end justify-between gap-3">
       <div>
-        <p className="font-display text-[19px] font-extrabold leading-tight min-[420px]:text-[22px] sm:text-[28px]">{label}</p>
-        <p className={`mt-1.5 pr-11 text-xs font-medium sm:pr-14 sm:text-[13px] leading-snug ${card.muted}`}>{blurb}</p>
+        {eyebrow && <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-600">{eyebrow}</p>}
+        <h2 className="font-display text-lg font-extrabold text-slate-900">{children}</h2>
       </div>
-
-      <span
-        aria-hidden="true"
-        className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm sm:bottom-6 sm:right-6 sm:h-10 sm:w-10"
-      >
-        <ArrowUpRight
-          className={`h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${card.arrow}`}
-          strokeWidth={2.75}
-        />
-      </span>
-    </Link>
+      {link && (
+        <Link
+          to={link.to}
+          className="group inline-flex items-center gap-1 text-sm font-bold text-brand-600 hover:text-brand-700"
+        >
+          {link.label}
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </Link>
+      )}
+    </div>
   )
 }
 
-export function HomePage() {
-  const { user } = useAuth()
-  const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'there'
+/** The hero's progress ring: light on the dark banner, with a gradient arc. */
+function GlowRing({ value, size = 148 }) {
+  const id = useId()
+  const percent = clamp(value)
+  const stroke = 12
+  const radius = (size - stroke) / 2
+  const circumference = 2 * Math.PI * radius
+  return (
+    <div
+      className="relative shrink-0"
+      style={{ width: size, height: size }}
+      role="progressbar"
+      aria-valuenow={Math.round(percent)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label="Course progress"
+    >
+      <svg width={size} height={size} className="-rotate-90 drop-shadow-[0_0_14px_rgba(255,255,255,0.35)]">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="55%" stopColor="#d6ebf0" />
+            <stop offset="100%" stopColor="#b0d8e1" />
+          </linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} stroke="rgba(255,255,255,0.2)" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          stroke={`url(#${id})`}
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - percent / 100)}
+          className="transition-[stroke-dashoffset] duration-1000 ease-out"
+        />
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-display text-3xl font-extrabold tabular-nums text-white">{Math.round(percent)}%</span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">complete</span>
+      </span>
+    </div>
+  )
+}
+
+/**
+ * The welcome: a dark "aurora" banner, the greeting on the left and a glass
+ * panel on the right with the course's progress and the next class.
+ */
+function Hero({ name, page, course, approved, nextClass, today, canPay, onPay }) {
+  const date = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
+    new Date(),
+  )
+  const progress = approved ? Number(course?.progress) : 0
+  const isToday = nextClass?.held_on === today
 
   return (
-    <div>
-      <div className="mb-8">
-        <p className="text-base font-medium text-slate-500">{greeting(new Date().getHours())}</p>
-        <h1 className="font-display mt-0.5 text-3xl font-extrabold text-slate-900 sm:text-4xl">{name}!</h1>
+    <section
+      {...rise(0)}
+      className="student-rise relative isolate overflow-hidden rounded-[36px] bg-linear-to-br from-brand-700 via-brand-600 to-brand-500 px-6 py-8 text-white shadow-[0_30px_60px_-30px] shadow-brand-700 sm:px-10 sm:py-10"
+    >
+      {/* Aurora: three soft blobs drifting slowly, and a faint dot grid. */}
+      <span aria-hidden="true" className="student-drift absolute -left-24 -top-28 -z-10 h-80 w-80 rounded-full bg-white/15 blur-3xl" />
+      <span
+        aria-hidden="true"
+        className="student-drift absolute -bottom-32 left-1/3 -z-10 h-80 w-96 rounded-full bg-brand-300/30 blur-3xl"
+        style={{ animationDelay: '-6s' }}
+      />
+      <span
+        aria-hidden="true"
+        className="student-drift absolute -right-20 top-0 -z-10 h-72 w-72 rounded-full bg-brand-200/30 blur-3xl"
+        style={{ animationDelay: '-12s' }}
+      />
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 opacity-[0.18]"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(255,255,255,0.55) 1px, transparent 1px)',
+          backgroundSize: '22px 22px',
+          maskImage: 'linear-gradient(110deg, black 10%, transparent 70%)',
+          WebkitMaskImage: 'linear-gradient(110deg, black 10%, transparent 70%)',
+        }}
+      />
+
+      <div className="flex flex-col gap-8 lg:flex-row lg:items-center">
+        <div className="min-w-0 flex-1">
+          <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/85 ring-1 ring-inset ring-white/15 backdrop-blur">
+            <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+            {date}
+          </p>
+          <h1 className="font-display mt-5 text-3xl font-extrabold leading-[1.1] sm:text-5xl">
+            {greeting(new Date().getHours())},{' '}
+            <span className="bg-linear-to-r from-white to-brand-200 bg-clip-text text-transparent">
+              {name}
+            </span>
+          </h1>
+          <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/85 sm:text-base">
+            {approved
+              ? 'Every class you attend and every lesson you finish brings you one step closer to your placement.'
+              : course
+                ? 'Your seat is almost ready. Once your payment is approved, your classes and lessons open right here.'
+                : 'Your learning, your classes and your progress, all in one place.'}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            {page.student_code && (
+              <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-white/20">
+                ID {page.student_code}
+              </span>
+            )}
+            {page.batch_name && (
+              <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-white/20">
+                {page.batch_name}
+              </span>
+            )}
+            {!course && (
+              <Link
+                to="/my/student/courses"
+                className="ml-1 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-brand-50"
+              >
+                <Compass className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                Explore courses
+              </Link>
+            )}
+            {course && !approved && canPay && (
+              <button
+                type="button"
+                onClick={onPay}
+                className="ml-1 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-brand-50"
+              >
+                <Wallet className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                Pay now
+              </button>
+            )}
+            {approved && (
+              <Link
+                to={coursePath(course)}
+                className="ml-1 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-slate-900 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-brand-50"
+              >
+                <PlayCircle className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                {progress > 0 ? 'Continue learning' : 'Start learning'}
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {course && (
+          <div className="w-full shrink-0 rounded-[28px] bg-white/[0.07] p-5 ring-1 ring-inset ring-white/15 backdrop-blur-xl lg:w-[380px]">
+            <div className="flex items-center gap-5">
+              <GlowRing value={progress} size={128} />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-200">Your course</p>
+                <p className="font-display mt-1 line-clamp-3 text-base font-extrabold leading-snug">
+                  {course.program_name ?? course.title}
+                </p>
+                {course.teacher_name && <p className="mt-1 truncate text-xs text-white/60">with {course.teacher_name}</p>}
+              </div>
+            </div>
+            <div className="mt-5 flex items-center gap-3 rounded-2xl bg-white/10 p-3 ring-1 ring-inset ring-white/15">
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  isToday ? 'bg-emerald-400 text-emerald-950' : 'bg-white/10 text-white'
+                }`}
+              >
+                {isToday ? <Radio className="h-5 w-5" aria-hidden="true" /> : <CalendarClock className="h-5 w-5" aria-hidden="true" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">Next class</p>
+                <p className="truncate text-sm font-semibold">
+                  {nextClass
+                    ? `${classDay(nextClass.held_on, today)}${nextClass.start_time ? ` · ${classTime(nextClass.start_time)}` : ''}`
+                    : approved
+                      ? 'Nothing scheduled yet'
+                      : 'Opens after approval'}
+                </p>
+              </div>
+              {isToday && nextClass.meet_url && (
+                <a
+                  href={nextClass.meet_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-400 px-4 text-xs font-extrabold text-emerald-950 hover:bg-emerald-300"
+                >
+                  <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                  Join
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+const STAT_TONES = {
+  brand: { tile: 'bg-brand-600 text-white shadow-brand-600/40', bar: 'from-brand-600 to-brand-400', glow: 'bg-brand-400/15' },
+  emerald: { tile: 'bg-emerald-500 text-white shadow-emerald-500/40', bar: 'from-emerald-500 to-lime-400', glow: 'bg-emerald-400/15' },
+  rose: { tile: 'bg-rose-500 text-white shadow-rose-500/40', bar: 'from-rose-500 to-orange-400', glow: 'bg-rose-400/15' },
+  amber: { tile: 'bg-amber-500 text-white shadow-amber-500/40', bar: 'from-amber-500 to-yellow-300', glow: 'bg-amber-400/20' },
+}
+
+/** One figure: an icon tile, the value, a label and a thin meter under it. */
+function StatTile({ icon: Icon, tone, label, value, hint, percent, step }) {
+  const look = STAT_TONES[tone]
+  return (
+    <div
+      {...rise(step)}
+      className="student-rise group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+    >
+      <span aria-hidden="true" className={`absolute -right-8 -top-8 h-28 w-28 rounded-full ${look.glow} transition-transform group-hover:scale-125`} />
+      <div className="relative flex items-start justify-between">
+        <span className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-lg ${look.tile}`}>
+          <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+        </span>
+        {hint && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">{hint}</span>}
+      </div>
+      <p className="font-display relative mt-5 text-3xl font-extrabold tabular-nums text-slate-900">{value}</p>
+      <p className="relative mt-0.5 text-sm font-semibold text-slate-600">{label}</p>
+      <div className="relative mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <div className={`h-full rounded-full bg-linear-to-r ${look.bar}`} style={{ width: `${clamp(percent)}%` }} />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Where the student is on the way from enrolment to placement, in five steps.
+ * The certificate is issued by the institute, so it is never marked done
+ * here; it becomes the current step once the classes and lessons are.
+ */
+function Journey({ course, approved, content }) {
+  const classesDone = course.classes_total > 0 && course.classes_held >= course.classes_total
+  const lessonsTotal = content?.lessons_total ?? 0
+  const lessonsDone = lessonsTotal === 0 || (content?.lessons_completed ?? 0) >= lessonsTotal
+  const steps = [
+    { icon: Wallet, label: 'Enrolled', hint: approved ? 'Seat confirmed' : 'Awaiting approval', done: approved },
+    {
+      icon: Radio,
+      label: 'Live classes',
+      hint: `${course.classes_held} of ${course.classes_total} held`,
+      done: approved && classesDone,
+    },
+    {
+      icon: BookOpenCheck,
+      label: 'Recorded lessons',
+      hint: lessonsTotal ? `${content.lessons_completed} of ${lessonsTotal} done` : 'None assigned yet',
+      done: approved && lessonsDone && classesDone,
+    },
+    { icon: Award, label: 'Certificate', hint: 'Issued on completion', done: false },
+    { icon: Briefcase, label: 'Placement', hint: 'Get placed', done: false },
+  ]
+  const current = steps.findIndex((step) => !step.done)
+
+  return (
+    <section {...rise(5)} className={`student-rise ${CARD}`}>
+      <SectionTitle eyebrow="Learn · Grow · Get placed">Your journey</SectionTitle>
+      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-5 sm:gap-0">
+        {steps.map((step, index) => {
+          const state = step.done ? 'done' : index === current ? 'current' : 'next'
+          const Icon = step.done ? Check : step.icon
+          return (
+            <li key={step.label} className="relative flex items-center gap-3 sm:flex-col sm:text-center">
+              {index < steps.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-[50%] top-6 hidden h-1 w-full rounded-full sm:block ${
+                    step.done ? 'bg-linear-to-r from-brand-500 to-brand-400' : 'bg-slate-100'
+                  }`}
+                  style={{ marginLeft: '1.75rem', width: 'calc(100% - 3.5rem)' }}
+                />
+              )}
+              <span
+                className={`relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition ${
+                  state === 'done'
+                    ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/30'
+                    : state === 'current'
+                      ? 'bg-white text-brand-600 ring-2 ring-brand-500 shadow-[0_0_0_6px] shadow-brand-100'
+                      : 'bg-slate-50 text-slate-400 ring-1 ring-slate-200'
+                }`}
+              >
+                <Icon className="h-5 w-5" strokeWidth={state === 'done' ? 3 : 2} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 sm:mt-3">
+                <p className={`text-sm font-bold ${state === 'next' ? 'text-slate-400' : 'text-slate-900'}`}>{step.label}</p>
+                <p className="text-xs text-slate-500">
+                  {state === 'current' ? <span className="font-semibold text-brand-600">You are here · </span> : null}
+                  {step.hint}
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+/** The next classes as a timeline: a date block per class, today highlighted. */
+function UpcomingClasses({ upcoming, approved, today }) {
+  return (
+    <section className={CARD}>
+      <SectionTitle eyebrow="Live">Upcoming classes</SectionTitle>
+      {upcoming.length ? (
+        <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-[1.375rem] before:top-4 before:w-px before:bg-slate-200">
+          {upcoming.map((item) => {
+            const isToday = item.held_on === today
+            const date = new Date(`${item.held_on}T00:00:00`)
+            return (
+              <li key={item.id} className="relative flex items-center gap-3">
+                <span
+                  className={`relative z-10 flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${
+                    isToday
+                      ? 'bg-linear-to-br from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30'
+                      : 'bg-white text-slate-700 ring-1 ring-slate-200'
+                  }`}
+                >
+                  <span className="text-[15px] font-extrabold">{date.getDate()}</span>
+                  <span className="mt-0.5 text-[9px] font-bold uppercase opacity-80">
+                    {new Intl.DateTimeFormat('en-IN', { month: 'short' }).format(date)}
+                  </span>
+                </span>
+                <div
+                  className={`flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-3 py-2.5 ${
+                    isToday ? 'bg-brand-50 ring-1 ring-brand-200' : 'bg-slate-50'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-900">
+                      <span className="text-slate-400">#{item.sequence}</span> {item.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {classDay(item.held_on, today)}
+                      {item.start_time ? ` · ${classTime(item.start_time)}` : ''}
+                    </p>
+                  </div>
+                  {isToday && item.meet_url && (
+                    <a
+                      href={item.meet_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-8 items-center gap-1 rounded-full bg-brand-600 px-3 text-xs font-bold text-white hover:bg-brand-700"
+                    >
+                      <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                      Join
+                    </a>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      ) : (
+        <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-brand-500 shadow-sm ring-1 ring-slate-200">
+            <CalendarDays className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <p className="mt-3 text-sm font-semibold text-slate-700">No classes coming up</p>
+          <p className="mt-0.5 max-w-56 text-xs text-slate-500">
+            {approved ? 'New classes show up here once they are scheduled.' : 'Your class schedule shows up once your course opens.'}
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/**
+ * The Student portal's Home: a welcome banner with the course's progress and
+ * the next class, the student's figures, their journey to placement and
+ * their upcoming classes. Every section is reached from the menu bar
+ * along the bottom.
+ */
+export function HomePage() {
+  const { user } = useAuth()
+  const query = useMyStudent()
+  const [paying, setPaying] = useState(false)
+
+  if (query.isLoading) return <LoadingSpinner />
+  if (query.isError) return <ErrorMessage message={getApiErrorMessage(query.error)} />
+
+  const page = query.data
+  const name = user?.first_name || page.name?.split(' ')[0] || 'there'
+  const course = page.my_courses[0] ?? null
+  const approved = course?.approval_status === 'approved'
+  const content = page.course_content
+  const classes = page.classes ?? []
+  const today = todayIso()
+  const upcoming = classes.filter((item) => item.held_on >= today).slice(0, 4)
+  const heldWithRecording = classes.filter((item) => item.held_on < today && item.has_recording)
+  const watched = heldWithRecording.filter((item) => item.watched).length
+  const lessonsTotal = content?.lessons_total ?? 0
+  const lessonsDone = content?.lessons_completed ?? 0
+  const progress = approved ? Number(course.progress) : 0
+  const canPay = Boolean(page.next_payment)
+
+  return (
+    <div className="space-y-6">
+      <Hero
+        name={name}
+        page={page}
+        course={course}
+        approved={approved}
+        nextClass={upcoming[0]}
+        today={today}
+        canPay={canPay}
+        onPay={() => setPaying(true)}
+      />
+
+      {course && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatTile
+            step={1}
+            icon={TrendingUp}
+            tone="brand"
+            label="Course progress"
+            value={`${Math.round(progress)}%`}
+            hint={approved ? (progress >= 100 ? 'All done' : 'Keep going') : 'After approval'}
+            percent={progress}
+          />
+          <StatTile
+            step={2}
+            icon={BookOpenCheck}
+            tone="emerald"
+            label="Lessons done"
+            value={`${lessonsDone}/${lessonsTotal}`}
+            hint="Recorded"
+            percent={ratio(lessonsDone, lessonsTotal)}
+          />
+          <StatTile
+            step={3}
+            icon={PlayCircle}
+            tone="rose"
+            label="Recordings watched"
+            value={`${watched}/${heldWithRecording.length}`}
+            hint="Of classes held"
+            percent={ratio(watched, heldWithRecording.length)}
+          />
+          <StatTile
+            step={4}
+            icon={Sparkles}
+            tone="amber"
+            label="Fee paid"
+            value={`${Math.round(clamp(course.paid_percent))}%`}
+            hint="Verified"
+            percent={course.paid_percent}
+          />
+        </div>
+      )}
+
+      {course && <Journey course={course} approved={approved} content={content} />}
+
+      <div {...rise(6)} className="student-rise">
+        <UpcomingClasses upcoming={upcoming} approved={approved} today={today} />
       </div>
 
-      <div className="grid grid-cols-2 gap-x-5 gap-y-5 sm:gap-x-8 sm:gap-y-6 lg:grid-cols-3">
-        {STUDENT_SECTIONS.map((section) => (
-          <SectionCard key={section.to} {...section} />
-        ))}
-      </div>
+      {paying && <PaymentModal page={page} onClose={() => setPaying(false)} />}
     </div>
   )
 }
