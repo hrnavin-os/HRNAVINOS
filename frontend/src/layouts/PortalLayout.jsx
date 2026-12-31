@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { GraduationCap, LogOut } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
+import { AccountSecurityModal } from '@/components/account/AccountSecurityModal'
 import { Button } from '@/components/ui/Button'
 import { PERMISSIONS } from '@/constants/permissions'
 
@@ -11,6 +13,7 @@ const PORTAL_NAMES = { Student: 'Student Portal', Tutor: 'Teacher Portal' }
 export function PortalLayout() {
   const { user, logout, hasPermission } = useAuth()
   const navigate = useNavigate()
+  const [accountOpen, setAccountOpen] = useState(false)
 
   async function signOut() {
     await logout()
@@ -38,9 +41,14 @@ export function PortalLayout() {
                 Attendance register
               </Link>
             )}
-            <span className="hidden text-sm text-white/90 sm:inline">
-              {[user?.first_name, user?.last_name].filter(Boolean).join(' ')}
-            </span>
+            <button
+              type="button"
+              onClick={() => setAccountOpen(true)}
+              title="Change password and two-step sign-in"
+              className="text-sm font-medium text-white underline-offset-4 hover:underline"
+            >
+              {[user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Your login'}
+            </button>
             <Button variant="secondary" onClick={signOut}>
               <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               Sign out
@@ -51,6 +59,7 @@ export function PortalLayout() {
       <main className="mx-auto max-w-5xl px-4 py-6">
         <Outlet />
       </main>
+      {accountOpen && <AccountSecurityModal onClose={() => setAccountOpen(false)} />}
     </div>
   )
 }

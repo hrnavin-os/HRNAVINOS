@@ -27,26 +27,26 @@ class ReportService:
         self.aggregation = ReportAggregationRepository()
         self.reports = ReportRepository()
 
-    async def revenue_report(self) -> list[RevenueReportItem]:
-        return [RevenueReportItem(**row) for row in await self.aggregation.revenue_by_month()]
+    async def revenue_report(self, section: str | None = None) -> list[RevenueReportItem]:
+        return [RevenueReportItem(**row) for row in await self.aggregation.revenue_by_month(section)]
 
-    async def admissions_report(self) -> list[AdmissionsReportItem]:
-        return [AdmissionsReportItem(**row) for row in await self.aggregation.admissions_by_course()]
+    async def admissions_report(self, section: str | None = None) -> list[AdmissionsReportItem]:
+        return [AdmissionsReportItem(**row) for row in await self.aggregation.admissions_by_course(section)]
 
-    async def attendance_report(self) -> list[AttendanceReportItem]:
-        return [AttendanceReportItem(**row) for row in await self.aggregation.attendance_by_batch()]
+    async def attendance_report(self, section: str | None = None) -> list[AttendanceReportItem]:
+        return [AttendanceReportItem(**row) for row in await self.aggregation.attendance_by_batch(section)]
 
-    async def lead_conversion_report(self) -> list[LeadConversionReportItem]:
-        return [LeadConversionReportItem(**row) for row in await self.aggregation.lead_conversion()]
+    async def lead_conversion_report(self, section: str | None = None) -> list[LeadConversionReportItem]:
+        return [LeadConversionReportItem(**row) for row in await self.aggregation.lead_conversion(section)]
 
-    async def generate_and_save(self, report_type: ReportType, *, actor_id: uuid.UUID | None) -> Report:
+    async def generate_and_save(self, report_type: ReportType, *, actor_id: uuid.UUID | None, section: str | None = None) -> Report:
         generators = {
             ReportType.REVENUE: self.aggregation.revenue_by_month,
             ReportType.ADMISSIONS: self.aggregation.admissions_by_course,
             ReportType.ATTENDANCE: self.aggregation.attendance_by_batch,
             ReportType.LEAD_CONVERSION: self.aggregation.lead_conversion,
         }
-        data = await generators[report_type]()
+        data = await generators[report_type](section)
         report = Report(
             report_type=report_type,
             generated_by=actor_id,

@@ -20,6 +20,8 @@ import {
   buildCustomFields,
 } from '@/components/foundation/FoundationQuestions'
 import { RejoinField } from '@/components/foundation/RejoinField'
+import { EmailSuggestion } from '@/components/ui/EmailSuggestion'
+import { GST_RATE } from '@/utils/leadPayment'
 import { rejoinPayload } from '@/utils/rejoin'
 
 // Two of the form's keys are called something else on a lead. Registering them
@@ -71,6 +73,7 @@ export function CreateLeadModal({ sections, defaultSection, lockSection, onClose
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm({ defaultValues: { section: defaultSection || '' } })
 
@@ -127,11 +130,8 @@ export function CreateLeadModal({ sections, defaultSection, lockSection, onClose
   const category = selectedProgram ? categories[selectedProgram.category] : null
 
   // Name and mobile number are the two the CRM cannot store a lead without, so
-  // they keep their validation whatever the form config says about them.
-  const RULES = {
-    name: { minLength: { value: 2, message: 'Name is too short' } },
-    mobile_number: { minLength: { value: 6, message: 'Mobile number is too short' } },
-  }
+  // they stay required whatever the form config says about them. What each has
+  // to look like is DynamicField's own.
   const ALWAYS_REQUIRED = new Set(['name', 'mobile_number'])
 
   function renderField(field) {
@@ -160,15 +160,21 @@ export function CreateLeadModal({ sections, defaultSection, lockSection, onClose
       )
     }
     return (
-      <DynamicField
-        key={field.key}
-        field={field}
-        name={FIELD_NAMES[field.key]}
-        register={register}
-        errors={errors}
-        required={ALWAYS_REQUIRED.has(field.key)}
-        rules={RULES[field.key]}
-      />
+      <div key={field.key}>
+        <DynamicField
+          field={field}
+          name={FIELD_NAMES[field.key]}
+          register={register}
+          errors={errors}
+          required={ALWAYS_REQUIRED.has(field.key)}
+        />
+        {field.key === 'email' && (
+          <EmailSuggestion
+            value={watch('email')}
+            onUse={(email) => setValue('email', email, { shouldValidate: true })}
+          />
+        )}
+      </div>
     )
   }
 
@@ -244,7 +250,7 @@ export function CreateLeadModal({ sections, defaultSection, lockSection, onClose
                 {category.label}
               </p>
               <p className="text-xs text-slate-600">
-                Training Fee: {category.training_fee}
+                Training Fee: {category.training_fee} + {GST_RATE}% GST
                 {'   •   '}
                 After Placement Fees: {category.after_placement_fee}
               </p>

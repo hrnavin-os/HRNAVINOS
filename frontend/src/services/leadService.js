@@ -111,6 +111,11 @@ export const leadService = {
     const { data } = await apiClient.get(`/leads/${id}/portal-login`)
     return data
   },
+  // A random password for that login: { email, password }. Shown once.
+  giveTemporaryPassword: async (id) => {
+    const { data } = await apiClient.post(`/leads/${id}/portal-login/temporary-password`)
+    return data
+  },
   getPendingReview: async () => {
     const { data } = await apiClient.get('/leads/pending-review')
     return data

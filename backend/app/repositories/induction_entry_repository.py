@@ -33,6 +33,15 @@ NOT_QUIT = {"call_remark": {"$not": {"$regex": "quit", "$options": "i"}}}
 COMPLETED_REMARK = {"call_remark": {"$regex": "induction call completed", "$options": "i"}}
 
 
+# Moved to Foundation, wherever it is counted: they became a lead and have not
+# quit since. The board, the dashboard and Statistics all read this, so the
+# three show one number. A candidate who moved and later quit is a quit.
+MOVED = {**CONVERTED, **NOT_QUIT}
+# The same rule inside a $group, where one pass counts moved and quit together.
+IS_QUIT = {"$regexMatch": {"input": {"$ifNull": ["$call_remark", ""]}, "regex": "quit", "options": "i"}}
+IS_MOVED = {"$and": [{"$ne": [{"$ifNull": ["$foundation_lead_id", None]}, None]}, {"$not": [IS_QUIT]}]}
+
+
 def status_query(status: InductionStatus) -> dict:
     """The stored-field query behind a derived InductionStatus.
 
@@ -46,7 +55,7 @@ def status_query(status: InductionStatus) -> dict:
     if status == InductionStatus.QUIT:
         return QUIT_REMARK
     if status == InductionStatus.MOVED_TO_FOUNDATION:
-        return {**CONVERTED, **NOT_QUIT}
+        return MOVED
     return {**NOT_CONVERTED, **NOT_QUIT}
 
 

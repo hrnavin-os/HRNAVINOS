@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { GraduationCap, LogOut } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/Button'
-import { NAV_LEAF_ITEMS } from '@/constants/navigation'
+import { NAV_LEAF_ITEMS, UNLISTED_PAGES } from '@/constants/navigation'
 import { LeadBoardTabs } from '@/components/layout/LeadBoardTabs'
+import { AccountSecurityModal } from '@/components/account/AccountSecurityModal'
 import { NotificationBell } from '@/components/layout/NotificationBell'
 
 // Longest matching path wins: "/leads/form-collection" also starts with
@@ -14,7 +16,7 @@ function useCurrentPageTitle() {
   // No title on the Lead Dashboard: the Induction / Foundation switch in the
   // middle of the header already says where you are.
   if (pathname === '/leads') return null
-  const match = NAV_LEAF_ITEMS.filter((item) => (item.to === '/' ? pathname === '/' : pathname.startsWith(item.to)))
+  const match = [...NAV_LEAF_ITEMS, ...UNLISTED_PAGES].filter((item) => (item.to === '/' ? pathname === '/' : pathname.startsWith(item.to)))
     .sort((a, b) => b.to.length - a.to.length)[0]
   return match?.label ?? 'HRNAVINOS ERP'
 }
@@ -30,6 +32,7 @@ export function Topbar({ showBrand = false }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const pageTitle = useCurrentPageTitle()
+  const [accountOpen, setAccountOpen] = useState(false)
 
   async function handleLogout() {
     await logout()
@@ -73,7 +76,13 @@ export function Topbar({ showBrand = false }) {
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
           <NotificationBell />
-          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setAccountOpen(true)}
+            title="Change password and two-step sign-in"
+            aria-label="Your login: change password and two-step sign-in"
+            className="flex items-center gap-3 rounded-md px-1 py-0.5 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600"
+          >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">
               {initials(user?.first_name, user?.last_name)}
             </span>
@@ -83,7 +92,7 @@ export function Topbar({ showBrand = false }) {
               <p className="text-sm font-medium text-slate-900">{`${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim()}</p>
               <p className="text-xs text-slate-500">{user?.role}</p>
             </div>
-          </div>
+          </button>
           <Button variant="secondary" onClick={handleLogout} className="px-2! sm:px-3.5!" aria-label="Logout">
             <LogOut className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span className="hidden sm:inline">Logout</span>
@@ -94,6 +103,8 @@ export function Topbar({ showBrand = false }) {
       {/* The board switch, for the widths where it can't sit in the header.
           Renders nothing off the Lead Dashboard, same as the centred copy. */}
       <LeadBoardTabs bar />
+
+      {accountOpen && <AccountSecurityModal onClose={() => setAccountOpen(false)} />}
     </>
   )
 }

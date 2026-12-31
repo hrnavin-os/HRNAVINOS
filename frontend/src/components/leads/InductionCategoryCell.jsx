@@ -3,9 +3,6 @@ import { inductionEntryService } from '@/services/inductionEntryService'
 import { getApiErrorMessage } from '@/services/apiClient'
 import { InlineSelectCell } from '@/components/leads/InlineSelectCell'
 
-// What the column stores, and so what can be typed into it.
-const MAX_CATEGORY = 150
-
 /**
  * Where a candidate is coming from - Fresher, Career Gap, Pursuing Student -
  * set from the board rather than only through the edit form.
@@ -33,10 +30,11 @@ export function InductionCategoryCell({ entry, options, onError }) {
       // wheel carrying nothing.
       groups={[{ key: 'category', options }]}
       badgeClass="border-emerald-200 bg-emerald-50 text-emerald-700"
+      // The list only: typing is how one category came to have four spellings.
+      allowCustom={false}
       placeholder="Set category"
       clearLabel="No category"
-      searchLabel="Search or type a category"
-      maxLength={MAX_CATEGORY}
+      searchLabel="Search categories"
       isSaving={mutation.isPending}
       onSave={(value) => mutation.mutate(value)}
     />

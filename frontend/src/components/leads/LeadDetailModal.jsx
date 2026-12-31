@@ -62,6 +62,8 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatDate, formatDateTime, formatExactCurrency, titleCase } from '@/utils/formatters'
 import { LeadAvatar } from '@/components/leads/LeadAvatar'
 import { RejoinChip } from '@/components/leads/RejoinChip'
+import { TemporaryPasswordAction } from '@/components/account/TemporaryPasswordAction'
+import { ContactEditor } from '@/components/leads/ContactEditor'
 import { RejoinEditor } from '@/components/leads/RejoinEditor'
 import { LeadProgramChoicesPanel } from '@/components/leads/LeadProgramChoicesPanel'
 import { DetailPanel, InductionEntryDetail } from '@/components/leads/InductionEntryDetail'
@@ -1377,6 +1379,7 @@ function OverviewTab({
         ))}
       </div>
 
+      {canEditRejoin && <ContactEditor lead={lead} onSaved={onLeadSaved} />}
       {canEditRejoin && <RejoinEditor lead={lead} onSaved={onLeadSaved} />}
 
       <LeadProgramChoicesPanel leadId={lead.id} canReset={canEditRejoin} />
@@ -1619,7 +1622,7 @@ function CopyButton({ value, label }) {
   )
 }
 
-function CredentialRow({ label, value, mono = false, hint = null, href = null }) {
+function CredentialRow({ label, value, mono = false, hint = null, href = null, emptyText = 'Not on the lead' }) {
   return (
     <div className="flex items-center gap-3 py-2.5">
       <div className="min-w-0 flex-1">
@@ -1639,7 +1642,7 @@ function CredentialRow({ label, value, mono = false, hint = null, href = null })
             <p className={`break-all text-sm font-semibold text-slate-900 ${mono ? 'font-mono' : ''}`}>{value}</p>
           )
         ) : (
-          <p className="text-sm text-slate-400">Not on the lead</p>
+          <p className="text-sm text-slate-400">{emptyText}</p>
         )}
         {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
       </div>
@@ -1653,7 +1656,10 @@ function CredentialRow({ label, value, mono = false, hint = null, href = null })
 // stands, since that is what the login is made from (and kept in step with);
 // the status line says whether the login exists yet - it is only made at Batch
 // Confirmation - so staff don't send credentials that don't work yet unawares.
-function CredentialsTab({ lead }) {
+function CredentialsTab({ lead, canGivePassword }) {
+  const queryClient = useQueryClient()
+  // The random password just made for them, known only until this closes.
+  const [temporary, setTemporary] = useState(null)
   const loginQuery = useQuery({
     queryKey: ['lead-portal-login', lead.id, lead.status, lead.email, lead.phone],
     queryFn: () => leadService.getPortalLogin(lead.id),
@@ -1664,8 +1670,8 @@ function CredentialsTab({ lead }) {
 
   const login = loginQuery.data
   const username = login?.email ?? (lead.email ?? '').trim().toLowerCase()
-  const password = mobilePassword(lead.phone)
   const passwordChanged = login?.state === 'active' && login.password_is_mobile === false
+  const password = temporary ?? (passwordChanged ? '' : mobilePassword(lead.phone))
   const url = `${window.location.origin}/studentlogin`
   const waNumber = whatsappNumber(lead.phone)
 
@@ -1674,7 +1680,8 @@ function CredentialsTab({ lead }) {
     '',
     `Student name: ${lead.name}`,
     `Username: ${username || '-'}`,
-    `Password: ${passwordChanged ? 'the password you set' : password || '-'}`,
+    `Password: ${password || (passwordChanged ? 'the password you set' : '-')}`,
+    ...(password ? ['You will be asked to choose your own password when you sign in.'] : []),
     `Login here: ${url}`,
   ].join('\n')
 
@@ -1761,15 +1768,35 @@ function CredentialsTab({ lead }) {
             label="Password"
             value={password}
             mono
+            emptyText={
+              login?.password_is_temporary
+                ? 'A temporary password was given'
+                : passwordChanged
+                  ? 'Set by the student'
+                  : 'Not on the lead'
+            }
             hint={
-              passwordChanged
-                ? 'The student has set a password of their own, so this mobile number no longer opens it.'
-                : 'Their mobile number, 10 digits'
+              temporary
+                ? 'Temporary. Send it now: it is not shown again.'
+                : passwordChanged
+                  ? 'Their mobile number no longer opens the login. Forgotten it? Give a temporary password.'
+                  : 'Their mobile number, for the first sign-in only. The portal then asks for a password of their own.'
             }
           />
           <CredentialRow label="Student URL" value={url} mono href={url} />
         </div>
       </DetailPanel>
+
+      {canGivePassword && login?.state === 'active' && (
+        <TemporaryPasswordAction
+          name={lead.name}
+          give={() => leadService.giveTemporaryPassword(lead.id)}
+          onGiven={({ password: given }) => {
+            setTemporary(given)
+            queryClient.invalidateQueries({ queryKey: ['lead-portal-login', lead.id] })
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -2132,7 +2159,7 @@ export function LeadDetailModal({ lead, onClose }) {
           />
         )}
         {activeTab === 'timeline' && <TimelineTab leadId={lead.id} />}
-        {activeTab === 'credentials' && isOnboarded && <CredentialsTab lead={liveLead} />}
+        {activeTab === 'credentials' && isOnboarded && <CredentialsTab lead={liveLead} canGivePassword={hasPermission(PERMISSIONS.LEADS_UPDATE)} />}
 
         {pendingStage && (
           <div

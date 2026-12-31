@@ -16,6 +16,7 @@ from decimal import Decimal
 from app.models.enums import LeadStatus
 from app.models.induction_entry import InductionEntry
 from app.models.lead import Lead
+from app.repositories.induction_entry_repository import MOVED
 from app.schemas.dashboard_schema import (
     CourseRow,
     DailyCount,
@@ -82,9 +83,7 @@ class DashboardInsightsService:
         kpis = DashboardKpis(
             induction=await self._induction_months(entries, this_start, last_start),
             foundation=await self._lead_months(leads, this_start, last_start),
-            moved_to_foundation=await InductionEntry.find(
-                {**entries, "foundation_lead_id": {"$ne": None}}
-            ).count(),
+            moved_to_foundation=await InductionEntry.find({**entries, **MOVED}).count(),
             batch_confirmed=by_status.get(LeadStatus.BATCH_CONFIRMATION.value, 0),
             quit=by_status.get(LeadStatus.LOST.value, 0),
             collected=collected,

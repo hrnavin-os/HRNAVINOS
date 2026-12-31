@@ -87,10 +87,14 @@ class MyCourse(BaseModel):
     program_name: str | None
     teacher_name: str | None
     batch_name: str | None
-    # Classes held so far out of those scheduled for their batch, in percent.
+    # The student's own: classes attended and recorded lessons completed, out
+    # of all of both, in percent.
     progress: Decimal
     classes_held: int
     classes_total: int
+    classes_attended: int = 0
+    # Of the classes held so far. None before the first.
+    attendance_percent: Decimal | None = None
     # How much of the fee is paid and verified, in percent.
     paid_percent: Decimal
     # Finance has approved at least one payment: the place is confirmed.

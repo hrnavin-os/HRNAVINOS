@@ -3,8 +3,14 @@ import { tokenStorage } from '@/utils/tokenStorage'
 
 export const authService = {
   // portal: 'student' from the Student login page, which signs in students only.
-  async login(email, password, { portal } = {}) {
-    const { data } = await apiClient.post('/auth/login', portal ? { email, password, portal } : { email, password })
+  // code: the authenticator app's, for an account with two-step sign-in.
+  async login(email, password, { portal, code } = {}) {
+    const { data } = await apiClient.post('/auth/login', {
+      email,
+      password,
+      ...(portal && { portal }),
+      ...(code && { code }),
+    })
     tokenStorage.setTokens(data)
     return data
   },
@@ -30,6 +36,22 @@ export const authService = {
       current_password: currentPassword,
       new_password: newPassword,
     })
+    tokenStorage.setTokens(data)
+    return data
+  },
+
+  async startTwoFactor() {
+    const { data } = await apiClient.post('/auth/two-factor/setup')
+    return data
+  },
+
+  async enableTwoFactor(code) {
+    const { data } = await apiClient.post('/auth/two-factor/enable', { code: code.trim() })
+    return data
+  },
+
+  async disableTwoFactor(password, code) {
+    const { data } = await apiClient.post('/auth/two-factor/disable', { password, code: code.trim() })
     return data
   },
 }

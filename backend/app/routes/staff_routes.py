@@ -33,7 +33,7 @@ async def list_staffs(
 ) -> PaginatedResponse[UserResponse]:
     params = PaginationParams(page=page, page_size=page_size, search=search, sort_by=sort_by, sort_order=sort_order)
     service = UserService()
-    result = await service.list(params, role_id=role_id, department_id=department_id)
+    result = await service.list(params, role_id=role_id, department_id=department_id, staff_only=True)
     items = [await service.to_response(user) for user in result.items]
     return PaginatedResponse[UserResponse].build(items, result.total, result.page, result.page_size)
 

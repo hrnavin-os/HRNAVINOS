@@ -14,14 +14,13 @@ Finance's first approval moves the lead to Batch Confirmation, and the
 enrolment sync links it to this student by email.
 """
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from fastapi import UploadFile
 
 from app.exceptions.base import BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError
 from app.models.batch import Batch
-from app.models.class_session import ClassSession
 from app.models.enums import InstallmentPaymentMode, LeadSource, LeadStatus, PaymentPlanOption
 from app.models.foundation_form_config import FoundationFormCategory, FoundationFormPlan
 from app.models.lead import Lead
@@ -51,6 +50,7 @@ from app.schemas.student_account_schema import (
     StudentProfileUpdate,
 )
 from app.services.storage_service import StorageService
+from app.utils.contact_rules import check_mobile
 from app.schemas.student_portal_schema import StudentPaymentSummary
 from app.services.class_attendance_service import local_today
 from app.services.lead_service import LeadService
@@ -59,6 +59,7 @@ from app.services.program_choices import ProgramChoiceService
 from app.services.attendance_board_service import AttendanceBoardService
 from app.services.student_payment_service import StudentPaymentService
 from app.services.student_portal_service import StudentPortalService
+from app.services.student_progress import percent, progress_of
 from app.services.student_login_service import LOST_MESSAGE, is_lost
 
 PLAN_FOR_OPTION = {
@@ -93,12 +94,6 @@ def _plan_offer(category: FoundationFormCategory, plan_value: PaymentPlanOption)
         total=sum(amounts, Decimal(0)),
         installments=amounts,
     )
-
-
-def _percent(part: Decimal | int, whole: Decimal | int) -> Decimal:
-    if not whole:
-        return Decimal(0)
-    return (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.01"))
 
 
 MAX_PROFILE_DOCUMENTS = 10
@@ -217,10 +212,15 @@ class StudentAccountService:
         return "payment_due"
 
     async def _my_course(
-        self, lead: Lead, summary: StudentPaymentSummary | None, batch: Batch | None, courses: list[CourseOffer]
+        self,
+        student: Student,
+        lead: Lead,
+        summary: StudentPaymentSummary | None,
+        batch: Batch | None,
+        courses: list[CourseOffer],
     ) -> MyCourse:
         """The bought course: what it is, who teaches the student's batch, how
-        far the batch has got and how much of the fee is verified."""
+        far the student has got and how much of the fee is verified."""
         program = await self.programs.get_by_value(lead.program_interest) if lead.program_interest else None
         course = next((c for c in courses if program and c.code == program.category), None)
 
@@ -230,13 +230,7 @@ class StudentAccountService:
             teacher = await User.get(tutor.user_id) if tutor else None
             teacher_name = teacher.full_name if teacher else None
 
-        held = total = 0
-        if batch is not None:
-            total = await ClassSession.find({"batch_id": batch.id, "is_deleted": False}).count()
-            held = await ClassSession.find(
-                {"batch_id": batch.id, "is_deleted": False, "held_on": {"$lte": datetime.combine(local_today(), datetime.min.time())}}
-            ).count()
-
+        progress = await progress_of(student, batch, program)
         fee = Decimal(summary.fee) if summary else Decimal(0)
         approved = Decimal(summary.approved_amount) if summary else Decimal(0)
         return MyCourse(
@@ -245,10 +239,12 @@ class StudentAccountService:
             program_name=program.name if program else lead.course_interest,
             teacher_name=teacher_name,
             batch_name=batch.name if batch else None,
-            progress=_percent(held, total),
-            classes_held=held,
-            classes_total=total,
-            paid_percent=_percent(approved, fee),
+            progress=progress.percent,
+            classes_held=progress.classes_held,
+            classes_total=progress.classes_total,
+            classes_attended=progress.classes_attended,
+            attendance_percent=progress.attendance_percent,
+            paid_percent=percent(approved, fee),
             confirmed=approved > 0,
             approval_status=self.approval_status(summary),
             payment_plan=lead.payment_plan,
@@ -302,7 +298,7 @@ class StudentAccountService:
         courses = await self.courses()
         holds = self._holds_course(lead)
         terms = await AttendanceBoardService().get_document()
-        my_courses = [await self._my_course(lead, summary, batch, courses)] if holds else []
+        my_courses = [await self._my_course(student, lead, summary, batch, courses)] if holds else []
         opened = any(course.approval_status == "approved" for course in my_courses)
         program = (
             await self.programs.get_by_value(lead.program_interest)
@@ -380,6 +376,15 @@ class StudentAccountService:
         documents are kept as they are."""
         student = await self.student_for(user)
         cleaned = StudentProfileUpdate.model_validate(_blank_to_none(data.model_dump()))
+        for field, label in (("alternate_phone", "alternate mobile"), ("whatsapp_number", "WhatsApp")):
+            number = getattr(cleaned.personal, field)
+            # Only a changed one: a number from before the check mustn't stop
+            # the student saving the rest of the page.
+            if number and number != getattr(student.profile.personal, field):
+                try:
+                    check_mobile(number)
+                except ValueError as exc:
+                    raise BadRequestError(f"Enter a valid {label} number of 10 digits.") from exc
         if cleaned.native_same_as_current:
             cleaned.native_location = cleaned.current_location.model_copy()
         cleaned.links = StudentLinks(

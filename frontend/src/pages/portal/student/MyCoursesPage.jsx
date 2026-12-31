@@ -181,7 +181,7 @@ export function MyCoursesPage() {
                 <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
                   <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   {course.classes_total > 0
-                    ? `${course.classes_held} of ${course.classes_total} classes held`
+                    ? `${course.classes_attended} of ${course.classes_total} classes attended`
                     : 'Classes starting soon'}
                 </p>
               </div>

@@ -24,6 +24,7 @@ from app.models.role import Role
 from app.models.user import User
 from app.permissions.permission_codes import all_permission_definitions
 from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
+from app.repositories.induction_form_config_repository import InductionFormConfigRepository
 from app.permissions.role_definitions import (
     ADMIN_TEAM_DESIGNATIONS,
     ADMIN_TEAM_ROLES,
@@ -33,6 +34,7 @@ from app.permissions.role_definitions import (
 )
 from app.services.foundation_form_pricing import PRICING
 from app.services.payment_ledger import RECEIVED_KINDS, to_ledger
+from app.utils.categories import match_category, tidy_options
 from app.utils.phone import normalize_phone
 
 logger = logging.getLogger(__name__)
@@ -328,18 +330,25 @@ async def align_admin_team_roles() -> bool:
     return True
 
 
+# From before the Operation Coordinator gave the second approval on invoices.
+_OLD_DESCRIPTIONS = {
+    "Statistics: lead analysis, finance analysis and repayment reminders to section admins.",
+}
+
+
 async def describe_admin_team_roles() -> int:
     """Gives each Admin team role its designation's description, so the Roles
     list says what each one is for.
 
-    Only where the role has none: a description somebody wrote in the role
-    editor is theirs, and a boot doesn't overwrite it.
+    Only where the role has none, or still has an earlier wording of ours: a
+    description somebody wrote in the role editor is theirs, and a boot
+    doesn't overwrite it.
     """
     described = 0
     for designation in ADMIN_TEAM_DESIGNATIONS:
         for name in designation["roles"]:
             for role in await _roles_for_definition(name):
-                if role.description:
+                if role.description and role.description not in _OLD_DESCRIPTIONS:
                     continue
                 role.description = designation["description"]
                 role.touch()
@@ -729,6 +738,93 @@ async def apply_course_fees_2026_12() -> bool:
     return changed
 
 
+NEW_PASSWORDS_MIGRATION = "everyone_chooses_a_new_password_2026_12"
+
+
+async def ask_everyone_for_a_new_password() -> int:
+    """Every login asks for a new password at its next use, once.
+
+    Staff passwords followed one pattern and had been passed around in chat,
+    and every student's was their mobile number. Nobody is locked out: the old
+    password still signs in, as far as the page that asks for a new one.
+    Sessions already open meet the same page. Returns how many were asked.
+    """
+    migrations = User.get_motor_collection().database["migrations"]
+    if await migrations.find_one({"_id": NEW_PASSWORDS_MIGRATION}):
+        return 0
+    result = await User.get_motor_collection().update_many(
+        # Not somebody who already chose one through the new page.
+        {"password_hash": {"$type": "string"}, "password_changed_at": None},
+        {"$set": {"must_change_password": True}},
+    )
+    await migrations.insert_one({"_id": NEW_PASSWORDS_MIGRATION, "applied_at": utcnow()})
+    return result.modified_count
+
+
+EMI_EXAMPLE_MIGRATION = "emi_example_adds_up_2026_12"
+
+
+async def correct_emi_example() -> bool:
+    """The enrolment form's EMI example said ₹3,300 for 6 weeks, which is
+    ₹19,800 and not the ₹20,000 fee. The plan itself was always 5 x ₹3,300 and
+    a last ₹3,500; the text now says so. Only that wording is replaced, and
+    once: anything an admin has written instead is theirs."""
+    migrations = FoundationFormConfig.get_motor_collection().database["migrations"]
+    if await migrations.find_one({"_id": EMI_EXAMPLE_MIGRATION}):
+        return False
+    config = await FoundationFormConfig.find_one({})
+    changed = False
+    if config is not None:
+        text = config.offer_info.replace(
+            "₹3,300 per week for 6 weeks", "₹3,300 per week for 5 weeks and ₹3,500 in the 6th week"
+        )
+        if text != config.offer_info:
+            config.offer_info = text.replace("6 weekly equal installments", "6 weekly installments")
+            await FoundationFormConfigRepository().save(config)
+            changed = True
+    await migrations.insert_one({"_id": EMI_EXAMPLE_MIGRATION, "applied_at": utcnow()})
+    return changed
+
+
+CATEGORY_SPELLINGS_MIGRATION = "one_spelling_per_category_2026_12"
+
+
+async def merge_category_spellings() -> int:
+    """Induction categories typed several ways become the one on the list, once.
+
+    First the list itself is tidied ("Experienced i HR"), then every entry
+    whose category means an option takes that option's spelling. One that means
+    none of them is left as it is, for a person to decide. Returns how many
+    entries changed."""
+    collection = InductionEntry.get_motor_collection()
+    migrations = collection.database["migrations"]
+    if await migrations.find_one({"_id": CATEGORY_SPELLINGS_MIGRATION}):
+        return 0
+    used = [value for value in await collection.distinct("category") if isinstance(value, str) and value.strip()]
+    config = await InductionFormConfigRepository().get_or_create()
+    field = next((field for field in config.fields if field.key == "category"), None)
+    changed = 0
+    if field is not None and field.options:
+        options = tidy_options(field.options, used)
+        if options != field.options:
+            field.options = options
+            await InductionFormConfigRepository().save(config)
+        for value in used:
+            option = match_category(value, options)
+            if option is None or option == value:
+                continue
+            result = await collection.update_many({"category": value}, {"$set": {"category": option}})
+            changed += result.modified_count
+            await AuditLog(
+                action="UPDATE",
+                entity_type="InductionEntry",
+                entity_id="category",
+                changes={"category": option, "previous_category": value, "entries": result.modified_count},
+            ).insert()
+    await migrations.insert_one({"_id": CATEGORY_SPELLINGS_MIGRATION, "applied_at": utcnow()})
+    return changed
+
+
 async def run_startup_backfills() -> None:
     # First: until it has run, a lead still in Partially Paid can't be read by
     # the backfills that load a Lead.
@@ -737,6 +833,14 @@ async def run_startup_backfills() -> None:
         logger.info("Moved %d leads into Token Amount or out of the retired Partially Paid stage.", moved)
     if await apply_course_fees_2026_12():
         logger.info("Applied the December 2026 course fees to the program pricing.")
+    asked = await ask_everyone_for_a_new_password()
+    if asked:
+        logger.info("%d logins will be asked for a new password at their next use.", asked)
+    if await correct_emi_example():
+        logger.info("Corrected the EMI example on the enrolment form.")
+    merged = await merge_category_spellings()
+    if merged:
+        logger.info("Gave %d induction entries the listed spelling of their category.", merged)
     approved = await backfill_finance_approvals()
     if approved:
         logger.info("Recorded the finance approval on %d leads already past it.", approved)

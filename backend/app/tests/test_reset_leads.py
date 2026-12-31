@@ -4,7 +4,7 @@ Admin Head's on the Admin portal's own Settings page.
 The destructive endpoint in the app, so what it does NOT do matters as much as
 what it does.
 """
-from app.tests.staff_helpers import role_id, staff_fields
+from app.tests.staff_helpers import password_is_their_own, role_id, staff_fields
 
 INDUCTION_URL = "/api/v1/public/induction-form/submit"
 FOUNDATION_URL = "/api/v1/public/foundation-form/submit"
@@ -117,6 +117,7 @@ async def login_as(client, auth_headers, role_name: str, email: str) -> dict:
     )
     assert created.status_code == 201, created.text
 
+    await password_is_their_own(email)
     login = await client.post("/api/v1/auth/login", json={"email": email, "password": "AnotherPass123!"})
     return {"Authorization": f"Bearer {login.json()['access_token']}"}
 

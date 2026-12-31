@@ -21,7 +21,15 @@ from app.models.induction_entry import (
 )
 from app.models.user import User
 from app.repositories.foundation_form_config_repository import FoundationFormConfigRepository
-from app.repositories.induction_entry_repository import InductionEntryRepository, status_query
+from app.repositories.induction_entry_repository import (
+    IS_MOVED,
+    IS_QUIT,
+    MOVED,
+    QUIT_REMARK,
+    InductionEntryRepository,
+    status_query,
+)
+from app.repositories.induction_form_config_repository import InductionFormConfigRepository
 from app.repositories.role_repository import RoleRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.common import PaginatedResponse, PaginationParams
@@ -36,6 +44,8 @@ from app.schemas.rejoin_schema import resolve_rejoin_update
 from app.services.audit_service import AuditService
 from app.services.foundation_group_sync import mirror_group_move
 from app.services.rejoin_sync import mirror_rejoin
+from app.utils.categories import corrected, match_category
+from app.utils.contact_rules import check_email, check_mobile, check_name, check_past_date
 from app.utils.foundation_groups import parse_foundation_group
 from app.utils.phone import normalize_phone
 
@@ -111,6 +121,29 @@ def stamp_terms_signature(
         details.terms_signed_at = None
         details.terms_signed_by = None
         details.terms_signed_by_name = None
+
+
+# Checked on an edit only where the value changes: an entry from before the
+# rules must still take a new call remark without its old number being fixed
+# first.
+_CONTACT_CHECKS = {
+    "name": check_name,
+    "phone": check_mobile,
+    "email": check_email,
+    "registration_date": check_past_date,
+    "paid_date": check_past_date,
+}
+
+
+def _check_changed_details(entry: InductionEntry, update_data: dict) -> None:
+    for field, check in _CONTACT_CHECKS.items():
+        value = update_data.get(field)
+        if not value or value == getattr(entry, field):
+            continue
+        try:
+            update_data[field] = check(value)
+        except ValueError as exc:
+            raise BadRequestError(str(exc)) from exc
 
 
 class InductionEntryService:
@@ -234,6 +267,21 @@ class InductionEntryService:
             if entry.foundation_lead_id in stage_by_lead
         }
 
+    async def _listed_category(self, value: str | None) -> str | None:
+        """The category as the form's own list spells it. One that isn't on
+        the list is refused: a new category is added in Form Collection, where
+        it reaches every dropdown, not typed into one row."""
+        if value is None or not value.strip():
+            return None
+        config = await InductionFormConfigRepository().get_or_create()
+        options = next((field.options for field in config.fields if field.key == "category"), [])
+        if not options:
+            return corrected(value)
+        match = match_category(value, options)
+        if match is None:
+            raise BadRequestError(f'"{value.strip()}" is not a category. Choose one of: {", ".join(options)}.')
+        return match
+
     async def create(self, data: InductionEntryCreate, *, actor_id: uuid.UUID | None) -> InductionEntry:
         # Assignment happens here rather than being a field on the form: the
         # team keying these in from WhatsApp shouldn't have to remember whose
@@ -243,7 +291,8 @@ class InductionEntryService:
         chosen = await self.resolve_section(data.section)
         assignee, section = await self._next_assignee(chosen)
         entry = InductionEntry(
-            **data.model_dump(exclude={"section", "group", "batch", "is_rejoin", "rejoin_batch"}),
+            **data.model_dump(exclude={"section", "group", "batch", "is_rejoin", "rejoin_batch", "category"}),
+            category=await self._listed_category(data.category),
             rejoin_batch=data.old_batch,
             # Typed as the bare number; "Batch-20" is only ever how it's shown.
             batch_number=data.batch,
@@ -394,10 +443,7 @@ class InductionEntryService:
 
     # The outcomes a Statistics summary card narrows the board to. The same two
     # rules the per-row `moved` and `quit` figures count by, as $match filters.
-    _OUTCOME_MATCH = {
-        "moved": {"foundation_lead_id": {"$ne": None}},
-        "quit": {"call_remark": {"$regex": "quit", "$options": "i"}},
-    }
+    _OUTCOME_MATCH = {"moved": MOVED, "quit": QUIT_REMARK}
 
     def _outcome_match(self, outcome: str | None) -> dict:
         if outcome is None:
@@ -484,11 +530,6 @@ class InductionEntryService:
         if window:
             match["registration_date"] = window
 
-        # Same "quit" rule the buckets use - matched on the word rather than a
-        # list of options, so this can't drift from them.
-        quit_match = {
-            "$regexMatch": {"input": {"$ifNull": ["$call_remark", ""]}, "regex": "quit", "options": "i"}
-        }
         rows = await InductionEntry.aggregate(
             [
                 {"$match": match},
@@ -496,8 +537,8 @@ class InductionEntryService:
                     "$group": {
                         "_id": field,
                         "count": {"$sum": 1},
-                        "moved": {"$sum": {"$cond": [{"$ifNull": ["$foundation_lead_id", False]}, 1, 0]}},
-                        "quit": {"$sum": {"$cond": [quit_match, 1, 0]}},
+                        "moved": {"$sum": {"$cond": [IS_MOVED, 1, 0]}},
+                        "quit": {"$sum": {"$cond": [IS_QUIT, 1, 0]}},
                     }
                 },
                 {"$sort": {"count": -1}},
@@ -594,9 +635,6 @@ class InductionEntryService:
         if foundation_group:
             match["foundation_group"] = foundation_group
         match.update(self._batch_match(batch))
-        quit_match = {
-            "$regexMatch": {"input": {"$ifNull": ["$call_remark", ""]}, "regex": "quit", "options": "i"}
-        }
         rows = await InductionEntry.aggregate(
             [
                 {"$match": match},
@@ -604,8 +642,8 @@ class InductionEntryService:
                     "$group": {
                         "_id": None,
                         "total": {"$sum": 1},
-                        "moved": {"$sum": {"$cond": [{"$ifNull": ["$foundation_lead_id", False]}, 1, 0]}},
-                        "quit": {"$sum": {"$cond": [quit_match, 1, 0]}},
+                        "moved": {"$sum": {"$cond": [IS_MOVED, 1, 0]}},
+                        "quit": {"$sum": {"$cond": [IS_QUIT, 1, 0]}},
                     }
                 },
             ]
@@ -618,6 +656,9 @@ class InductionEntryService:
     ) -> InductionEntry:
         entry = await self.get(entry_id)
         update_data = data.model_dump(exclude_unset=True)
+        _check_changed_details(entry, update_data)
+        if update_data.get("category") and update_data["category"] != entry.category:
+            update_data["category"] = await self._listed_category(update_data["category"])
         # Correcting a mistyped number has to move the match key with it, or
         # the entry would keep matching on the number it no longer has.
         if update_data.get("phone"):

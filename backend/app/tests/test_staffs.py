@@ -1,5 +1,5 @@
 """Tests for Employee > Staffs, Departments and the Users form's staff profile."""
-from app.tests.staff_helpers import department_id, role_id, staff_fields
+from app.tests.staff_helpers import department_id, password_is_their_own, role_id, staff_fields
 
 USERS = "/api/v1/users"
 DEPARTMENTS = "/api/v1/departments"
@@ -189,6 +189,7 @@ async def test_the_directory_filters_by_department(client, auth_headers):
 
 async def _login_as(client, auth_headers, role_name: str, email: str) -> dict:
     await _staff(client, auth_headers, email=email, password="ReadOnly123", role_id=await role_id(client, auth_headers, role_name))
+    await password_is_their_own(email)
     login = await client.post("/api/v1/auth/login", json={"email": email, "password": "ReadOnly123"})
     return {"Authorization": f"Bearer {login.json()['access_token']}"}
 

@@ -11,8 +11,10 @@ import {
   Wallet,
   Users,
   Settings,
+  FileChartColumn,
   FileCheck2,
   FileSignature,
+  LifeBuoy,
   ListChecks,
   School,
   Sparkles,
@@ -38,6 +40,8 @@ import { EMPLOYEE_TABS } from '@/constants/employeeTabs'
 // hiddenForScopedUsers: hide this item for any user whose role carries a scoped_section
 // (Section Admins) - section names/roles are open-ended, so this can't be a hiddenForRoles list.
 // scopedUsersOnly: the inverse - show the item ONLY to Section Admins.
+// reference: a page that is looked something up on, not worked - nobody is sent
+// there after signing in while they have another (getLandingPath).
 // Grouped for the sidebar; `group` labels a section header (omit to continue the previous group).
 // `children` turns an entry into a collapsible parent instead of a link - it has
 // no `to` of its own, and is hidden entirely when the user can see none of its
@@ -118,10 +122,11 @@ export const NAV_ITEMS = [
   {
     // Sits directly under Programs, at the foot of the Admin group, because
     // what it configures is those boards leaving the app: the spreadsheet the
-    // Induction and Foundation rows are mirrored into. Named Settings and
+    // Induction and Foundation rows are mirrored into. Named for that, and
     // kept apart from Administration > Settings, which is the institute's own
     // details and a different job for a different person.
-    label: 'Settings',
+    label: 'Google Sheets',
+    shortLabel: 'Sheets',
     to: '/settings/google-sheets',
     permission: PERMISSIONS.SHEET_EXPORT_VIEW,
     icon: Settings,
@@ -216,6 +221,19 @@ export const NAV_ITEMS = [
     hiddenForScopedUsers: true,
   },
 
+  {
+    // Every student's record: status, admission date and the programs they
+    // chose. The two menus above are about their fees and their classes.
+    label: 'Students',
+    to: '/students',
+    reference: true,
+    permission: PERMISSIONS.STUDENTS_VIEW,
+    icon: GraduationCap,
+    group: 'Students',
+    // Every section's students - not a Section Admin's to see.
+    hiddenForScopedUsers: true,
+  },
+
   { label: 'Finance', to: '/payments', permission: PERMISSIONS.PAYMENTS_VIEW, icon: Wallet, group: 'Finance' },
   {
     // The second of the two approvals a student's invoice waits on; the first
@@ -228,6 +246,16 @@ export const NAV_ITEMS = [
     icon: BadgeCheck,
     group: 'Finance',
   },
+  {
+    label: 'Reports',
+    to: '/reports',
+    reference: true,
+    permission: PERMISSIONS.REPORTS_VIEW,
+    icon: FileChartColumn,
+    group: 'Finance',
+    // Attendance by batch spans every section.
+    hiddenForScopedUsers: true,
+  },
 
   {
     // One page, with Staffs, Departments, Roles and Users as tabs across the
@@ -239,6 +267,15 @@ export const NAV_ITEMS = [
     icon: Users,
     group: 'Administration',
   },
+  {
+    // The help desk. Whoever can't work it sees the tickets they raised.
+    label: 'Tickets',
+    to: '/tickets',
+    reference: true,
+    permission: PERMISSIONS.TICKETS_VIEW,
+    icon: LifeBuoy,
+    group: 'Administration',
+  },
   { label: 'Settings', to: '/settings', permission: PERMISSIONS.SETTINGS_VIEW, icon: Settings },
 ]
 
@@ -246,6 +283,18 @@ export const NAV_ITEMS = [
 // Use this for path lookups (e.g. the Topbar's page title) - walking NAV_ITEMS
 // directly would miss anything nested under a parent.
 export const NAV_LEAF_ITEMS = NAV_ITEMS.flatMap((item) => item.children ?? [item])
+
+// Pages reached by address only, so the header can name them too.
+export const UNLISTED_PAGES = [
+  { to: '/admissions', label: 'Admissions' },
+  { to: '/tutors', label: 'Tutors' },
+  { to: '/courses', label: 'Courses' },
+  { to: '/batches', label: 'Batches' },
+  { to: '/attendance', label: 'Attendance' },
+  { to: '/placements', label: 'Placements' },
+  { to: '/companies', label: 'Companies' },
+  { to: '/marketing-board', label: 'Marketing Board' },
+]
 
 // One visibility rule, shared by the sidebar and by wherever a user gets sent
 // on landing. Keeping these on the same source of truth is what stops a role
@@ -272,8 +321,8 @@ export function getVisibleNavItems(context) {
 // Dashboard's own "/" so a role that can't see the Dashboard never gets
 // redirected back to the route it was just sent away from.
 export function getLandingPath(context) {
-  const firstOpenable = getVisibleNavItems(context)
+  const openable = getVisibleNavItems(context)
     .flatMap((item) => item.children ?? [item])
-    .find((item) => item.to && item.to !== '/')
-  return firstOpenable?.to ?? null
+    .filter((item) => item.to && item.to !== '/')
+  return (openable.find((item) => !item.reference) ?? openable[0])?.to ?? null
 }

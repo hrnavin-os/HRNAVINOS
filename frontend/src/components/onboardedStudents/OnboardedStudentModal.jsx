@@ -159,7 +159,19 @@ function CourseProgress({ progress }) {
       <p className="text-sm text-slate-700">
         <span className="font-semibold tabular-nums">{progress.classes_held}</span> of{' '}
         <span className="font-semibold tabular-nums">{progress.classes_total}</span> classes held
+        {progress.classes_held > 0 && (
+          <>
+            , <span className="font-semibold tabular-nums">{progress.classes_attended}</span> attended (
+            {Math.round(progress.attendance_percent)}%)
+          </>
+        )}
       </p>
+      {progress.lessons_total > 0 && (
+        <p className="text-sm text-slate-700">
+          <span className="font-semibold tabular-nums">{progress.lessons_completed}</span> of{' '}
+          <span className="font-semibold tabular-nums">{progress.lessons_total}</span> recorded lessons completed
+        </p>
+      )}
       <p className="text-sm text-slate-500">
         {next
           ? `Next class: ${next.title} on ${formatDate(next.held_on)}${next.start_time ? ` at ${next.start_time}` : ''}`

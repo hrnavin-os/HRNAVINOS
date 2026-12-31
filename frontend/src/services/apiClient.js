@@ -5,6 +5,9 @@ import { tokenStorage } from '@/utils/tokenStorage'
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
+  // Signing in sets the cookie that opens uploaded files (see the API's
+  // media_cookie.py); in development the API is another origin.
+  withCredentials: true,
 })
 
 apiClient.interceptors.request.use((config) => {
@@ -21,7 +24,7 @@ async function refreshAccessToken() {
   const refreshToken = tokenStorage.getRefreshToken()
   if (!refreshToken) throw new Error('No refresh token available')
 
-  const response = await axios.post(`${API_BASE_URL}/auth/refresh`, { refresh_token: refreshToken })
+  const response = await axios.post(`${API_BASE_URL}/auth/refresh`, { refresh_token: refreshToken }, { withCredentials: true })
   tokenStorage.setTokens(response.data)
   return response.data.access_token
 }
@@ -49,6 +52,10 @@ apiClient.interceptors.response.use(
         return Promise.reject(refreshError)
       }
     }
+
+    // Asked for a new password while a page was open: start over, and the
+    // page that asks for one takes its place (ProtectedRoute).
+    if (error.response?.data?.error_code === 'PASSWORD_CHANGE_REQUIRED') window.location.reload()
 
     return Promise.reject(error)
   },

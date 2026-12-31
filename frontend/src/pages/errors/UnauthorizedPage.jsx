@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom'
-import { Button } from '@/components/ui/Button'
+import { WayBack } from '@/pages/errors/WayBack'
 
 export function UnauthorizedPage() {
   return (
@@ -7,9 +6,7 @@ export function UnauthorizedPage() {
       <p className="text-5xl font-bold text-red-500">403</p>
       <h1 className="text-lg font-semibold text-slate-900">Access denied</h1>
       <p className="text-sm text-slate-500">You don't have permission to view this page.</p>
-      <Link to="/">
-        <Button className="mt-2">Back to dashboard</Button>
-      </Link>
+      <WayBack />
     </div>
   )
 }

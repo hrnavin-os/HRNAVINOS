@@ -3,6 +3,7 @@ import uuid
 
 from app.core.security import hash_password
 from app.exceptions.base import AlreadyExistsError, BadRequestError, NotFoundError
+from app.models.role import Role
 from app.models.staff_profile import AddressDetails, BankDetails, IdentityDetails
 from app.models.user import User
 from app.repositories.department_repository import DepartmentRepository
@@ -39,6 +40,10 @@ def _settle_address(address: AddressDetails) -> AddressDetails:
     if address.permanent_same_as_current:
         return address.model_copy(update={"permanent": address.current.model_copy()})
     return address
+
+
+# The role a student signs in to their portal with.
+STUDENT_ROLE = "Student"
 
 
 class UserService:
@@ -144,6 +149,8 @@ class UserService:
         user = User(
             email=email,
             password_hash=hash_password(data.password) if data.password else None,
+            # Whoever typed it knows it, so it is good for one sign-in.
+            must_change_password=bool(data.password),
             first_name=data.first_name.strip(),
             last_name=(data.last_name or "").strip(),
             phone=data.phone,
@@ -175,6 +182,7 @@ class UserService:
         role_id: uuid.UUID | None = None,
         department_id: uuid.UUID | None = None,
         deleted: bool = False,
+        staff_only: bool = False,
     ) -> PaginatedResponse:
         # The Deleted tab is the same query with the flag flipped, rather than
         # its own endpoint: one list, one shape, one place to change when a
@@ -184,6 +192,13 @@ class UserService:
             filters["role_id"] = role_id
         if department_id:
             filters["department_id"] = department_id
+        # A student's portal login is a user too, but no member of staff.
+        if staff_only:
+            student_roles = {role.id for role in await Role.find({"name": STUDENT_ROLE}).to_list()}
+            if role_id in student_roles:
+                return PaginatedResponse.build([], 0, params.page, params.page_size)
+            if not role_id:
+                filters["role_id"] = {"$nin": list(student_roles)}
         items, total = await self.users.list(
             page=params.page,
             page_size=params.page_size,
@@ -257,7 +272,7 @@ class UserService:
         email = data.email.lower()
         if await self.users.email_exists(email, exclude_id=user.id):
             raise AlreadyExistsError(f"A user with email '{email}' already exists.")
-        return {"email": email, "password_hash": hash_password(data.password)}
+        return {"email": email, "password_hash": hash_password(data.password), "must_change_password": True}
 
     async def deactivate(self, user_id: uuid.UUID, *, actor_id: uuid.UUID | None) -> User:
         user = await self.get(user_id)

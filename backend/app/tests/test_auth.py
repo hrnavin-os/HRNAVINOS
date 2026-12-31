@@ -77,11 +77,11 @@ async def test_change_password_then_login_with_new_password(client, auth_headers
     response = await client.post(
         "/api/v1/auth/change-password",
         headers=auth_headers,
-        json={"current_password": settings.FIRST_SUPERUSER_PASSWORD, "new_password": "NewPassword123"},
+        json={"current_password": settings.FIRST_SUPERUSER_PASSWORD, "new_password": "Mango7Tree"},
     )
     assert response.status_code == 200
 
     login = await client.post(
-        "/api/v1/auth/login", json={"email": settings.FIRST_SUPERUSER_EMAIL, "password": "NewPassword123"}
+        "/api/v1/auth/login", json={"email": settings.FIRST_SUPERUSER_EMAIL, "password": "Mango7Tree"}
     )
     assert login.status_code == 200

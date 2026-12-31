@@ -26,8 +26,8 @@ Two-Payment Offer:
 Flat ₹1,500 OFF in Post Placement fee
 
 EMI Option (6 Weeks): (No Discounts)
-Training fees can be paid in 6 weekly equal installments.
-Example: If your training fee is ₹20,000, you will pay ₹3,300 per week for 6 weeks."""
+Training fees can be paid in 6 weekly installments.
+Example: If your training fee is ₹20,000, you will pay ₹3,300 per week for 5 weeks and ₹3,500 in the 6th week."""
 
 _SEED_FIELDS = [
     {"key": "name", "page": 1, "type": "text", "label": "Name"},

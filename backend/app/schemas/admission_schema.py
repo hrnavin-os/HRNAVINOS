@@ -28,7 +28,9 @@ class AdmissionResponse(BaseModel):
     id: uuid.UUID
     lead_id: uuid.UUID | None
     student_id: uuid.UUID
+    student_name: str | None = None
     course_id: uuid.UUID
+    course_name: str | None = None
     batch_id: uuid.UUID | None
     total_fee: Decimal
     admission_fee_paid: Decimal

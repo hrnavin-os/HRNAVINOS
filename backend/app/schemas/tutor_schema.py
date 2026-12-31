@@ -23,6 +23,8 @@ class TutorUpdate(BaseModel):
 class TutorResponse(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
+    # The tutor's own login's; None if that user has been removed for good.
+    name: str | None = None
     specialization: str
     bio: str | None
     joining_date: date

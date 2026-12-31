@@ -99,6 +99,9 @@ async def seed_superuser(roles_by_name: dict[str, Role]) -> None:
         role_id=roles_by_name["Super Admin"].id,
         is_active=True,
         is_verified=True,
+        # The password in the settings file is a default anybody can read; the
+        # tests sign in with it over and over.
+        must_change_password=settings.APP_ENV != "test",
     )
     await superuser.insert()
     print(f"Created superuser: {superuser.email}")

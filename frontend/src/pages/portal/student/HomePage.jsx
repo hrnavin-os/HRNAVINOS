@@ -5,6 +5,7 @@ import {
   Award,
   BookOpenCheck,
   Briefcase,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   Check,
@@ -278,17 +279,20 @@ function Hero({ name, page, course, approved, nextClass, today, canPay, onPay })
 const STAT_TONES = {
   brand: { tile: 'bg-brand-600 text-white shadow-brand-600/40', bar: 'from-brand-600 to-brand-400', glow: 'bg-brand-400/15' },
   emerald: { tile: 'bg-emerald-500 text-white shadow-emerald-500/40', bar: 'from-emerald-500 to-lime-400', glow: 'bg-emerald-400/15' },
+  sky: { tile: 'bg-sky-500 text-white shadow-sky-500/40', bar: 'from-sky-500 to-cyan-300', glow: 'bg-sky-400/15' },
   rose: { tile: 'bg-rose-500 text-white shadow-rose-500/40', bar: 'from-rose-500 to-orange-400', glow: 'bg-rose-400/15' },
   amber: { tile: 'bg-amber-500 text-white shadow-amber-500/40', bar: 'from-amber-500 to-yellow-300', glow: 'bg-amber-400/20' },
 }
 
 /** One figure: an icon tile, the value, a label and a thin meter under it. */
-function StatTile({ icon: Icon, tone, label, value, hint, percent, step }) {
+function StatTile({ icon: Icon, tone, label, value, hint, percent, step, wide }) {
   const look = STAT_TONES[tone]
   return (
     <div
       {...rise(step)}
-      className="student-rise group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+      className={`student-rise group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${
+        wide ? 'max-md:col-span-2' : ''
+      }`}
     >
       <span aria-hidden="true" className={`absolute -right-8 -top-8 h-28 w-28 rounded-full ${look.glow} transition-transform group-hover:scale-125`} />
       <div className="relative flex items-start justify-between">
@@ -312,27 +316,29 @@ function StatTile({ icon: Icon, tone, label, value, hint, percent, step }) {
  * here; it becomes the current step once the classes and lessons are.
  */
 function Journey({ course, approved, content }) {
-  const classesDone = course.classes_total > 0 && course.classes_held >= course.classes_total
+  const classesDone = course.classes_total > 0 && course.classes_attended >= course.classes_total
   const lessonsTotal = content?.lessons_total ?? 0
-  const lessonsDone = lessonsTotal === 0 || (content?.lessons_completed ?? 0) >= lessonsTotal
+  const lessonsDone = lessonsTotal > 0 && (content?.lessons_completed ?? 0) >= lessonsTotal
   const steps = [
     { icon: Wallet, label: 'Enrolled', hint: approved ? 'Seat confirmed' : 'Awaiting approval', done: approved },
     {
       icon: Radio,
       label: 'Live classes',
-      hint: `${course.classes_held} of ${course.classes_total} held`,
+      hint: course.classes_total ? `${course.classes_attended} of ${course.classes_total} attended` : 'Starting soon',
       done: approved && classesDone,
     },
     {
       icon: BookOpenCheck,
       label: 'Recorded lessons',
       hint: lessonsTotal ? `${content.lessons_completed} of ${lessonsTotal} done` : 'None assigned yet',
-      done: approved && lessonsDone && classesDone,
+      // Nothing to finish while none are assigned: neither ticked nor waited on.
+      done: approved && lessonsDone,
+      skipped: approved && lessonsTotal === 0,
     },
     { icon: Award, label: 'Certificate', hint: 'Issued on completion', done: false },
     { icon: Briefcase, label: 'Placement', hint: 'Get placed', done: false },
   ]
-  const current = steps.findIndex((step) => !step.done)
+  const current = steps.findIndex((step) => !step.done && !step.skipped)
 
   return (
     <section {...rise(5)} className={`student-rise ${CARD}`}>
@@ -490,15 +496,30 @@ export function HomePage() {
       />
 
       {course && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
           <StatTile
             step={1}
+            // Five tiles: the first takes a phone's whole row.
+            wide
             icon={TrendingUp}
             tone="brand"
             label="Course progress"
             value={`${Math.round(progress)}%`}
             hint={approved ? (progress >= 100 ? 'All done' : 'Keep going') : 'After approval'}
             percent={progress}
+          />
+          <StatTile
+            step={1}
+            icon={CalendarCheck}
+            tone="sky"
+            label="Your attendance"
+            value={approved && course.attendance_percent != null ? `${Math.round(course.attendance_percent)}%` : '—'}
+            hint={
+              approved && course.classes_held
+                ? `${course.classes_attended} of ${course.classes_held} classes`
+                : 'No classes yet'
+            }
+            percent={approved ? course.attendance_percent : 0}
           />
           <StatTile
             step={2}

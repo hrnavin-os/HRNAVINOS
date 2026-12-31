@@ -6,7 +6,7 @@ from decimal import Decimal
 from app.core.security import hash_password
 from app.database.base import utcnow
 from app.models.batch import Batch
-from app.models.class_session import ClassSession
+from app.models.class_session import ClassSession, SessionAttendance
 from app.models.course import Course
 from app.models.enums import LeadStatus, PaymentEntryKind
 from app.models.lead import Lead, PaymentInstallment
@@ -91,7 +91,7 @@ async def test_the_popup_shows_details_course_fees_and_progress(seeded):
         status=LeadStatus.BATCH_CONFIRMATION,
         installments=_ledger(10000, 20000),
     )
-    await Student(
+    student = Student(
         first_name="Enrolled",
         last_name="Student",
         email="enrolled@mail.com",
@@ -99,10 +99,17 @@ async def test_the_popup_shows_details_course_fees_and_progress(seeded):
         course_id=course.id,
         admission_date=date(2026, 9, 1),
         lead_id=lead.id,
-    ).insert()
+    )
+    await student.insert()
     for sequence, held_on in ((1, local_today() - timedelta(days=2)), (2, local_today() - timedelta(days=1)),
                               (3, local_today() + timedelta(days=3)), (4, local_today() + timedelta(days=7))):
-        await ClassSession(batch_id=batch.id, sequence=sequence, title=f"Class {sequence}", held_on=held_on).insert()
+        session = ClassSession(batch_id=batch.id, sequence=sequence, title=f"Class {sequence}", held_on=held_on)
+        await session.insert()
+        # At the first class, not the second.
+        if sequence == 1:
+            await SessionAttendance(
+                session_id=session.id, student_id=student.id, batch_id=batch.id, override=True
+            ).insert()
 
     response = await client.get(f"{URL}/{lead.id}", headers=headers)
     assert response.status_code == 200, response.text
@@ -115,7 +122,10 @@ async def test_the_popup_shows_details_course_fees_and_progress(seeded):
     assert Decimal(body["fees"]["pending_amount"]) == 20000
     progress = body["progress"]
     assert (progress["classes_held"], progress["classes_total"]) == (2, 4)
-    assert Decimal(progress["percent"]) == 50
+    # Their own progress: one class attended of four, not the batch's two held.
+    assert progress["classes_attended"] == 1
+    assert Decimal(progress["percent"]) == 25
+    assert Decimal(progress["attendance_percent"]) == 50
     assert progress["next_class"]["title"] == "Class 3"
 
 

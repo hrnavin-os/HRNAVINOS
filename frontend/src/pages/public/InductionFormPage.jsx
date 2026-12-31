@@ -3,6 +3,9 @@ import { Controller, useForm } from 'react-hook-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
+import { EmailSuggestion } from '@/components/ui/EmailSuggestion'
+import { Select } from '@/components/ui/Select'
+import { checkEmail, checkMobile, checkName, checkPastDate, todayInput } from '@/utils/contactRules'
 import { Combobox } from '@/components/ui/Combobox'
 import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
@@ -29,8 +32,22 @@ const INPUT_TYPE_BY_KEY = {
 // would accept "1e3" and spin on scroll.
 const EXTRA_PROPS_BY_KEY = {
   batch: { inputMode: 'numeric', placeholder: 'e.g. 20', autoComplete: 'off' },
+  // The calendar doesn't offer a day that hasn't come. Read when the field is
+  // drawn, not when the page loaded: this form is left open for days.
+  registration_date: () => ({ max: todayInput() }),
+  paid_date: () => ({ max: todayInput() }),
+}
+
+function extraProps(key) {
+  const extra = EXTRA_PROPS_BY_KEY[key]
+  return typeof extra === 'function' ? extra() : extra
 }
 const RULES_BY_KEY = {
+  name: { validate: checkName },
+  email: { validate: checkEmail },
+  phone: { validate: checkMobile },
+  registration_date: { validate: checkPastDate },
+  paid_date: { validate: checkPastDate },
   batch: { pattern: { value: /^\d+$/, message: 'Enter the batch number only, e.g. 20' } },
 }
 
@@ -61,6 +78,7 @@ export function InductionFormPage() {
     handleSubmit,
     trigger,
     watch,
+    setValue,
     reset,
     formState: { errors },
   } = useForm()
@@ -158,7 +176,9 @@ export function InductionFormPage() {
   // the default action closes that off no matter what the element becomes.
   async function next(event) {
     event.preventDefault()
-    const keys = pageFields.filter((field) => field.required).map((field) => field.key)
+    // Every field on it, not only the required ones: an email that isn't one
+    // has to be put right here too.
+    const keys = pageFields.map((field) => field.key)
     if (page === 0 && isRejoin) keys.push('rejoin_batch')
     const valid = await trigger(keys)
     if (valid) setPage((current) => current + 1)
@@ -175,7 +195,24 @@ export function InductionFormPage() {
 
         <div className="space-y-4">
           {pageFields.map((field) =>
-            field.options?.length > 0 ? (
+            field.key === 'category' && field.options?.length > 0 ? (
+              // A plain dropdown, unlike the ones below that also take a typed
+              // value: typing is how one category came to have four spellings.
+              <Select
+                key={field.key}
+                label={field.label}
+                required={field.required}
+                error={errors.category?.message}
+                {...register('category', { required: field.required ? `${field.label} is required` : false })}
+              >
+                <option value="">Select…</option>
+                {field.options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </Select>
+            ) : field.options?.length > 0 ? (
               <Controller
                 key={field.key}
                 name={field.key}
@@ -194,18 +231,25 @@ export function InductionFormPage() {
                 )}
               />
             ) : (
-              <Input
-                key={field.key}
-                type={INPUT_TYPE_BY_KEY[field.key] ?? 'text'}
-                label={field.label}
-                required={field.required}
-                error={errors[field.key]?.message}
-                {...EXTRA_PROPS_BY_KEY[field.key]}
-                {...register(field.key, {
-                  required: field.required ? `${field.label} is required` : false,
-                  ...RULES_BY_KEY[field.key],
-                })}
-              />
+              <div key={field.key}>
+                <Input
+                  type={INPUT_TYPE_BY_KEY[field.key] ?? 'text'}
+                  label={field.label}
+                  required={field.required}
+                  error={errors[field.key]?.message}
+                  {...extraProps(field.key)}
+                  {...register(field.key, {
+                    required: field.required ? `${field.label} is required` : false,
+                    ...RULES_BY_KEY[field.key],
+                  })}
+                />
+                {field.key === 'email' && (
+                  <EmailSuggestion
+                    value={watch('email')}
+                    onUse={(email) => setValue('email', email, { shouldValidate: true })}
+                  />
+                )}
+              </div>
             ),
           )}
           {/* Not one of the configured fields: the answer is a tick and the

@@ -106,12 +106,11 @@ export function StudentLoginPage() {
                 label="Password"
                 autoComplete="current-password"
                 inputMode="text"
-                placeholder="Your mobile number"
                 error={errors.password?.message}
                 {...register('password', { required: 'Password is required' })}
               />
               <p className="mt-1 text-xs text-slate-500">
-                Your 10-digit mobile number, unless you have set a password of your own.
+                First time here? Use the password the institute sent you. You will then choose your own.
               </p>
             </div>
             <Button type="submit" className="h-10 w-full" disabled={isSubmitting}>

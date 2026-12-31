@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, GraduationCap, House, LogOut, UserRound } from 'lucide-react'
+import { ChevronDown, GraduationCap, House, KeyRound, LogOut, UserRound } from 'lucide-react'
 import { MEDIA_BASE_URL } from '@/constants/config'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyStudent } from '@/hooks/useMyStudent'
 import { STUDENT_SECTIONS } from '@/constants/studentSections'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { AccountSecurityModal } from '@/components/account/AccountSecurityModal'
 import { ProgramChoiceGate } from '@/components/studentPortal/ProgramChoiceGate'
 
 const HOME = '/my/student/home'
@@ -39,7 +40,7 @@ function Brand() {
   )
 }
 
-function ProfileMenu({ user, name, photoUrl, onLogout }) {
+function ProfileMenu({ user, name, photoUrl, onChangePassword, onLogout }) {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
 
@@ -96,6 +97,18 @@ function ProfileMenu({ user, name, photoUrl, onLogout }) {
           <button
             type="button"
             role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onChangePassword()
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+          >
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            Change password
+          </button>
+          <button
+            type="button"
+            role="menuitem"
             onClick={onLogout}
             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-red-50 hover:text-red-700"
           >
@@ -121,6 +134,7 @@ export function StudentPortalLayout() {
   // The same page every section reads, so a new photo shows here at once.
   const student = useMyStudent()
   const navigate = useNavigate()
+  const [changingPassword, setChangingPassword] = useState(false)
   const location = useLocation()
 
   const current = STUDENT_SECTIONS.find((item) => location.pathname.startsWith(item.to))
@@ -140,11 +154,17 @@ export function StudentPortalLayout() {
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-[var(--student-ground)]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
           <Brand />
-          <ProfileMenu user={user} name={name} photoUrl={student.data?.photo_url} onLogout={signOut} />
+          <ProfileMenu
+            user={user}
+            name={name}
+            photoUrl={student.data?.photo_url}
+            onChangePassword={() => setChangingPassword(true)}
+            onLogout={signOut}
+          />
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-36 pt-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 pb-40 pt-8 sm:px-6">
         {/* Held until the page has loaded, so a student who still has to
             choose doesn't see the portal flash up first. */}
         {student.isLoading ? (
@@ -166,36 +186,30 @@ export function StudentPortalLayout() {
         )}
       </main>
 
-      {/* The menu: a floating brand pill, icons only, with a dot under the
-          current section. The labels are in each
-          button's accessible name and tooltip. */}
+      {changingPassword && <AccountSecurityModal passwordOnly onClose={() => setChangingPassword(false)} />}
+
+      {/* The menu: a floating brand pill, each section's icon over its name.
+          Below it the page fades out, so nothing reads as cut off behind it. */}
       {!gated && (
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-[var(--student-ground)] via-[var(--student-ground)]/90 to-transparent px-3 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]"
           aria-label="Student portal"
         >
-          <div className="mx-auto flex h-16 max-w-md items-center justify-around rounded-full bg-brand-600 px-3 shadow-[0_16px_36px_-12px] shadow-brand-700/60">
+          <div className="pointer-events-auto mx-auto flex h-16 max-w-lg items-center justify-around rounded-full bg-brand-600 px-2 shadow-[0_16px_36px_-12px] shadow-brand-700/60">
             {MENU.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
-                title={label}
-                aria-label={label}
                 className={({ isActive }) =>
-                  `relative flex h-12 w-12 flex-col items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
-                    isActive ? 'text-white' : 'text-white/55 hover:text-white'
+                  `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    isActive ? 'bg-white/15 text-white' : 'text-white/80 hover:text-white'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
                     <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
-                    <span
-                      aria-hidden="true"
-                      className={`absolute bottom-1.5 h-1 w-1 rounded-full bg-white transition-opacity ${
-                        isActive ? 'opacity-100' : 'opacity-0'
-                      }`}
-                    />
+                    <span className="max-w-full truncate text-[11px] font-semibold leading-none">{label}</span>
                   </>
                 )}
               </NavLink>

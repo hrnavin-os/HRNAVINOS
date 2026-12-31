@@ -6,6 +6,7 @@ from app.models.lead import Lead
 from app.models.role import Role
 from app.models.student import Student
 from app.models.user import User
+from app.tests.staff_helpers import password_is_their_own
 
 LOGIN = "/api/v1/auth/login"
 
@@ -36,7 +37,8 @@ async def test_a_student_at_batch_confirmation_signs_in_with_email_and_mobile(se
     student = await Student.find_one({"lead_id": lead.id})
     assert student.user_id == user.id
 
-    # And the portal opens on that student.
+    # And the portal opens on that student, once they have a password.
+    await password_is_their_own("arun@mail.com")
     headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
     me = await client.get("/api/v1/my/student", headers=headers)
     assert me.status_code == 200, me.text
@@ -94,6 +96,7 @@ async def test_a_student_marked_lost_cannot_sign_in(seeded, auth_headers):
     signed_in = await sign_in(client, "devi@mail.com", "9000000031")
     assert signed_in.status_code == 200, signed_in.text
     tokens = signed_in.json()
+    await password_is_their_own("devi@mail.com")
 
     lead.status = LeadStatus.LOST
     await lead.save()
@@ -127,20 +130,21 @@ async def test_the_login_follows_the_leads_email_and_mobile(seeded):
     assert await User.find({"email": {"$regex": "^praveenraja"}}).count() == 1
 
 
-async def test_a_password_the_student_chose_works_beside_the_mobile(seeded):
+async def test_a_password_the_student_chose_replaces_the_mobile(seeded):
     client = seeded
     lead = await make_lead("Kavi", "9000000041", "kavi@mail.com")
     assert (await sign_in(client, "kavi@mail.com", "9000000041")).status_code == 200
     user = await User.find_one({"email": "kavi@mail.com"})
     user.password_hash = hash_password("MyOwnPass!1")
+    user.mobile_password_off = True
     await user.save()
 
     lead.phone = "9000000042"
     await lead.save()
-    # Their own password is kept, and the mobile number on the lead now - not
-    # the old one - still opens it.
+    # Their own password is kept, and no mobile number opens it - not the old
+    # one, nor the one on the lead now.
     assert (await sign_in(client, "kavi@mail.com", "MyOwnPass!1")).status_code == 200
-    assert (await sign_in(client, "kavi@mail.com", "9000000042")).status_code == 200
+    assert (await sign_in(client, "kavi@mail.com", "9000000042")).status_code == 401
     assert (await sign_in(client, "kavi@mail.com", "9000000041")).status_code == 401
 
 
@@ -160,7 +164,8 @@ async def test_staff_see_the_students_portal_login_or_why_there_is_none(seeded, 
         return response.json()["portal_login"]
 
     assert await login_of(ok) == {
-        "state": "active", "email": "hari@mail.com", "password_is_mobile": True, "note": None,
+        "state": "active", "email": "hari@mail.com", "password_is_mobile": True, "password_is_temporary": False,
+        "note": None,
     }
     blocked_login = await login_of(blocked)
     assert blocked_login["state"] == "none"
@@ -186,8 +191,10 @@ async def test_a_student_account_made_on_the_users_page_opens_with_the_mobile(se
     assert (await sign_in(client, "praveenraja2221@gmail.com", "9790245677")).status_code == 401
     assert (await sign_in(client, "praveenraja2221@gmail.com", "45676")).status_code == 401
 
+    await password_is_their_own("praveenraja2221@gmail.com")
     # And the portal opens on the student: the account was linked to them.
-    headers = {"Authorization": f"Bearer {(await sign_in(client, 'praveenraja2221@gmail.com', '9790245676')).json()['access_token']}"}
+    signed_in = await sign_in(client, "praveenraja2221@gmail.com", "SomethingElse!9")
+    headers = {"Authorization": f"Bearer {signed_in.json()['access_token']}"}
     assert (await client.get("/api/v1/my/student", headers=headers)).status_code == 200
 
 
@@ -219,6 +226,7 @@ async def test_an_onboarded_student_signs_in_before_batch_confirmation(seeded, a
     assert response.status_code == 200, response.text
     user = await User.find_one({"email": "buvana@mail.com"})
     student = await Student.find_one({"user_id": user.id})
+    await password_is_their_own("buvana@mail.com")
     # Made as a course bought from the portal is: no batch, the lead as its order.
     assert (student.lead_id, student.purchase_lead_id, student.batch_id) == (None, lead.id, None)
 
@@ -251,7 +259,8 @@ async def test_the_credentials_tab_makes_the_login_for_an_onboarded_lead(seeded,
     )
     tab = await client.get(f"/api/v1/leads/{lead.id}/portal-login", headers=auth_headers)
     assert tab.status_code == 200, tab.text
-    assert tab.json() == {"state": "active", "email": "shabir@mail.com", "password_is_mobile": True, "note": None}
+    assert tab.json() == {"state": "active", "email": "shabir@mail.com", "password_is_mobile": True, "password_is_temporary": False,
+        "note": None}
 
 
 async def test_onboarded_logins_need_a_live_lead_with_the_remark(seeded, auth_headers):

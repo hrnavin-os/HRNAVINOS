@@ -32,8 +32,13 @@ async def list_tutors(
 ) -> PaginatedResponse[TutorResponse]:
     params = PaginationParams(page=page, page_size=page_size, search=search, sort_by=sort_by, sort_order=sort_order)
     result = await TutorService().list(params)
+    users = await User.find({"_id": {"$in": [tutor.user_id for tutor in result.items]}}).to_list()
+    names = {user.id: user.full_name for user in users}
     return PaginatedResponse[TutorResponse].build(
-        [TutorResponse.model_validate(t) for t in result.items], result.total, result.page, result.page_size
+        [
+            TutorResponse.model_validate(tutor).model_copy(update={"name": names.get(tutor.user_id)})
+            for tutor in result.items
+        ], result.total, result.page, result.page_size
     )
 
 

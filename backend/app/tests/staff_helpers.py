@@ -29,3 +29,13 @@ async def role_id(client, headers, name: str) -> str:
 async def staff_fields(client, headers, *, phone: str = "9876543210") -> dict:
     """The mandatory non-login fields, bar the role - callers pick that."""
     return {"phone": phone, "department_id": await department_id(client, headers)}
+
+
+async def password_is_their_own(email: str) -> None:
+    """Skips the new password a login made by an admin asks for at its first
+    sign-in - for tests that are about what comes after it."""
+    from app.models.user import User
+
+    user = await User.find_one({"email": email.lower()})
+    user.must_change_password = False
+    await user.save()

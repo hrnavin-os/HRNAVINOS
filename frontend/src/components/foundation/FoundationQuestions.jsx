@@ -1,6 +1,8 @@
 import { Calendar, CheckCircle2 } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { checkEmail, checkMobile, checkName } from '@/utils/contactRules'
+import { GST_RATE } from '@/utils/leadPayment'
 import { Textarea } from '@/components/ui/Textarea'
 
 /**
@@ -92,6 +94,15 @@ export function timelineOptions() {
   ].map((option) => ({ ...option, label: formatWeekday(option.date) }))
 }
 
+// What any answer of this kind has to look like, whoever is asking: a name is
+// not "1234", a mobile number has ten digits, an email has a domain.
+function answerCheck(field) {
+  if (field.key === 'name') return checkName
+  if (field.key === 'mobile_number' || field.type === 'tel') return checkMobile
+  if (field.type === 'email') return checkEmail
+  return undefined
+}
+
 // Generic renderer for any plain text/email/tel/textarea field - system
 // (Name/Mobile/Email/Queries) or admin-added custom ones alike.
 export function DynamicField({ field, name, register, errors, required, rules }) {
@@ -100,7 +111,7 @@ export function DynamicField({ field, name, register, errors, required, rules })
   // (mobile_number -> phone, queries -> notes) so its payload stays a LeadCreate.
   const key = name ?? field.key
   const isRequired = required ?? field.required
-  const validation = { required: isRequired ? `${field.label} is required` : false, ...rules }
+  const validation = { required: isRequired ? `${field.label} is required` : false, validate: answerCheck(field), ...rules }
   if (field.type === 'textarea') {
     return (
       <Textarea
@@ -171,9 +182,18 @@ export function PaymentPlanField({
             >
               <span className="flex flex-wrap items-baseline justify-between gap-x-2">
                 <span className="text-sm font-semibold text-slate-900">{plan.label}</span>
-                {total && <span className="text-base font-bold text-brand-700">{total}</span>}
+                {total && (
+                  <span className="text-base font-bold text-brand-700">
+                    {total} <span className="text-xs font-medium text-slate-500">+ {GST_RATE}% GST</span>
+                  </span>
+                )}
               </span>
-              {detail && <span className="mt-0.5 block text-xs text-slate-500">{detail}</span>}
+              {detail && (
+                <span className="mt-0.5 block text-xs text-slate-500">
+                  {detail}
+                  {!total && ` + ${GST_RATE}% GST`}
+                </span>
+              )}
               <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
                 After placement {plan.after_placement}
               </span>

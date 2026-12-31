@@ -54,7 +54,7 @@ _SEED_FIELDS = [
             "Currently Working in other field (Job Switch)",
             "Recently relieved from HR Job",
             "Recently relieved from other Job",
-            "Not Worked", "Experienced i HR + Career Gap",
+            "Not Worked", "Non IT to IT", "Experienced in HR", "Experienced in HR + Career Gap",
         ],
     },
     # Routes the entry: whichever section is picked is the section it is filed

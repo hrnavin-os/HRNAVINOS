@@ -50,6 +50,18 @@ class ForbiddenError(AppException):
     message = "You do not have permission to perform this action."
 
 
+class PasswordChangeRequiredError(ForbiddenError):
+    error_code = "PASSWORD_CHANGE_REQUIRED"
+    message = "Please choose a new password to continue."
+
+
+class CodeRequiredError(UnauthorizedError):
+    """The password was right, and the account also asks for a code."""
+
+    error_code = "CODE_REQUIRED"
+    message = "Enter the 6-digit code from your authenticator app."
+
+
 class ConflictError(AppException):
     status_code = 409
     error_code = "CONFLICT"

@@ -79,6 +79,7 @@ from app.services.storage_service import StorageService
 from app.models.foundation_group import pop_group_move
 from app.schemas.foundation_group_schema import FoundationGroupMoveSchema
 from app.schemas.rejoin_schema import resolve_rejoin_update
+from app.utils.contact_rules import check_mobile, check_name
 from app.utils.phone import normalize_phone
 
 
@@ -216,6 +217,8 @@ class LeadService:
                     finance_rejected_by_name=installment.finance_rejected_by_name,
                     finance_rejected_reason=installment.finance_rejected_reason,
                     submitted_by_student=installment.submitted_by_student,
+                    recorded_by=installment.recorded_by,
+                    recorded_by_name=installment.recorded_by_name,
                     payment_type=installment.payment_type,
                 )
                 for installment in lead.installments
@@ -1242,6 +1245,14 @@ class LeadService:
         if data.status is not None:
             self._validate_stage_transition(lead, data.status)
         update_data = data.model_dump(exclude_unset=True)
+        # Checked only where the value changes: a lead from before the rules can
+        # still be worked without its old number being fixed first.
+        for field, check in (("name", check_name), ("phone", check_mobile)):
+            if update_data.get(field) and update_data[field] != getattr(lead, field):
+                try:
+                    update_data[field] = check(update_data[field])
+                except ValueError as exc:
+                    raise BadRequestError(str(exc)) from exc
         # Correcting the number moves the match key with it, so the lead keeps
         # matching on the number it actually has.
         if update_data.get("phone"):
@@ -1755,6 +1766,16 @@ class LeadService:
         if not entry.paid:
             entry.paid = True
             entry.paid_at = utcnow().date()
+        # The person whose figures these now are, for approve_payment.
+        if index is None or checked != (
+            entry.received_amount,
+            entry.mode,
+            entry.qr_code,
+            entry.transaction_id,
+            entry.upi_id,
+        ):
+            entry.recorded_by = actor_id
+            entry.recorded_by_name = await self._actor_name(actor_id)
         # Back to Finance when what it approved has changed, or when a payment
         # it rejected has been corrected - any save of that one answers the
         # rejection, even if only a clearer proof was added.
@@ -1979,6 +2000,7 @@ class LeadService:
         else:
             raise BadRequestError("Only a lead awaiting financial approval can be approved.")
 
+        await self._refuse_own_payment(payments, actor_id)
         now = utcnow()
         name = await self._actor_name(actor_id)
         for entry in payments:
@@ -2005,6 +2027,20 @@ class LeadService:
         await self._audit_finance_check(lead, payments, action="APPROVE_PAYMENT", actor_id=actor_id)
         await self._enrol_after_approval(lead)
         return lead
+
+    @staticmethod
+    async def _refuse_own_payment(payments: List[PaymentInstallment], actor_id: uuid.UUID | None) -> None:
+        """Two people to every payment: whoever recorded it can't be the one
+        who verifies it, or nobody has checked it at all. The Super Admin is
+        let through, so an institute with one person in Finance isn't stuck;
+        the approval still carries their name."""
+        if actor_id is None or not any(entry.recorded_by == actor_id for entry in payments):
+            return
+        user = await UserRepository().get_by_id(actor_id)
+        role = await RoleRepository().get_by_id(user.role_id) if user and user.role_id else None
+        if role is not None and role.name == "Super Admin":
+            return
+        raise ForbiddenError("You recorded this payment, so somebody else has to approve it.")
 
     @staticmethod
     async def _enrol_after_approval(lead: Lead) -> None:

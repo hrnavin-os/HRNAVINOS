@@ -128,6 +128,11 @@ class PaymentInstallment(BaseModel):
     # which of the two kinds they said it was: "full" (the whole balance) or
     # "emi" (one installment of it). None on everything staff record.
     submitted_by_student: bool = False
+    # Who recorded this payment, or last changed what Finance checks it by.
+    # They can't also be the one who approves it (LeadService.approve_payment).
+    # None on payments from before this was kept.
+    recorded_by: uuid.UUID | None = None
+    recorded_by_name: str | None = Field(default=None, max_length=150)
     payment_type: str | None = Field(default=None, max_length=20)
     # An Operation Coordinator's sign-off on this payment, alongside Finance's. The
     # student can download the invoice for it only once both have approved.

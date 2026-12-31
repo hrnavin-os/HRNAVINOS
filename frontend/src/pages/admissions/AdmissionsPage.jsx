@@ -11,6 +11,8 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 const STATUS_TONES = { pending: 'amber', confirmed: 'green', cancelled: 'red' }
 
 const columns = [
+  { key: 'student_name', header: 'Name', render: (row) => row.student_name ?? '—' },
+  { key: 'course_name', header: 'Course', render: (row) => row.course_name ?? '—' },
   { key: 'total_fee', header: 'Total Fee', render: (row) => formatCurrency(row.total_fee) },
   { key: 'admission_fee_paid', header: 'Paid', render: (row) => formatCurrency(row.admission_fee_paid) },
   {

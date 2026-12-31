@@ -26,6 +26,7 @@ import { InductionUpdateModal } from '@/components/leads/InductionUpdateModal'
 import { RejoinChip } from '@/components/leads/RejoinChip'
 import { DeletedHistoryButton } from '@/components/leads/LeadDeletionHistoryModal'
 import { useAuth } from '@/hooks/useAuth'
+import { checkEmail, checkMobile, checkName, checkPastDate } from '@/utils/contactRules'
 import { PERMISSIONS } from '@/constants/permissions'
 import { LEAD_STAGE_BY_VALUE } from '@/constants/leadStages'
 import { FOUNDATION_GROUP_LABELS, FOUNDATION_GROUP_OPTIONS } from '@/constants/foundationGroups'
@@ -261,12 +262,29 @@ function batchChanged(values, defaults) {
   return was !== '' && was != null && now !== '' && now != null && Number(now) !== Number(was)
 }
 
+// Dates arrive as ISO strings; <input type="date"> wants YYYY-MM-DD, which is
+// the leading 10 characters either way.
+const editDefaults = (row) => ({
+  name: row.name,
+  email: row.email ?? '',
+  phone: row.phone,
+  registration_date: row.registration_date?.slice(0, 10) ?? '',
+  paid_date: row.paid_date?.slice(0, 10) ?? '',
+  batch_number: row.batch_number ?? '',
+  is_rejoin: Boolean(row.rejoin_batch),
+  rejoin_batch: row.rejoin_batch ?? '',
+  sales_person: row.sales_person ?? '',
+  lead_source: row.lead_source ?? '',
+  payment_mode: row.payment_mode ?? '',
+  category: row.category ?? '',
+})
+
 const editFields = [
-  { name: 'name', label: 'Name', required: true },
-  { name: 'email', label: 'Email', type: 'email' },
-  { name: 'phone', label: 'Phone Number', required: true },
-  { name: 'registration_date', label: 'Registration Date', type: 'date', required: true },
-  { name: 'paid_date', label: 'Paid Date', type: 'date' },
+  { name: 'name', label: 'Name', required: true, check: checkName },
+  { name: 'email', label: 'Email', type: 'email', check: checkEmail },
+  { name: 'phone', label: 'Phone Number', required: true, check: checkMobile },
+  { name: 'registration_date', label: 'Registration Date', type: 'date', required: true, check: checkPastDate },
+  { name: 'paid_date', label: 'Paid Date', type: 'date', check: checkPastDate },
   // The number alone; the board shows it as "Batch-20".
   { name: 'batch_number', label: 'Batch Number', type: 'number' },
   // Straight under the batch, and only once it has been changed. Printed
@@ -294,8 +312,21 @@ const editFields = [
   { name: 'sales_person', label: 'Sales Person' },
   { name: 'lead_source', label: 'Lead Source' },
   { name: 'payment_mode', label: 'Payment Mode' },
-  { name: 'category', label: 'Category' },
+  { name: 'category', label: 'Category', type: 'select', options: [] },
 ]
+
+// The fields for one entry. The Category dropdown gets the configured list,
+// and first the entry's own value where that isn't on it, so saving another
+// field doesn't clear it. A `check` runs only on a value that was changed, as
+// the API's does: an entry from before the rules can still be saved.
+function editFieldsFor(row, categories) {
+  const listed = !row.category || categories.includes(row.category) ? categories : [row.category, ...categories]
+  const was = editDefaults(row)
+  return editFields.map(({ check, ...field }) => {
+    if (field.name === 'category') return { ...field, options: listed.map((value) => ({ value, label: value })) }
+    return check ? { ...field, validation: { validate: (value) => value === was[field.name] || check(value) } } : field
+  })
+}
 
 // What the Call Remarks filter sends for "no remark yet" - NO_REMARK in the
 // backend's induction_entry_routes.py. Empty can't say it: empty is how every
@@ -444,16 +475,11 @@ export function InductionLeadsBoard() {
   const asOptions = (values) => (values ?? []).map((value) => ({ value, label: value }))
   const options = optionsQuery.data ?? {}
 
-  // What the Category cell offers. The configured list leads, so an option
-  // nobody has been filed under yet is still there to pick; anything already
-  // in the data that the list no longer offers follows it, or an entry
-  // recorded before a rename would show a value its own dropdown denies.
-  const configuredCategories =
+  // What the Category cell and the edit form offer: the configured list and
+  // nothing else, which is all the API takes. An entry still holding an older
+  // value shows it until somebody picks one of these.
+  const categoryOptions =
     (inductionConfigQuery.data?.fields ?? []).find((field) => field.key === 'category')?.options ?? []
-  const categoryOptions = [
-    ...configuredCategories,
-    ...(options.category ?? []).filter((value) => !configuredCategories.includes(value)),
-  ]
 
   // What the Group cell offers, read from the same config for the same reason:
   // a fourth class added in Admin > Form Collection has to be pickable on the
@@ -843,23 +869,8 @@ export function InductionLeadsBoard() {
                 edit: {
                   title: (row) => `Edit ${row.name}`,
                   permission: PERMISSIONS.LEADS_UPDATE,
-                  fields: editFields,
-                  // Dates arrive as ISO strings; <input type="date"> wants
-                  // YYYY-MM-DD, which is the leading 10 characters either way.
-                  defaults: (row) => ({
-                    name: row.name,
-                    email: row.email ?? '',
-                    phone: row.phone,
-                    registration_date: row.registration_date?.slice(0, 10) ?? '',
-                    paid_date: row.paid_date?.slice(0, 10) ?? '',
-                    batch_number: row.batch_number ?? '',
-                    is_rejoin: Boolean(row.rejoin_batch),
-                    rejoin_batch: row.rejoin_batch ?? '',
-                    sales_person: row.sales_person ?? '',
-                    lead_source: row.lead_source ?? '',
-                    payment_mode: row.payment_mode ?? '',
-                    category: row.category ?? '',
-                  }),
+                  fields: (row) => editFieldsFor(row, categoryOptions),
+                  defaults: editDefaults,
                 },
               }),
           remove: {

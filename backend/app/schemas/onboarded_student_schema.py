@@ -76,11 +76,16 @@ class OnboardedNextClass(BaseModel):
 
 
 class OnboardedProgress(BaseModel):
-    """How far the student's batch has got: classes held out of those
-    scheduled, the same figure the student's own portal shows."""
+    """How far the student has got: classes attended and recorded lessons
+    completed, the same figure their own portal shows."""
 
     classes_held: int = 0
     classes_total: int = 0
+    classes_attended: int = 0
+    # Of the classes held so far. None before the first.
+    attendance_percent: Decimal | None = None
+    lessons_total: int = 0
+    lessons_completed: int = 0
     percent: Decimal = Decimal(0)
     next_class: OnboardedNextClass | None = None
 

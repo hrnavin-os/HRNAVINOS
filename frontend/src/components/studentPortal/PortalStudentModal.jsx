@@ -350,7 +350,11 @@ function PortalLoginLine({ login }) {
       {login.email && <span className="font-mono">{login.email}</span>}
       {login.email && login.password_is_mobile !== null && (
         <span className="text-slate-500">
-          {login.password_is_mobile ? 'Password: their mobile number' : 'Password: set by the student'}
+          {login.password_is_mobile
+            ? 'Password: their mobile number, until the first sign-in'
+            : login.password_is_temporary
+              ? 'Password: a temporary one, not used yet'
+              : 'Password: set by the student'}
         </span>
       )}
       {login.note && <span className="text-slate-500">{login.note}</span>}

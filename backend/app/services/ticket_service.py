@@ -22,20 +22,30 @@ class TicketService:
         await self.audit.record(user_id=actor_id, action="CREATE", entity_type="Ticket", entity_id=str(ticket.id))
         return ticket
 
-    async def get(self, ticket_id: uuid.UUID) -> Ticket:
+    async def get(self, ticket_id: uuid.UUID, *, involving: uuid.UUID | None = None) -> Ticket:
+        """`involving` narrows it to one person's own tickets; somebody else's
+        reads as not found rather than as forbidden."""
         ticket = await self.tickets.get_by_id(ticket_id)
-        if not ticket:
+        if not ticket or (involving and involving not in (ticket.raised_by, ticket.assigned_to)):
             raise NotFoundError("Ticket not found.")
         return ticket
 
     async def list(
-        self, params: PaginationParams, *, raised_by: uuid.UUID | None = None, assigned_to: uuid.UUID | None = None
+        self,
+        params: PaginationParams,
+        *,
+        raised_by: uuid.UUID | None = None,
+        assigned_to: uuid.UUID | None = None,
+        involving: uuid.UUID | None = None,
     ) -> PaginatedResponse:
         filters = {}
         if raised_by:
             filters["raised_by"] = raised_by
         if assigned_to:
             filters["assigned_to"] = assigned_to
+        if involving:
+            # $and, because the search below writes the query's own $or.
+            filters["$and"] = [{"$or": [{"raised_by": involving}, {"assigned_to": involving}]}]
         items, total = await self.tickets.list(
             page=params.page,
             page_size=params.page_size,

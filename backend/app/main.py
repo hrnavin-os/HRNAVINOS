@@ -6,7 +6,6 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -17,7 +16,9 @@ from app.database.mongo import close_mongo_connection, connect_to_mongo
 from app.exceptions.handlers import register_exception_handlers
 from app.middleware.rate_limiter import limiter
 from app.middleware.request_context import RequestContextMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.routes.api_router import api_router
+from app.routes.upload_routes import router as upload_router
 from app.services.class_attendance_service import run_forever as run_class_sync
 from app.services.lead_sheet_sync_service import run_forever as run_lead_sheet_sync
 from app.services.meet_attendance_service import run_forever as run_meet_sync
@@ -81,14 +82,15 @@ def create_application() -> FastAPI:
 
     # ---------- Request context / access logging ----------
     app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # ---------- Exception handlers ----------
     register_exception_handlers(app)
 
     # ---------- Uploaded files (local storage backend) ----------
-    upload_dir = Path(settings.UPLOAD_DIR)
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    app.mount("/uploads", StaticFiles(directory=upload_dir), name="uploads")
+    # A route that checks who is asking, not a public folder.
+    Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
+    app.include_router(upload_router)
 
     # ---------- Routes ----------
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)

@@ -2,11 +2,12 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.models.enums import InductionStatus
 from app.schemas.foundation_group_schema import FoundationGroupMoveSchema
 from app.schemas.rejoin_schema import RejoinAnswer
+from app.utils.contact_rules import check_email, check_mobile, check_name, check_past_date
 from app.utils.foundation_groups import MAX_FOUNDATION_GROUP
 
 
@@ -31,6 +32,19 @@ class InductionEntryCreate(RejoinAnswer):
     # sees in the editor; read into the number stored as `foundation_group` by
     # InductionEntryService.create.
     group: str | None = Field(default=None, max_length=50)
+
+    _name = field_validator("name")(check_name)
+    _phone = field_validator("phone")(check_mobile)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, value: str | None) -> str | None:
+        return check_email(value) if value and value.strip() else None
+
+    @field_validator("registration_date", "paid_date")
+    @classmethod
+    def _not_in_the_future(cls, value: date | None) -> date | None:
+        return check_past_date(value) if value else value
 
 
 class InductionFormSubmitResponse(BaseModel):

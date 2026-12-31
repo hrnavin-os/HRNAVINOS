@@ -11,6 +11,9 @@ class LoginRequest(BaseModel):
     # "student" from the Student login page (/studentlogin), which signs in
     # students only. Left out by the staff page, which takes any login.
     portal: Literal["student"] | None = None
+    # The authenticator app's code, or a recovery code, for an account with
+    # two-step sign-in. Sent on the second try, after CODE_REQUIRED.
+    code: str | None = Field(default=None, max_length=40)
 
 
 class TokenResponse(BaseModel):
@@ -38,6 +41,39 @@ class ChangePasswordRequest(BaseModel):
         if not any(c.isupper() for c in v) or not any(c.isdigit() for c in v):
             raise ValueError("Password must contain at least one uppercase letter and one digit.")
         return v
+
+
+class ChangePasswordResponse(TokenResponse):
+    """A fresh pair of tokens: the change ended every session, this one too."""
+
+    message: str
+
+
+class TwoFactorSetupResponse(BaseModel):
+    # The key to type in, and the same as the link behind the QR code.
+    secret: str
+    uri: str
+
+
+class TwoFactorCodeRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=40)
+
+
+class TwoFactorDisableRequest(BaseModel):
+    password: str = Field(min_length=1)
+    code: str = Field(min_length=6, max_length=40)
+
+
+class TwoFactorEnabledResponse(BaseModel):
+    # Shown once: only their hashes are kept.
+    recovery_codes: list[str]
+
+
+class TemporaryPasswordResponse(BaseModel):
+    """A random password for one sign-in. Shown once: only its hash is kept."""
+
+    email: str
+    password: str
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -70,5 +106,8 @@ class CurrentUserResponse(BaseModel):
     can_delete_payments: bool = False
     is_active: bool
     is_verified: bool
+    # The app shows nothing but the Choose a new password page while this is on.
+    must_change_password: bool = False
+    two_factor_enabled: bool = False
 
     model_config = {"from_attributes": True}

@@ -4,7 +4,9 @@ those whose lead carries the payment remark Onboarded.
 Every lead that reaches Batch Confirmation is enrolled as a student (see
 StudentEnrollmentService). This gives each of those students a login of their
 own: their email is the user ID and their mobile number - the 10 digits,
-without +91 or spaces - is the password.
+without +91 or spaces - is the password for the first sign-in. The portal then
+asks for a password of their own before it opens, and the mobile number stops
+working from then on.
 
 Only students enrolled from a lead at Batch Confirmation get one made here.
 A login already linked to a student is left exactly as it is, so a student
@@ -23,16 +25,19 @@ sign in.
 """
 import logging
 import re
+import uuid
 
 from pymongo.errors import DuplicateKeyError
 
 from app.core.security import hash_password, verify_password
+from app.exceptions.base import BadRequestError
 from app.models.enums import LeadStatus, PaymentCallRemark, StudentStatus
 from app.models.lead import Lead
 from app.models.role import Role
 from app.models.student import Student
 from app.models.user import User
 from app.repositories.role_repository import RoleRepository
+from app.schemas.auth_schema import TemporaryPasswordResponse
 from app.schemas.student_portal_schema import PortalLoginStatus
 from app.services.audit_service import AuditService
 from app.utils.phone import normalize_phone
@@ -111,6 +116,16 @@ async def is_student_account(user: User) -> bool:
 async def is_login_closed(user: User) -> bool:
     """Whether this login belongs to a student whose lead was marked Lost."""
     return await is_lost(await Student.find_one({"user_id": user.id, "is_deleted": False}))
+
+
+async def is_mobile_password(user: User, password: str) -> bool:
+    """Whether a student signed in with a mobile number: nothing but digits
+    and the marks a number is written with. No password a student chooses can
+    look like that, since it must have a capital letter."""
+    typed = normalize_phone(password)
+    return bool(
+        typed and len(typed) == 10 and not any(c.isalpha() for c in password) and await is_student_account(user)
+    )
 
 
 class StudentLoginService:
@@ -339,9 +354,28 @@ class StudentLoginService:
                 state="closed" if await is_lost(student) else "active" if user.is_active else "none",
                 email=user.email,
                 password_is_mobile=bool(mobile and user.password_hash and verify_password(mobile, user.password_hash)),
+                password_is_temporary=user.mobile_password_off and user.must_change_password,
                 note=None if user.is_active else "The login has been deactivated.",
             )
         return PortalLoginStatus(state="none", note=await self._why_none(student, lead))
+
+    async def temporary_password_for_lead(self, lead: Lead, *, actor_id: uuid.UUID) -> TemporaryPasswordResponse:
+        """A random password for the student on this lead - for one who has
+        forgotten theirs, or before the first sign-in so the mobile number
+        never opens the account."""
+        # Makes the login first, where the lead is due one: at Batch
+        # Confirmation that is the enrolment, as on a first sign-in.
+        if lead.email:
+            await self.provision_for(lead.email)
+        if (await self.status_for_lead(lead)).state != "active":
+            raise BadRequestError("This student has no working login to give a password for.")
+        student = await Student.find_one(
+            {"$or": [{"lead_id": lead.id}, {"purchase_lead_id": lead.id}], "is_deleted": False}
+        )
+        user = await User.get(student.user_id)
+        from app.services.auth_service import AuthService
+
+        return await AuthService().give_temporary_password(user, actor_id=actor_id)
 
     async def _why_none(self, student: Student, lead: Lead | None) -> str:
         if lead is None or lead.is_deleted:
@@ -374,7 +408,10 @@ class StudentLoginService:
         """Whether this password is the mobile number on the student's lead at
         Batch Confirmation - in any shape, +91, spaces or a leading 0 - for a
         student's own login. The leads are found by the email signed in with
-        and by the student record linked to the login."""
+        and by the student record linked to the login. Never once they have a
+        password of their own, or a temporary one from staff."""
+        if user.mobile_password_off:
+            return False
         typed = normalize_phone(password)
         if not typed or len(typed) != 10 or not await is_student_account(user):
             return False

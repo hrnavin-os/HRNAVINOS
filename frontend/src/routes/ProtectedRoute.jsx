@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { NewPasswordPage } from '@/pages/auth/NewPasswordPage'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 
 export function ProtectedRoute({ permission, blockScoped, roles }) {
@@ -19,6 +20,8 @@ export function ProtectedRoute({ permission, blockScoped, roles }) {
     const signIn = roles?.includes('Student') ? '/studentlogin' : '/login'
     return <Navigate to={signIn} state={{ from: location }} replace />
   }
+
+  if (user?.must_change_password) return <NewPasswordPage />
 
   if (permission && !hasPermission(permission)) {
     return <Navigate to="/unauthorized" replace />

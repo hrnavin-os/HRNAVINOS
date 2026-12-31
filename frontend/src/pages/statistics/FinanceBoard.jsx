@@ -34,7 +34,14 @@ import { IncomeDetailModal } from '@/components/payments/IncomeDetailModal'
 import { OverallIncomeTab } from '@/components/payments/OverallIncomeTab'
 import { PAYMENT_PLAN_LABELS, INSTALLMENT_MODE_LABELS } from '@/constants/installmentPaymentModes'
 import { formatCurrency, formatDate, formatExactCurrency, titleCase } from '@/utils/formatters'
-import { getAfterPlacementFee, getEmiPaymentHealth, getLeadPaymentSummary } from '@/utils/leadPayment'
+import {
+  getAfterPlacementFee,
+  getAwaitingPayments,
+  getEmiPaymentHealth,
+  getInstallmentCollected,
+  getInstallmentGst,
+  getLeadPaymentSummary,
+} from '@/utils/leadPayment'
 
 const DAY = 24 * 60 * 60 * 1000
 const isoDay = (date) => date.toISOString().slice(0, 10)
@@ -71,18 +78,36 @@ function readLeads(leads) {
   const weekAhead = isoDay(new Date(now.getTime() + 7 * DAY))
   return leads.map((lead) => {
     const summary = getLeadPaymentSummary(lead)
-    const paid = Number(summary.paidAmount ?? 0)
+    const received = Number(summary.paidAmount ?? 0)
+    const gst = Number(summary.gstAmount ?? 0)
+    // The Finance page's own two tabs, so both show the same counts: waiting
+    // is a lead in Financial Approval, or a student in class with a payment
+    // Finance hasn't decided on; approved is a student in class with none,
+    // whom Finance (rather than a stage move) put there.
+    const enrolled = lead.status === 'batch_confirmation'
+    const unchecked = getAwaitingPayments(lead)
+    const awaiting = !enrolled || unchecked.length > 0
+    // What of the money is still to be verified: all of it on a first payment,
+    // only the new payments on a student already in class.
+    const uncheckedPaid = enrolled ? unchecked.reduce((total, entry) => total + getInstallmentCollected(entry), 0) : received
+    const uncheckedGst = enrolled ? unchecked.reduce((total, entry) => total + getInstallmentGst(entry), 0) : gst
     const due = summary.hasPlan ? Math.max(Number(summary.dueAmount ?? 0), 0) : 0
     const afterPlacement = getAfterPlacementFee(lead)
     return {
       id: lead.id,
       lead,
       summary,
-      approved: lead.status === 'batch_confirmation',
-      paid,
+      enrolled,
+      awaiting,
+      received,
+      billed: received + due,
+      // Verified money. The Awaiting approval card swaps in what is waiting.
+      paid: received - uncheckedPaid,
+      uncheckedPaid,
+      uncheckedGst,
       // On top of `paid`, and left out of every collected figure here: it is
       // owed on to the government, so it isn't income and settles no fee.
-      gst: Number(summary.gstAmount ?? 0),
+      gst: gst - uncheckedGst,
       due,
       status: repaymentStatus(summary, getEmiPaymentHealth(lead), today, weekAhead),
       afterPlacement: afterPlacement && !/^nil$/i.test(afterPlacement) ? afterPlacement : null,
@@ -98,13 +123,14 @@ function rollUp(rows, keyOf, labelOf) {
   const groups = new Map()
   for (const row of rows) {
     const key = keyOf(row) ?? 'none'
-    if (!groups.has(key)) groups.set(key, { key, label: key === 'none' ? 'Not set' : labelOf(key), students: 0, paid: 0, due: 0 })
+    if (!groups.has(key)) groups.set(key, { key, label: key === 'none' ? 'Not set' : labelOf(key), students: 0, paid: 0, due: 0, billed: 0 })
     const group = groups.get(key)
     group.students += 1
     group.paid += row.paid
     group.due += row.due
+    group.billed += row.billed
   }
-  return [...groups.values()].sort((a, b) => b.paid + b.due - (a.paid + a.due))
+  return [...groups.values()].sort((a, b) => b.billed - a.billed)
 }
 
 /**
@@ -120,7 +146,7 @@ function CollectionBars({ groups }) {
   return (
     <ul className="space-y-3">
       {groups.map((group) => {
-        const billed = group.paid + group.due
+        const { billed } = group
         const share = billed > 0 ? group.paid / billed : 0
         return (
           <li key={group.key} title={`${group.label}: ${formatCurrency(group.paid)} collected, ${formatCurrency(group.due)} outstanding`}>
@@ -181,10 +207,10 @@ function ModeBars({ rows }) {
   )
 }
 
-// How many approved students sit in each repayment state, and what they owe.
+// How many students sit in each repayment state, and what they owe.
 function HealthList({ rows }) {
   const total = rows.length
-  if (!total) return <EmptyNote>No approved students in this window.</EmptyNote>
+  if (!total) return <EmptyNote>No students in this window.</EmptyNote>
   return (
     <ul className="divide-y divide-slate-100">
       {STATUS_ORDER.map((key) => {
@@ -256,7 +282,7 @@ const chaseColumns = [
     header: 'Plan',
     render: (row) => PAYMENT_PLAN_LABELS[row.lead.payment_plan] ?? (row.lead.payment_plan ? titleCase(row.lead.payment_plan) : '—'),
   },
-  { key: 'paid', header: 'Paid', align: 'right', numeric: true, render: (row) => formatCurrency(row.paid) },
+  { key: 'paid', header: 'Paid', align: 'right', numeric: true, render: (row) => formatCurrency(row.received) },
   {
     key: 'gst',
     header: 'GST',
@@ -304,9 +330,11 @@ const chaseColumns = [
  * student, reporting a non-payer to HR, marking two missed EMIs Lost - is done
  * from the student's popup on this tab.
  *
- * Totals are over the students Finance has approved (Batch Confirmation).
- * Those still waiting on approval are counted apart, since their money has not
- * been verified yet.
+ * Totals are over the students in class (Batch Confirmation) and count only
+ * the payments Finance has approved. Everything waiting on Finance is counted
+ * apart, by the Finance page's own rule: a student in class whose latest
+ * payment is unchecked is in both - their earlier money is collected, the new
+ * payment is waiting.
  */
 export function FinanceBoard({ boardTabs, onOpenBoard }) {
   const { user } = useAuth()
@@ -348,24 +376,29 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
   const sectionLabel = (code) => sections.find((item) => item.code === code)?.label ?? `Section ${code.toUpperCase()}`
 
   const rows = useMemo(() => readLeads(query.data ?? []), [query.data])
-  const approved = rows.filter((row) => row.approved)
-  const pending = rows.filter((row) => !row.approved)
+  const enrolled = rows.filter((row) => row.enrolled)
+  const approvedCount = enrolled.filter((row) => !row.awaiting && row.lead.finance_approved_at).length
+  // With what is waiting as their paid figure, for the panels below the card.
+  const pending = rows
+    .filter((row) => row.awaiting)
+    .map((row) => ({ ...row, paid: row.uncheckedPaid, gst: row.uncheckedGst }))
 
-  const collected = sum(approved, 'paid')
-  const outstanding = sum(approved, 'due')
-  const late = approved.filter((row) => row.status === 'overdue' || row.status === 'missed_twice')
-  const owing = approved.filter((row) => row.due > 0)
+  const collected = sum(enrolled, 'paid')
+  const outstanding = sum(enrolled, 'due')
+  const billed = sum(enrolled, 'billed')
+  const late = enrolled.filter((row) => row.status === 'overdue' || row.status === 'missed_twice')
+  const owing = enrolled.filter((row) => row.due > 0)
 
-  // The students the board below the cards is about. The approved students by
+  // The students the board below the cards is about. The students in class by
   // default - the cards themselves always count those, so they keep their own
   // figures while one of them is narrowing everything else.
   const scope =
     {
-      collected: approved.filter((row) => row.paid > 0),
+      collected: enrolled.filter((row) => row.paid > 0),
       outstanding: owing,
       overdue: late,
       awaiting: pending,
-    }[card] ?? approved
+    }[card] ?? enrolled
   const cardLabel = card ? CARDS[card].label : null
   const titled = (title) => (cardLabel ? `${title} · ${cardLabel}` : title)
 
@@ -434,7 +467,7 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
           <span className="ml-auto rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">
             {card
               ? `${scope.length} student${scope.length === 1 ? '' : 's'} shown`
-              : `${approved.length} approved student${approved.length === 1 ? '' : 's'} in scope`}
+              : `${enrolled.length} in class · ${approvedCount} approved · ${pending.length} awaiting approval`}
           </span>
         </div>
       </div>
@@ -449,8 +482,8 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
             <StatTile
               label="Collected"
               value={formatCurrency(collected)}
-              share={pct(collected, collected + outstanding)}
-              deltaLabel={`of ${formatCurrency(collected + outstanding)} billed`}
+              share={pct(collected, billed)}
+              deltaLabel={`of ${formatCurrency(billed)} billed`}
               icon={BadgeIndianRupee}
               tone="emerald"
               onClick={() => toggleCard('collected')}
@@ -504,7 +537,7 @@ export function FinanceBoard({ boardTabs, onOpenBoard }) {
               subtitle={
                 card === 'awaiting'
                   ? 'Where each student awaiting approval stands, and what they owe'
-                  : 'Where each approved student stands, and what they owe'
+                  : 'Where each student in class stands, and what they owe'
               }
               hint="Overdue: a due date has passed with the balance unpaid. 2 EMIs missed: two EMI dates in a row have passed unpaid - the student can be marked Lost from their popup."
             >

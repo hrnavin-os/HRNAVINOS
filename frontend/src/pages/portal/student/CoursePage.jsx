@@ -274,8 +274,8 @@ export function CoursePage() {
   const facts = [
     {
       icon: CalendarCheck,
-      label: 'Classes held',
-      value: course.classes_total > 0 ? `${course.classes_held} of ${course.classes_total}` : 'Starting soon',
+      label: 'Classes attended',
+      value: course.classes_total > 0 ? `${course.classes_attended} of ${course.classes_held} held` : 'Starting soon',
     },
     lessons.length > 0
       ? { icon: BookOpenCheck, label: 'Lessons done', value: `${content.lessons_completed} of ${content.lessons_total}` }
@@ -399,7 +399,7 @@ export function CoursePage() {
                 </div>
               )}
               <div>
-                <p className="mb-2 text-sm font-semibold text-slate-700">Batch progress</p>
+                <p className="mb-2 text-sm font-semibold text-slate-700">Course progress</p>
                 <ProgressBar value={course.progress} label="Course progress" />
               </div>
             </div>

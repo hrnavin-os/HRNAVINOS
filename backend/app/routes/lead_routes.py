@@ -39,6 +39,7 @@ from app.schemas.lead_schema import (
     LeadUpdate,
     LeadWhatsAppCountsResponse,
 )
+from app.schemas.auth_schema import TemporaryPasswordResponse
 from app.schemas.student_portal_schema import LeadProgramChoices, PortalLoginStatus
 from app.schemas.notification_schema import (
     NonPaymentReportRequest,
@@ -457,6 +458,18 @@ async def get_lead_portal_login(
     return await StudentLoginService().status_for_lead(lead)
 
 
+@router.post("/{lead_id}/portal-login/temporary-password", response_model=TemporaryPasswordResponse)
+async def give_lead_temporary_password(
+    lead_id: uuid.UUID,
+    actor: User = Depends(RequirePermissions(Permissions.LEADS_UPDATE)),
+) -> TemporaryPasswordResponse:
+    """A random password for the student's Student Portal login, shown once.
+    The mobile number stops opening it, and the student chooses their own
+    password at the next sign-in."""
+    lead = await LeadService().get(lead_id, scope=await get_actor_scope(actor))
+    return await StudentLoginService().temporary_password_for_lead(lead, actor_id=actor.id)
+
+
 @router.get("/{lead_id}/program-choices", response_model=LeadProgramChoices)
 async def get_lead_program_choices(
     lead_id: uuid.UUID,
@@ -736,8 +749,10 @@ async def update_lead_balance(
 @router.post("/{lead_id}/finance-approve", response_model=LeadResponse)
 async def finance_approve_lead(
     lead_id: uuid.UUID,
-    # The same permission the Review popup's Approve button was gated on.
-    actor: User = Depends(RequirePermissions(Permissions.LEADS_UPDATE)),
+    # The Finance page's own permission beside the one its Approve button is
+    # gated on: leads.update alone is every Section Admin's, and they collect
+    # the payments this verifies.
+    actor: User = Depends(RequirePermissions(Permissions.PAYMENTS_VIEW, Permissions.LEADS_UPDATE)),
 ) -> LeadResponse:
     service = LeadService()
     scope = await get_actor_scope(actor)
@@ -749,7 +764,7 @@ async def finance_approve_lead(
 async def finance_reject_payment(
     lead_id: uuid.UUID,
     payload: LeadPaymentReject,
-    actor: User = Depends(RequirePermissions(Permissions.LEADS_UPDATE)),
+    actor: User = Depends(RequirePermissions(Permissions.PAYMENTS_VIEW, Permissions.LEADS_UPDATE)),
 ) -> LeadResponse:
     """Turns down a payment of a student already in Batch Confirmation, without
     moving them."""

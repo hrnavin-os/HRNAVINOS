@@ -28,6 +28,9 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", **_COST)
 class TokenType(StrEnum):
     ACCESS = "access"
     REFRESH = "refresh"
+    # The cookie that opens /uploads, and nothing else: an <img> or a plain
+    # link can't send the Authorization header.
+    MEDIA = "media"
 
 
 def hash_password(plain_password: str) -> str:
@@ -78,6 +81,10 @@ def create_refresh_token(subject: str) -> tuple[str, str, datetime]:
     )
 
 
+def create_media_token(subject: str) -> str:
+    return _create_token(subject, TokenType.MEDIA, timedelta(hours=settings.MEDIA_COOKIE_EXPIRE_HOURS))[0]
+
+
 def decode_token(token: str) -> dict[str, Any]:
     """Decode and validate a JWT. Raises JWTError on failure (expired, bad signature, ...)."""
     return jwt.decode(
@@ -94,6 +101,7 @@ __all__ = [
     "verify_password",
     "create_access_token",
     "create_refresh_token",
+    "create_media_token",
     "decode_token",
     "JWTError",
 ]

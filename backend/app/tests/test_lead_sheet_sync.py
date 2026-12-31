@@ -104,7 +104,7 @@ async def test_sheet_edits_are_saved_to_the_erp(client):
 
     sheets.set_cell(FOUNDATION, str(lead.id), "Paying Amount", "₹15,000")
     sheets.set_cell(FOUNDATION, str(lead.id), "Payment Remarks", "confirmed to pay")
-    sheets.set_cell(INDUCTION, str(entry.id), "Category", "Experienced")
+    sheets.set_cell(INDUCTION, str(entry.id), "Category", "Experienced i HR")
     sheets.set_cell(INDUCTION, str(entry.id), "Terms Signed", "yes")
     await sync(sheets)
 
@@ -112,7 +112,8 @@ async def test_sheet_edits_are_saved_to_the_erp(client):
     assert lead.paying_amount == Decimal("15000")
     assert lead.payment_call_remarks == "confirmed_to_pay"
     entry = await InductionEntry.get(entry.id)
-    assert entry.category == "Experienced"
+    # The spelling of the form's own list.
+    assert entry.category == "Experienced in HR"
     assert entry.other_details.terms_form_signed is True
     # Written back in the ERP's own wording.
     assert sheets.rows(FOUNDATION)[0]["Payment Remarks"] == "Confirmed to pay"
@@ -143,6 +144,20 @@ async def test_new_sheet_row_is_added_to_the_erp(client):
     entry = await InductionEntry.find_one({"phone": "9000022222"})
     assert entry.registration_date == date(2026, 9, 5)
     assert sheets.rows(INDUCTION)[0]["ERP ID"] == str(entry.id)
+
+
+async def test_a_category_nobody_listed_is_explained_in_the_sheet(client):
+    entry = await _entry(category="Fresher")
+    sheets = FakeSheets()
+    await sync(sheets)
+
+    sheets.set_cell(INDUCTION, str(entry.id), "Category", "Astronaut")
+    await sync(sheets)
+
+    assert (await InductionEntry.get(entry.id)).category == "Fresher"
+    row = sheets.rows(INDUCTION)[0]
+    assert row["Category"] == "Fresher"
+    assert "is not a category" in row["Sync Note"]
 
 
 async def test_refused_edit_is_reverted_and_explained(client):

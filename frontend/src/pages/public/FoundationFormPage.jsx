@@ -20,6 +20,8 @@ import {
   buildCustomFields,
 } from '@/components/foundation/FoundationQuestions'
 import { RejoinField } from '@/components/foundation/RejoinField'
+import { EmailSuggestion } from '@/components/ui/EmailSuggestion'
+import { GST_RATE } from '@/utils/leadPayment'
 import { rejoinPayload } from '@/utils/rejoin'
 
 const STEP_TYPE_LABELS = { details: 'Your Details', plan: 'Payment Plan', page3: 'Confirm & Submit' }
@@ -53,6 +55,7 @@ export function FoundationFormPage() {
     handleSubmit,
     trigger,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({ mode: 'onChange' })
 
@@ -112,6 +115,7 @@ export function FoundationFormPage() {
   const selectedProgram = programs.find((p) => p.value === selectedProgramValue)
   const category = selectedProgram ? categories[selectedProgram.category] : null
   const watchedPaymentPlan = watch('payment_plan')
+  const selectedPlan = category?.plans.find((plan) => plan.value === watchedPaymentPlan)
   const isRejoin = watch('is_rejoin')
   const watchedPaymentTimeline = watch('payment_timeline')
 
@@ -149,12 +153,25 @@ export function FoundationFormPage() {
           <div className="space-y-4">
             <InfoBox title="Payment Offers" icon={BadgePercent}>
               {offerInfo}
+              {/* Said here, where the first fees are read, and not only once
+                  the payment is being made. */}
+              <span className="mt-3 block font-medium text-slate-900">
+                Fees shown do not include GST. {GST_RATE}% GST is added to every payment.
+              </span>
             </InfoBox>
             {page1Fields.map((field) =>
               field.key === 'program_interest' ? (
                 <ProgramField key={field.key} field={field} programs={programs} register={register} errors={errors} />
               ) : (
-                <DynamicField key={field.key} field={field} register={register} errors={errors} />
+                <div key={field.key}>
+                  <DynamicField field={field} register={register} errors={errors} />
+                  {field.key === 'email' && (
+                    <EmailSuggestion
+                      value={watch('email')}
+                      onUse={(email) => setValue('email', email, { shouldValidate: true })}
+                    />
+                  )}
+                </div>
               ),
             )}
             <RejoinField
@@ -177,7 +194,7 @@ export function FoundationFormPage() {
         {currentStep === 'plan' && category && (
           <div className="space-y-4">
             <InfoBox title={category.label} icon={BookOpen}>
-              Training Fee: {category.training_fee}
+              Training Fee: {category.training_fee} + {GST_RATE}% GST
               {'   •   '}
               After Placement Fees: {category.after_placement_fee}
             </InfoBox>
@@ -205,6 +222,13 @@ export function FoundationFormPage() {
 
         {currentStep === 'page3' && (
           <div className="space-y-4">
+            {selectedPlan && (
+              <InfoBox title="Your plan" icon={BookOpen}>
+                {category.label}
+                {'\n'}
+                {selectedPlan.label}: {selectedPlan.summary} + {GST_RATE}% GST
+              </InfoBox>
+            )}
             {page3Fields.map((field) =>
               field.key === 'payment_timeline' ? (
                 <PaymentTimelineField

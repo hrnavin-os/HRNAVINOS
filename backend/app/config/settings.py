@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     JWT_ISSUER: str = "hrnavinos-erp"
+    # How long the cookie that opens uploaded files lasts. Renewed on every
+    # token refresh and page load, and deleted on logout.
+    MEDIA_COOKIE_EXPIRE_HOURS: int = 12
 
     # ---------- CORS ----------
     CORS_ORIGINS: list[AnyHttpUrl] | list[str] = ["http://localhost:5173"]

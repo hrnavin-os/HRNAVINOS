@@ -36,6 +36,7 @@ function NewPaymentsPanel({ payments }) {
                 gst > 0 && `+ ${formatExactCurrency(gst)} GST = ${formatExactCurrency(amount + gst)}`,
                 entry.qr_code,
                 entry.transaction_id || entry.upi_id,
+                entry.recorded_by_name && `recorded by ${entry.recorded_by_name}`,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -52,13 +53,16 @@ function NewPaymentsPanel({ payments }) {
 }
 
 export function ReviewApprovalModal({ lead, onClose }) {
-  const { hasPermission } = useAuth()
+  const { user, hasPermission } = useAuth()
   const queryClient = useQueryClient()
   const canAct = hasPermission(PERMISSIONS.LEADS_UPDATE)
   // A student already in class who has paid again: the payment is what is
   // decided on, and their stage is left alone.
   const isLaterPayment = lead.status === 'batch_confirmation'
   const awaiting = getAwaitingPayments(lead)
+  // Two people to every payment. The server holds to it, and lets the Super
+  // Admin through so an institute with one person in Finance isn't stuck.
+  const isOwn = user?.role !== 'Super Admin' && awaiting.some((entry) => entry.recorded_by === user?.id)
   // Rejecting a first payment sends the lead back to Follow up call, and a move
   // back has to say why - the reason goes on the lead's timeline for whoever
   // picks it up. Rejecting a later one puts the reason on the payment.
@@ -126,6 +130,11 @@ export function ReviewApprovalModal({ lead, onClose }) {
             <Button variant="secondary" onClick={onClose}>
               Close
             </Button>
+            {isOwn && (
+              <p className="mr-auto self-center text-xs text-slate-500">
+                You recorded this payment, so somebody else has to approve it.
+              </p>
+            )}
             {canAct && (
               <>
                 <Button variant="reject" onClick={() => setIsRejecting(true)} disabled={mutation.isPending}>
@@ -135,7 +144,7 @@ export function ReviewApprovalModal({ lead, onClose }) {
                 <Button
                   variant="approve"
                   onClick={() => mutation.mutate({ approve: true })}
-                  disabled={mutation.isPending}
+                  disabled={isOwn || mutation.isPending}
                 >
                   <CheckCircle2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                   Approve

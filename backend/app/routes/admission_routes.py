@@ -4,6 +4,8 @@ import uuid
 from fastapi import APIRouter, Depends, Query, status
 
 from app.core.dependencies import RequirePermissions
+from app.models.course import Course
+from app.models.student import Student
 from app.models.user import User
 from app.permissions.permission_codes import Permissions
 from app.schemas.admission_schema import AdmissionCreate, AdmissionResponse, AdmissionUpdate
@@ -32,8 +34,20 @@ async def list_admissions(
 ) -> PaginatedResponse[AdmissionResponse]:
     params = PaginationParams(page=page, page_size=page_size, sort_by=sort_by, sort_order=sort_order)
     result = await AdmissionService().list(params, student_id=student_id)
+    students = await Student.find({"_id": {"$in": [item.student_id for item in result.items]}}).to_list()
+    courses = await Course.find({"_id": {"$in": [item.course_id for item in result.items]}}).to_list()
+    student_names = {student.id: student.full_name for student in students}
+    course_names = {course.id: course.name for course in courses}
     return PaginatedResponse[AdmissionResponse].build(
-        [AdmissionResponse.model_validate(a) for a in result.items], result.total, result.page, result.page_size
+        [
+            AdmissionResponse.model_validate(item).model_copy(
+                update={
+                    "student_name": student_names.get(item.student_id),
+                    "course_name": course_names.get(item.course_id),
+                }
+            )
+            for item in result.items
+        ], result.total, result.page, result.page_size
     )
 
 

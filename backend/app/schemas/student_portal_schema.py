@@ -246,6 +246,8 @@ class PortalLoginStatus(BaseModel):
     # Whether the password is still the lead's mobile number. False once the
     # student has chosen a password of their own.
     password_is_mobile: bool | None = None
+    # Staff gave them a random one, and they haven't signed in with it yet.
+    password_is_temporary: bool = False
     # Why there is no login, or anything else staff should know about it.
     note: str | None = None
 

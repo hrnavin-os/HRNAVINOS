@@ -14,7 +14,6 @@ the coordinator reads the figures the student sees.
 """
 import re
 import uuid
-from datetime import datetime
 from decimal import Decimal
 
 from app.exceptions.base import NotFoundError
@@ -37,9 +36,9 @@ from app.schemas.onboarded_student_schema import (
     OnboardedStudentRow,
     OnboardedStudentStats,
 )
-from app.services.class_attendance_service import local_today
 from app.services.payment_ledger import RECEIVED_KINDS, balance_of, fee_of, to_ledger
 from app.services.student_payment_service import StudentPaymentService
+from app.services.student_progress import midnight_today, progress_of
 
 # The tabs of the list: everybody, those already in a batch (their lead is at
 # Batch Confirmation, which is what enrols them) and those still waiting.
@@ -56,12 +55,6 @@ def _onboarded_filter(section: str | None) -> dict:
     if section:
         query["section"] = section
     return query
-
-
-def _percent(part: int, whole: int) -> Decimal:
-    if not whole:
-        return Decimal(0)
-    return (Decimal(part) * 100 / Decimal(whole)).quantize(Decimal("0.01"))
 
 
 def _fee_figures(lead: Lead) -> tuple[Decimal, Decimal, Decimal]:
@@ -223,7 +216,7 @@ class OnboardedStudentService:
             basic=basic,
             course=await self._course(lead, student, batch, plan_label=fees.plan_label if fees else None),
             fees=fees,
-            progress=await self._progress(batch) if batch else None,
+            progress=await self._progress(lead, student, batch) if batch else None,
         )
 
     @staticmethod
@@ -258,24 +251,31 @@ class OnboardedStudentService:
         )
 
     @staticmethod
-    async def _progress(batch: Batch) -> OnboardedProgress:
-        """Classes held out of those scheduled for the batch - counted the way
-        the student's portal counts them, so both read the same figure."""
-        today = datetime.combine(local_today(), datetime.min.time())
-        scheduled = {"batch_id": batch.id, "is_deleted": False}
-        total = await ClassSession.find(scheduled).count()
-        held = await ClassSession.find({**scheduled, "held_on": {"$lte": today}}).count()
+    async def _progress(lead: Lead, student: Student | None, batch: Batch) -> OnboardedProgress:
+        """The figure the student's own portal shows, and what comes next."""
+        program = (
+            await Program.find_one({"value": lead.program_interest, "is_deleted": False})
+            if lead.program_interest
+            else None
+        )
+        progress = await progress_of(student, batch, program)
         upcoming = (
-            await ClassSession.find({**scheduled, "held_on": {"$gt": today}})
+            await ClassSession.find(
+                {"batch_id": batch.id, "is_deleted": False, "held_on": {"$gt": midnight_today()}}
+            )
             .sort("+held_on", "+sequence")
             .limit(1)
             .to_list()
         )
         next_class = upcoming[0] if upcoming else None
         return OnboardedProgress(
-            classes_held=held,
-            classes_total=total,
-            percent=_percent(held, total),
+            classes_held=progress.classes_held,
+            classes_total=progress.classes_total,
+            classes_attended=progress.classes_attended,
+            attendance_percent=progress.attendance_percent,
+            lessons_total=progress.lessons_total,
+            lessons_completed=progress.lessons_completed,
+            percent=progress.percent,
             next_class=OnboardedNextClass(
                 title=next_class.title, held_on=next_class.held_on, start_time=next_class.start_time
             )

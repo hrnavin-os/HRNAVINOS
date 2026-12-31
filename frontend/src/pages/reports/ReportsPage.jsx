@@ -3,6 +3,7 @@ import { reportService } from '@/services/reportService'
 import { DataTable } from '@/components/ui/DataTable'
 import { TableCard } from '@/components/ui/TableCard'
 import { formatCurrency, titleCase } from '@/utils/formatters'
+import { LEAD_STAGE_BY_VALUE } from '@/constants/leadStages'
 import { getApiErrorMessage } from '@/services/apiClient'
 
 // One report. The card and the table are the shared ones every other board
@@ -31,13 +32,21 @@ function ReportSection({ title, queryKey, queryFn, columns }) {
   )
 }
 
+// "2026-12" as "Dec 2026". Anything else is the server's own wording for money
+// recorded without a date.
+function monthLabel(month) {
+  const [year, number] = /^(\d{4})-(\d{2})$/.exec(month)?.slice(1).map(Number) ?? []
+  if (!year) return month
+  return new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' }).format(new Date(year, number - 1, 1))
+}
+
 const REPORTS = [
   {
     title: 'Revenue by Month',
     queryKey: 'report-revenue',
     queryFn: reportService.revenue,
     columns: [
-      { key: 'month', header: 'Month' },
+      { key: 'month', header: 'Month', render: (row) => monthLabel(row.month) },
       {
         key: 'total_collected',
         header: 'Collected',
@@ -85,7 +94,7 @@ const REPORTS = [
     queryKey: 'report-lead-conversion',
     queryFn: reportService.leadConversion,
     columns: [
-      { key: 'status', header: 'Status', render: (row) => titleCase(row.status) },
+      { key: 'status', header: 'Status', render: (row) => LEAD_STAGE_BY_VALUE[row.status]?.label ?? titleCase(row.status) },
       { key: 'count', header: 'Count', align: 'right', numeric: true },
     ],
   },

@@ -6,7 +6,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 
 from app.core.security import TokenType, decode_token
-from app.exceptions.base import ForbiddenError, UnauthorizedError
+from app.exceptions.base import ForbiddenError, PasswordChangeRequiredError, UnauthorizedError
 from app.models.role import Role
 from app.models.user import User
 from app.repositories.permission_repository import PermissionRepository
@@ -16,7 +16,9 @@ from app.repositories.user_repository import UserRepository
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 
-async def get_current_user(token: str | None = Depends(oauth2_scheme)) -> User:
+async def user_from_token(token: str | None, token_type: TokenType) -> User:
+    """The live user this token was issued to. One issued before they last
+    changed their password is refused, so whoever knew the old one is out."""
     if not token:
         raise UnauthorizedError("Not authenticated.")
 
@@ -25,8 +27,8 @@ async def get_current_user(token: str | None = Depends(oauth2_scheme)) -> User:
     except JWTError as exc:
         raise UnauthorizedError("Invalid or expired token.") from exc
 
-    if payload.get("type") != TokenType.ACCESS.value:
-        raise UnauthorizedError("Invalid token type; access token required.")
+    if payload.get("type") != token_type.value:
+        raise UnauthorizedError(f"Invalid token type; {token_type.value} token required.")
 
     user_id = payload.get("sub")
     if not user_id:
@@ -37,7 +39,23 @@ async def get_current_user(token: str | None = Depends(oauth2_scheme)) -> User:
         raise UnauthorizedError("User no longer exists.")
     if not user.is_active:
         raise UnauthorizedError("User account is deactivated.")
+    # Whole seconds, as the token's own time is.
+    if user.password_changed_at and payload.get("iat", 0) < int(user.password_changed_at.timestamp()):
+        raise UnauthorizedError("The password was changed. Please log in again.")
 
+    return user
+
+
+async def get_signed_in_user(token: str | None = Depends(oauth2_scheme)) -> User:
+    """Anyone signed in, including somebody who still has to choose a new
+    password. Only for the routes that lead there: who am I, change it, log
+    out. Everything else goes through get_current_user."""
+    return await user_from_token(token, TokenType.ACCESS)
+
+
+async def get_current_user(user: User = Depends(get_signed_in_user)) -> User:
+    if user.must_change_password:
+        raise PasswordChangeRequiredError()
     return user
 
 

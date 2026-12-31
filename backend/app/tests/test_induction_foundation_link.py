@@ -266,8 +266,8 @@ async def test_lead_source_spelled_differently_is_one_option(client, auth_header
     spellings = ["Direct Instagram", "Direct instagram", " Direct  Instagram ", "Direct Instagram"]
     for index, spelling in enumerate(spellings):
         phone = f"900000001{index}"
-        await client.post(INDUCTION_URL, json=induction_payload(name=f"P{index}", phone=phone, lead_source=spelling))
-        await client.post(FOUNDATION_URL, json=foundation_payload(name=f"Lead {index}", mobile_number=phone))
+        await client.post(INDUCTION_URL, json=induction_payload(name=f"Person {chr(65 + index)}", phone=phone, lead_source=spelling))
+        await client.post(FOUNDATION_URL, json=foundation_payload(name=f"Lead {chr(65 + index)}", mobile_number=phone))
 
     options = (await client.get("/api/v1/leads/lead-source-options", headers=auth_headers)).json()
     assert options == ["Direct Instagram"]
@@ -830,7 +830,7 @@ async def test_analytics_is_sorted_biggest_first(client, auth_headers):
     for index in range(3):
         await client.post(
             INDUCTION_URL,
-            json=induction_payload(name=f"A{index}", phone=f"900000000{index}", category="Fresher"),
+            json=induction_payload(name=f"Asha {chr(65 + index)}", phone=f"900000000{index}", category="Fresher"),
         )
     await client.post(
         INDUCTION_URL, json=induction_payload(name="Solo", phone="9111111111", category="Career Gap")

@@ -3,9 +3,17 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 
-from app.core.dependencies import RequireAnyPermission, RequirePermissions, get_role_permission_codes, get_user_role
+from app.core.dependencies import (
+    RequireAnyPermission,
+    RequirePermissions,
+    RequireRoles,
+    get_role_permission_codes,
+    get_user_role,
+)
+from app.exceptions.base import BadRequestError
 from app.models.user import User
 from app.permissions.permission_codes import Permissions
+from app.schemas.auth_schema import TemporaryPasswordResponse
 from app.schemas.common import MessageResponse, PaginatedResponse, PaginationParams
 from app.schemas.user_schema import (
     StaffDocumentUploadResponse,
@@ -15,6 +23,7 @@ from app.schemas.user_schema import (
     UserResponse,
     UserUpdate,
 )
+from app.services.auth_service import AuthService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
 
@@ -116,6 +125,20 @@ async def deactivate_user(
     service = UserService()
     user = await service.deactivate(user_id, actor_id=actor.id)
     return await service.to_response(user)
+
+
+@router.post("/{user_id}/temporary-password", response_model=TemporaryPasswordResponse)
+async def give_temporary_password(
+    user_id: uuid.UUID,
+    actor: User = Depends(RequireRoles("Super Admin")),
+) -> TemporaryPasswordResponse:
+    """A random password for a member of staff who has forgotten theirs, or
+    whose password others know. By role, not a permission code: whoever can do
+    this can sign in as anybody."""
+    if user_id == actor.id:
+        raise BadRequestError("Use Change password for your own login.")
+    user = await UserService().get(user_id)
+    return await AuthService().give_temporary_password(user, actor_id=actor.id)
 
 
 @router.delete("/{user_id}", response_model=MessageResponse)

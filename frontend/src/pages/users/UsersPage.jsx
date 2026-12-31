@@ -4,6 +4,7 @@ import { ResourceListPage } from '@/components/resource/ResourceListPage'
 import { TabStrip } from '@/components/ui/TabStrip'
 import { userService } from '@/services/userService'
 import { Badge } from '@/components/ui/Badge'
+import { TemporaryPasswordAction } from '@/components/account/TemporaryPasswordAction'
 import { AddUserAction, UserFormModal } from '@/components/users/UserFormModal'
 import { StaffProfileView } from '@/components/users/StaffProfileView'
 import { fullName } from '@/components/users/staffProfile'
@@ -85,6 +86,7 @@ export function UsersPage() {
             title: fullName,
             maxWidth: 'max-w-3xl',
             renderBody: (user) => (
+              <>
               <StaffProfileView
                 user={user}
                 extra={
@@ -97,6 +99,17 @@ export function UsersPage() {
                     : []
                 }
               />
+              {/* Whoever can do this can sign in as anybody, so it is the
+                  Super Admin's alone - as the API has it. */}
+              {!isDeleted && currentUser?.role === 'Super Admin' && user.can_sign_in && user.id !== currentUser.id && (
+                <div className="mt-5 border-t border-slate-100 pt-4">
+                  <TemporaryPasswordAction
+                    name={fullName(user)}
+                    give={() => userService.giveTemporaryPassword(user.id)}
+                  />
+                </div>
+              )}
+              </>
             ),
           },
           // A deleted user is a record to read, not one to work on: editing or

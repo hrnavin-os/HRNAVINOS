@@ -3,12 +3,30 @@ import uuid
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.core.dependencies import RequirePermissions, get_current_user
+from app.core.dependencies import (
+    RequirePermissions,
+    get_current_user,
+    get_role_permission_codes,
+    get_user_role,
+)
 from app.models.user import User
 from app.permissions.permission_codes import Permissions
 from app.schemas.common import PaginatedResponse, PaginationParams
 from app.schemas.ticket_schema import TicketAssign, TicketCreate, TicketResponse, TicketUpdate
 from app.services.ticket_service import TicketService
+
+# Who works the help desk, and so reads everybody's tickets. Anybody else -
+# a student above all, whose role carries tickets.view - sees only the ones
+# they raised or were given.
+_DESK = {Permissions.TICKETS_UPDATE, Permissions.TICKETS_ASSIGN}
+
+
+async def _own_only(user: User) -> uuid.UUID | None:
+    role = await get_user_role(user)
+    if role and (role.name == "Super Admin" or _DESK & await get_role_permission_codes(role)):
+        return None
+    return user.id
+
 
 router = APIRouter(prefix="/tickets", tags=["Tickets"])
 
@@ -29,7 +47,7 @@ async def list_tickets(
     actor: User = Depends(RequirePermissions(Permissions.TICKETS_VIEW)),
 ) -> PaginatedResponse[TicketResponse]:
     params = PaginationParams(page=page, page_size=page_size, search=search, sort_by=sort_by, sort_order=sort_order)
-    result = await TicketService().list(params, assigned_to=assigned_to)
+    result = await TicketService().list(params, assigned_to=assigned_to, involving=await _own_only(actor))
     return PaginatedResponse[TicketResponse].build(
         [TicketResponse.model_validate(t) for t in result.items], result.total, result.page, result.page_size
     )
@@ -37,7 +55,7 @@ async def list_tickets(
 
 @router.get("/{ticket_id}", response_model=TicketResponse)
 async def get_ticket(ticket_id: uuid.UUID, user: User = Depends(get_current_user)) -> TicketResponse:
-    return TicketResponse.model_validate(await TicketService().get(ticket_id))
+    return TicketResponse.model_validate(await TicketService().get(ticket_id, involving=await _own_only(user)))
 
 
 @router.put("/{ticket_id}", response_model=TicketResponse)

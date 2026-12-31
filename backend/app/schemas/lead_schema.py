@@ -228,6 +228,9 @@ class PaymentInstallmentResponse(BaseModel):
     finance_rejected_reason: str | None = None
     # A payment the student submitted from their own link, and which kind.
     submitted_by_student: bool = False
+    # Who recorded it: they can't approve it too.
+    recorded_by: uuid.UUID | None = None
+    recorded_by_name: str | None = None
     payment_type: str | None = None
 
 

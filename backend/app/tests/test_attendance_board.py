@@ -3,7 +3,7 @@
 The board lists induction entries, so every test here seeds one. Distinct from
 the classroom attendance a Tutor marks against a batch.
 """
-from app.tests.staff_helpers import staff_fields
+from app.tests.staff_helpers import password_is_their_own, staff_fields
 
 INDUCTION_URL = "/api/v1/induction-entries"
 STUDENTS_URL = "/api/v1/induction-attendance/students"
@@ -615,6 +615,7 @@ async def section_admin_headers(client, auth_headers, section: str = "a") -> dic
         },
     )
     assert created.status_code == 201, created.text
+    await password_is_their_own(f"polls-{section}@hrnavinos.com")
     login = await client.post(
         "/api/v1/auth/login", json={"email": f"polls-{section}@hrnavinos.com", "password": "PollsPass123"}
     )

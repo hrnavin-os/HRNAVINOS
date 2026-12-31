@@ -290,7 +290,12 @@ export function ResourceListPage({
             queryKey={queryKey}
             service={service}
             row={editingRow}
-            fields={rowActions.edit.fields}
+            // A function where the choices depend on the row being edited.
+            fields={
+              typeof rowActions.edit.fields === 'function'
+                ? rowActions.edit.fields(editingRow)
+                : rowActions.edit.fields
+            }
             defaults={rowActions.edit.defaults}
             onSubmit={(values) =>
               updateMutation.mutateAsync({

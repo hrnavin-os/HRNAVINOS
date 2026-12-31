@@ -8,6 +8,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.models.enums import PaymentPlanOption, PaymentTimeline
 from app.schemas.rejoin_schema import RejoinAnswer
+from app.utils.contact_rules import check_mobile, check_name
 
 FieldType = Literal["text", "email", "tel", "textarea"]
 
@@ -75,6 +76,9 @@ class FoundationFormSubmit(RejoinAnswer):
     # FormCollectionSectionConfig); validated against the live config in
     # FoundationFormService.submit() instead.
     section: str | None = None
+
+    _name = field_validator("name")(check_name)
+    _mobile = field_validator("mobile_number")(check_mobile)
 
 
 class FoundationFormSubmitResponse(BaseModel):

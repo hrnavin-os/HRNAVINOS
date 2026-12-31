@@ -8,6 +8,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 
 const columns = [
+  { key: 'name', header: 'Name', render: (row) => row.name ?? '—' },
   { key: 'specialization', header: 'Specialization' },
   { key: 'joining_date', header: 'Joined', render: (row) => formatDate(row.joining_date) },
   {

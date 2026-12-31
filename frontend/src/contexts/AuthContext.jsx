@@ -28,6 +28,18 @@ export function AuthProvider({ children }) {
     loadCurrentUser()
   }, [loadCurrentUser])
 
+  // After something about the signed-in user changed on the server.
+  const reloadUser = useCallback(async () => setUser(await authService.fetchCurrentUser()), [])
+
+  // The change ends every session, so it answers with new tokens for this one.
+  const changePassword = useCallback(
+    async (currentPassword, newPassword) => {
+      await authService.changePassword(currentPassword, newPassword)
+      await reloadUser()
+    },
+    [reloadUser],
+  )
+
   const login = useCallback(async (email, password, options) => {
     await authService.login(email, password, options)
     const currentUser = await authService.fetchCurrentUser()
@@ -50,8 +62,8 @@ export function AuthProvider({ children }) {
   )
 
   const value = useMemo(
-    () => ({ user, isLoading, isAuthenticated: Boolean(user), login, logout, hasPermission }),
-    [user, isLoading, login, logout, hasPermission],
+    () => ({ user, isLoading, isAuthenticated: Boolean(user), login, logout, hasPermission, changePassword, reloadUser }),
+    [user, isLoading, login, logout, hasPermission, changePassword, reloadUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
