@@ -126,6 +126,9 @@ function PopulationBoard({ boardTabs }) {
   // Which batch, by the name the boards show it under ("Batch-30"). Kept
   // across the switch too.
   const [batch, setBatch] = useState('')
+  // Who brought the lead in. Foundation's alone, so it is neither shown nor
+  // sent on Induction, where Sales Person is a breakdown of its own.
+  const [salesPerson, setSalesPerson] = useState('')
   const [measure, setMeasure] = useState('count')
   // The highlighted value, shared by every view on the canvas. One string
   // rather than a per-panel selection: the whole point of a dashboard is that
@@ -170,6 +173,7 @@ function PopulationBoard({ boardTabs }) {
     section: section || undefined,
     foundation_group: group || undefined,
     batch: batch || undefined,
+    sales_person: (board.key === 'foundation' && salesPerson) || undefined,
   }
   const narrowed = outcome ? { ...filters, outcome } : filters
 
@@ -223,6 +227,12 @@ function PopulationBoard({ boardTabs }) {
   const batchQuery = useQuery({
     queryKey: ['batch-options', board.key],
     queryFn: board.key === 'induction' ? inductionEntryService.getBatchOptions : leadService.getBatchOptions,
+  })
+
+  const salesPersonQuery = useQuery({
+    queryKey: ['lead-sales-person-options'],
+    queryFn: leadService.getSalesPersonOptions,
+    enabled: board.key === 'foundation',
   })
 
   const data = query.data
@@ -439,6 +449,17 @@ function PopulationBoard({ boardTabs }) {
               onChange={setBatch}
             />
           </div>
+          {board.key === 'foundation' && (
+            <div className="w-44">
+              <FilterDropdown
+                grow
+                label="Sales person"
+                value={salesPerson}
+                options={asOptions(salesPersonQuery.data)}
+                onChange={setSalesPerson}
+              />
+            </div>
+          )}
           {outcome && (
             // The clicked card, named in the row with the other filters so it
             // is clear why the charts below have shrunk - and droppable from

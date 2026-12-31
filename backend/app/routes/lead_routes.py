@@ -227,6 +227,8 @@ async def analytics(
     foundation_group: int | None = Query(default=None, ge=1, le=MAX_FOUNDATION_GROUP),
     # The batch the boards show the lead in - "Batch-30".
     batch: str | None = None,
+    # Who brought the lead in, as its induction call recorded.
+    sales_person: str | None = None,
     # A clicked summary card: narrows every figure to the leads that reached
     # Batch Confirmation, the ones lost, or the ones with money collected.
     outcome: Literal["confirmed", "lost", "paid"] | None = None,
@@ -255,6 +257,7 @@ async def analytics(
         date_to=date_to,
         foundation_group=foundation_group,
         batch=batch,
+        sales_person=sales_person,
         outcome=outcome,
     )
     return LeadAnalyticsResponse(**data)
@@ -282,7 +285,9 @@ async def list_lead_source_options(
 
 @router.get("/sales-person-options", response_model=list[str])
 async def list_sales_person_options(
-    actor: User = Depends(RequirePermissions(Permissions.LEADS_VIEW)),
+    # Statistics filters by it too, and the roles given only that have no
+    # leads.view.
+    actor: User = Depends(RequireAnyPermission(Permissions.LEADS_VIEW, Permissions.LEAD_ANALYTICS_VIEW)),
 ) -> list[str]:
     """The Sales Persons who brought in the board's leads, for the Sales Person
     filter - read off the induction entries they were matched to. Declared

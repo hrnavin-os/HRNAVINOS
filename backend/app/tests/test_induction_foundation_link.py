@@ -327,6 +327,25 @@ async def test_leads_can_be_filtered_by_sales_person(client, auth_headers):
     assert counts["added"] + counts["not_added"] == 3
 
 
+async def test_statistics_can_be_filtered_by_sales_person(client, auth_headers):
+    await seed_sales_people(client)
+
+    async def total(**params) -> int:
+        response = await client.get("/api/v1/leads/analytics", headers=auth_headers, params=params)
+        assert response.status_code == 200, response.text
+        body = response.json()
+        # The period arrows count the same people as the breakdown.
+        assert body["current"]["total"] == body["total"]
+        return body["total"]
+
+    for dimension in ("course", "batch", "payment_plan", "payment_call_remarks"):
+        assert await total(dimension=dimension, sales_person="Vikasini") == 3
+    assert await total(sales_person="Vikasini", batch="Batch-30") == 3
+    assert await total(sales_person="Vikasini", batch="Batch-31") == 0
+    assert await total(sales_person="Sudha") == 0
+    assert await total() == 5
+
+
 async def test_sales_person_filter_combines_with_lead_source_and_batch(client, auth_headers):
     await seed_sales_people(client)
 

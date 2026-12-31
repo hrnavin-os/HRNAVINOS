@@ -729,7 +729,7 @@ class LeadService:
         outcome: str | None = None,
         *,
         foundation_group: int | None = None,
-        batch_condition: dict | None = None,
+        extra_condition: dict | None = None,
     ) -> dict:
         """The one population every Foundation view on the canvas is drawn from.
 
@@ -750,10 +750,11 @@ class LeadService:
             match["section"] = section
         if foundation_group:
             match["foundation_group"] = foundation_group
-        # The Batch filter, already resolved by _batch_condition. Under $and as
-        # in _board_filters: it is an $or of its own.
-        if batch_condition is not None:
-            match["$and"] = [batch_condition]
+        # The Batch and Sales Person filters, already resolved by
+        # _analytics_condition. Under $and as in _board_filters: the batch one
+        # is an $or of its own.
+        if extra_condition is not None:
+            match["$and"] = [extra_condition]
         window: dict = {}
         if date_from:
             window["$gte"] = datetime.combine(date_from, time.min)
@@ -765,6 +766,17 @@ class LeadService:
         if window:
             match["created_at"] = window
         return match
+
+    async def _analytics_condition(self, batch: str | None, sales_person: str | None) -> dict | None:
+        """The filters that take a lookup to resolve - which batch, and who
+        brought the lead in - as one condition for _analytics_match."""
+        conditions = []
+        if (in_batch := await self._batch_condition(batch)) is not None:
+            conditions.append(in_batch)
+        # The leads matched to a call that person took, as on the Lead Dashboard.
+        if (entry_ids := await self._induction_entry_ids(None, sales_person)) is not None:
+            conditions.append({"induction_entry_id": {"$in": entry_ids}})
+        return {"$and": conditions} if conditions else None
 
     # Counted per row beside the total, because a bare count of leads answers
     # nothing on its own. Batch Confirmation is the end of the pipeline and Lost
@@ -815,6 +827,7 @@ class LeadService:
         date_to: date | None = None,
         foundation_group: int | None = None,
         batch: str | None = None,
+        sales_person: str | None = None,
         outcome: str | None = None,
     ) -> dict:
         """Counts per distinct value of one Foundation field, with how many of
@@ -837,7 +850,7 @@ class LeadService:
             "outcome": outcome,
             "foundation_group": foundation_group,
             # Resolved once, for the breakdown and the period arrows both.
-            "batch_condition": await self._batch_condition(batch),
+            "extra_condition": await self._analytics_condition(batch, sales_person),
         }
         if dimension == "batch":
             return await self._batch_analytics(**scope)
@@ -877,7 +890,7 @@ class LeadService:
         date_to: date | None,
         outcome: str | None = None,
         foundation_group: int | None = None,
-        batch_condition: dict | None = None,
+        extra_condition: dict | None = None,
     ) -> dict:
         """Leads per batch - the batch number entered on the Induction form.
 
@@ -895,7 +908,7 @@ class LeadService:
             "date_to": date_to,
             "outcome": outcome,
             "foundation_group": foundation_group,
-            "batch_condition": batch_condition,
+            "extra_condition": extra_condition,
         }
         rows = await Lead.aggregate(
             [
@@ -956,7 +969,7 @@ class LeadService:
         date_to: date | None,
         outcome: str | None = None,
         foundation_group: int | None = None,
-        batch_condition: dict | None = None,
+        extra_condition: dict | None = None,
     ) -> dict:
         current, comparison = await self._period_comparison(
             section,
@@ -964,7 +977,7 @@ class LeadService:
             date_to,
             outcome,
             foundation_group=foundation_group,
-            batch_condition=batch_condition,
+            extra_condition=extra_condition,
         )
         return {
             "dimension": dimension,
@@ -982,7 +995,7 @@ class LeadService:
         outcome: str | None = None,
         *,
         foundation_group: int | None = None,
-        batch_condition: dict | None = None,
+        extra_condition: dict | None = None,
     ) -> tuple[dict, dict] | tuple[None, None]:
         """This period's headline figures and the previous period's.
 
@@ -1009,7 +1022,7 @@ class LeadService:
             label = "last 30 days vs the 30 before"
         earlier = (current[0] - timedelta(days=span), current[0] - timedelta(days=1))
 
-        scope = {"outcome": outcome, "foundation_group": foundation_group, "batch_condition": batch_condition}
+        scope = {"outcome": outcome, "foundation_group": foundation_group, "extra_condition": extra_condition}
         return (
             {"label": label, **await self._headline(section, *current, **scope)},
             {"label": label, **await self._headline(section, *earlier, **scope)},
@@ -1023,7 +1036,7 @@ class LeadService:
         *,
         outcome: str | None = None,
         foundation_group: int | None = None,
-        batch_condition: dict | None = None,
+        extra_condition: dict | None = None,
     ) -> dict:
         """Total, confirmed and lost over one window - the figures the period
         arrows compare, counted the same way the breakdown counts them."""
@@ -1036,7 +1049,7 @@ class LeadService:
                         end,
                         outcome,
                         foundation_group=foundation_group,
-                        batch_condition=batch_condition,
+                        extra_condition=extra_condition,
                     )
                 },
                 {
